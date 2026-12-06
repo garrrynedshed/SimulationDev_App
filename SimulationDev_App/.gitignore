@@ -1,0 +1,19 @@
+# Build output
+bin/
+obj/
+.vs/
+*.user
+
+# Local settings and secrets
+.claude/settings.local.json
+.env
+
+# Customer and company data stays out of version history
+data/
+*.xlsx
+*.xlsm
+*.csv
+*.accdb
+
+# Published copy of the application
+/app/

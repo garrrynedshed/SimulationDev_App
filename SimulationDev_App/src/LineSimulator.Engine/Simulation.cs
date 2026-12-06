@@ -1,0 +1,366 @@
+// The simulation engine. No user interface, files or plant connections.
+//
+// Time: inputs are in SECONDS. The clock is a whole number of MICROSECONDS, so ties are exact.
+// Order: earliest event first; events at the same time run in the order they were scheduled. Everything an event
+// sets off at the same clock time is finished, through a work list, before the next event.
+//
+// Blocking rules:
+// - A part stays in its element until the next element that can hold parts has room.
+// - Pass-through elements (Decide) hold no parts. When a part is ready to leave, its way is chosen once and kept.
+//   Choosing again on every attempt would favour the exit with more space and bias the results.
+// - Parts waiting for the same element enter in the order they became ready.
+namespace LineSimulator.Engine;
+
+/// Parts wait for each other in a circle, so none of them can ever move.
+public sealed class DeadlockException(double seconds, IReadOnlyList<(string Element, string WaitsFor)> waits)
+    : Exception($"Deadlock at {seconds} s: " + string.Join("; ", waits.Select(w => $"{w.Element} waits for space in {w.WaitsFor}")))
+{
+    public double Seconds => seconds;
+    public IReadOnlyList<(string Element, string WaitsFor)> Waits => waits;
+}
+
+/// Parts keep moving without any simulated time passing.
+public sealed class EndlessLoopException(double seconds, string element)
+    : Exception($"Parts keep moving through {element} without time passing, at {seconds} s.")
+{
+    public double Seconds => seconds;
+    public string Element => element;
+}
+
+/// Told about everything that happens, in the order it happens. For animation and tracing. It must not change the model.
+public interface ISimulationListener
+{
+    void PartCreated(Part part, Element at, long microseconds) { }
+    /// "through" lists the pass-through elements, such as Decide, between the two.
+    void PartMoved(Part part, Element from, IReadOnlyList<PassThrough> through, Element to, long microseconds) { }
+    /// The part is ready to leave, but the next element has no room.
+    void PartBlocked(Part part, Element at, Element waitingFor, long microseconds) { }
+    /// A Process has its resource and starts on the part.
+    void WorkStarted(Part part, Process at, long microseconds) { }
+    void StateChanged(Station station, StationState state, long microseconds) { }
+}
+
+public sealed class Part
+{
+    internal readonly List<PassThrough> Passing = [];
+    public Resource? HeldResource { get; internal set; }
+    internal long EnteredAt, Mark, ReadyAt;
+    public long LineEntry { get; internal set; }
+    public long Waiting { get; internal set; }
+    public long Working { get; internal set; }
+    public long BlockedTime { get; internal set; }
+    private Dictionary<string, object>? attributes;
+    public object? Attribute(string name) => attributes?.GetValueOrDefault(name);
+    public void SetAttribute(string name, object value) => (attributes ??= new())[name] = value;
+    public long Id { get; internal init; }
+    public string CreateKey { get; internal init; } = "";
+    public long CreatedAt { get; internal init; }
+    public Element At { get; internal set; } = null!;
+    /// Set while the part is ready to leave but the next element has no room.
+    public Element? WaitingFor { get; internal set; }
+}
+
+public sealed class Tally
+{
+    public long Count { get; private set; }
+    public double Sum { get; private set; }
+    /// Null if nothing was measured.
+    public double? Mean => Count == 0 ? null : Sum / Count;
+    public void Add(double value) { Count++; Sum += value; }
+}
+
+/// Average of a level over the measured time, such as the number of parts waiting.
+public sealed class TimeAverage(Simulation sim)
+{
+    private double area;
+    private long level, since;
+    public double Mean => area / (sim.Now - sim.Warmup);
+    public void Add(long change)
+    {
+        area += (double)level * Math.Max(0, sim.Now - Math.Max(since, sim.Warmup));
+        level += change;
+        since = sim.Now;
+    }
+}
+
+public sealed class Simulation(int seed, int replication, ISimulationListener? listener = null, CancellationToken stop = default)
+{
+    private const int MaxStepsAtOneTime = 1_000_000;
+    private readonly PriorityQueue<(Element Element, object? Subject), (long Time, long Sequence)> events = new();
+    private readonly Queue<Element> work = new();
+    private readonly Stack<Part> toVisit = new();
+    private readonly Dictionary<string, Node> nodes = [];
+    private readonly List<Node> inOrder = [];
+    private readonly List<Resource> resources = [];
+    internal LinkedList<(Process Process, Part Part)> ResourceRequests { get; } = new();
+    private long sequence, mark;
+    private int stepsAtThisTime;
+
+    internal readonly ISimulationListener? Listener = listener;
+    internal AnimationTraceRecorder? MovementTrace { get; private set; }
+    public long Now { get; private set; }
+    public long Warmup { get; private set; }
+    public double Seconds => Now / 1e6;
+    public bool Measuring => Now > Warmup;
+    public IReadOnlyList<Node> Nodes => inOrder;
+    public IReadOnlyList<Resource> Resources => resources;
+    public Node this[string key] => nodes[key];
+    public long Created { get; internal set; }
+    public Dictionary<string,object> Variables { get; } = new(StringComparer.OrdinalIgnoreCase);
+    public int Repeat => replication + 1;
+    public long InLine { get; internal set; }
+    public long Disposed { get; internal set; }
+    public long Inside => inOrder.OfType<Element>().Sum(e => e.Inside);
+    public long EventCount { get; private set; }
+
+    public static long ToMicroseconds(double seconds) => (long)Math.Round(seconds * 1e6);
+    public RandomStream Stream(string source) => new(seed, replication, source);
+    /// Calls element.Timer(subject) after the delay.
+    public void Schedule(long delayMicroseconds, Element element, object? subject)
+    {
+        if (delayMicroseconds < 0) throw new ArgumentException($"{element.Key} scheduled an event in the past.");
+        events.Enqueue((element, subject), (Now + delayMicroseconds, sequence++));
+    }
+    /// Looks at the element again before the next event, because something in it changed.
+    public void Wake(Element element)
+    {
+        if (element.WakePending) return;
+        element.WakePending = true;
+        work.Enqueue(element);
+    }
+
+    internal void Add(Node node) { nodes.Add(node.Key, node); inOrder.Add(node); }
+    internal void Add(Resource resource) => resources.Add(resource);
+
+    public void Run(double warmupSeconds, double measuredSeconds) => RunCore(warmupSeconds, measuredSeconds, null);
+
+    /// Records baseline repeat one, including warm-up. Later repeats run normally and return null.
+    /// Set stopWhenFull only on a disposable preview simulation. Its result tallies may be incomplete.
+    public AnimationTrace? RunWithAnimationTrace(double warmupSeconds, double measuredSeconds, bool stopWhenFull = false)
+    {
+        var trace = replication == 0 ? new AnimationTraceRecorder() : null;
+        MovementTrace = trace;
+        try
+        {
+            RunCore(warmupSeconds, measuredSeconds, trace, stopWhenFull);
+            return trace?.Finish(this);
+        }
+        finally { MovementTrace = null; }
+    }
+
+    private void RunCore(double warmupSeconds, double measuredSeconds, AnimationTraceRecorder? trace, bool stopWhenFull = false)
+    {
+        if (Now != 0 || EventCount != 0) throw new InvalidOperationException("A simulation can only run once.");
+        Warmup = ToMicroseconds(warmupSeconds);
+        long end = Warmup + ToMicroseconds(measuredSeconds);
+        var elements = inOrder.OfType<Element>().ToList();
+        foreach (var node in inOrder) node.CheckConnected();
+        foreach (var element in elements) element.Start();
+        Settle();
+        while (events.TryPeek(out var next, out var key) && key.Time <= end)
+        {
+            events.Dequeue();
+            if (key.Time != Now)
+            {
+                trace?.Capture(this, anotherClockPending: true);
+                if (stopWhenFull && trace is { Truncated: true }) return;
+                Now = key.Time;
+                stepsAtThisTime = 0;
+            }
+            EventCount++;
+            CountStep(next.Element);
+            next.Element.Timer(next.Subject);
+            Settle();
+        }
+        trace?.Capture(this);
+        // Safety net: every deadlock should already have been reported when it happened.
+        foreach (var element in elements) element.CheckWaiting();
+        Now = end;
+        foreach (var element in elements) element.Finish();
+        foreach (var resource in resources) resource.InUse.Add(0);
+        foreach (var e in elements.Where(e => e is not Dispose && e.Inside != e.Entered - e.Left))
+            throw new InvalidOperationException($"{e.Key} holds {e.Inside} parts, but {e.Entered} entered and {e.Left} left.");
+        if (Created != Disposed + Inside) throw new InvalidOperationException($"Parts lost: {Created} in, {Disposed} out, {Inside} inside.");
+    }
+
+    private void Settle()
+    {
+        while (work.TryDequeue(out var element)) { CountStep(element); element.Settle(); }
+    }
+
+    private void CountStep(Element element)
+    {
+        stop.ThrowIfCancellationRequested();
+        if (++stepsAtThisTime > MaxStepsAtOneTime) throw new EndlessLoopException(Seconds, element.Key);
+    }
+
+    /// A waiting part can move one day if, following who waits for whom, we reach something still in progress.
+    /// If not, nothing can ever free it: a deadlock, even if the rest of the model is still running.
+    internal void CheckDeadlock(Part start)
+    {
+        mark++;
+        toVisit.Clear();
+        toVisit.Push(start);
+        List<Part>? seen = null;
+        while (toVisit.TryPop(out var part))
+        {
+            if (part.Mark == mark) continue; // already followed
+            part.Mark = mark;
+            if (part.WaitingFor is not { } target || target.HasRoom || target.RoomComesByItself) return;
+            (seen ??= []).Add(part);
+            target.PushPartsInTheWay(toVisit);
+        }
+        throw new DeadlockException(Seconds, [.. seen!.Select(p => (p.At.Key, p.WaitingFor!.Key)).Distinct()]);
+    }
+
+    /// Every result at full precision, to compare runs.
+    public string Fingerprint() => $"{Created}|{Disposed}|{EventCount}|"
+        + string.Join("|", inOrder.OfType<Element>().Select(e => $"{e.Key},{e.Entered},{e.Inside},{e.Content.Mean:R}"));
+}
+
+/// Anything parts flow through. Keys must be unique in a simulation.
+public abstract class Node
+{
+    private readonly Node?[] next;
+    protected internal Simulation Sim { get; }
+    public string Key { get; }
+
+    protected Node(Simulation sim, string key, int exits = 1)
+    {
+        (Sim, Key, next) = (sim, key, new Node?[exits]);
+        sim.Add(this);
+    }
+    internal Node Next(int exit) => next[exit]!;
+    public T To<T>(T target, int exit = 0) where T : Node
+    {
+        if (next[exit] != null) throw new ArgumentException($"{Key}: exit {exit} is already connected.");
+        next[exit] = target;
+        return target;
+    }
+    /// Inserts a zero-time element on an existing connection during model construction.
+    public void InsertAfter(PassThrough step, int exit = 0)
+    {
+        if (step.Sim != Sim || next[exit] == null) throw new ArgumentException("Expected a connected exit in this simulation.");
+        step.To(next[exit]!);
+        next[exit] = step;
+    }
+    internal void CheckConnected()
+    {
+        if (next.Contains(null)) throw new ArgumentException($"{Key} has an exit that is not connected.");
+    }
+}
+
+/// Takes no time and holds no parts. A part waits in the element before it until the next one has room.
+public abstract class PassThrough(Simulation sim, string key, int exits = 1) : Node(sim, key, exits)
+{
+    /// Which exit the part takes. Called once, when the part is ready to leave the element before.
+    protected internal abstract int Choose(Part part);
+    /// The part really passes.
+    protected internal virtual void Passed(Part part) { }
+}
+
+/// Holds parts. Conveyors, forklift routes and Python elements are built by deriving from this class:
+/// say when there is room, take parts in Arrive, and call Offer when a part is ready to leave.
+public abstract class Element : Node
+{
+    private const int MaxPassThroughs = 10_000;
+    private readonly Queue<Part> waiting = new(); // ready parts in other elements, in the order they became ready
+    internal bool WakePending;
+
+    protected Element(Simulation sim, string key, int exits = 1) : base(sim, key, exits) => Content = new(sim);
+
+    public TimeAverage Content { get; }
+    public long Entered { get; private set; }
+    public long Left { get; private set; }
+    /// Counted from what the element really stores, so that it can be compared with Entered and Left.
+    public abstract long Inside { get; }
+
+    protected internal abstract bool HasRoom { get; }
+    /// No room now, but there will be without any waiting part having to move first.
+    protected internal virtual bool RoomComesByItself => false;
+    /// Parts of which at least one must leave before there is room.
+    protected internal virtual void PushPartsInTheWay(Stack<Part> parts) { }
+    protected internal virtual void Start() { }
+    protected internal virtual void Timer(object? subject) => throw new InvalidOperationException($"{Key} has no timed events.");
+    protected internal virtual void Finish() => Content.Add(0);
+    protected abstract void Arrive(Part part);
+    protected virtual void Departed(Part part) { }
+    protected virtual void Blocked(Part part) { }
+    /// Called after Wake: offer the next part, if one is ready.
+    protected virtual void OfferNext() { }
+    /// Parts are waiting and there is no room: an element whose room depends on time plans its next check here.
+    protected virtual void PlanCheck() { }
+    protected bool SomeoneIsWaiting => waiting.Count > 0;
+
+    /// The part is ready to leave: choose its way, then move it or leave it waiting here.
+    protected void Offer(Part part, int exit = 0)
+    {
+        part.ReadyAt = Sim.Now;
+        Node next = Next(exit);
+        part.Passing.Clear();
+        while (next is PassThrough p)
+        {
+            if (part.Passing.Count == MaxPassThroughs) throw new EndlessLoopException(Sim.Seconds, p.Key);
+            part.Passing.Add(p);
+            next = p.Next(p.Choose(part));
+        }
+        var target = (Element)next;
+        if (target.waiting.Count == 0 && target.HasRoom) { MoveTo(target, part); return; }
+        part.WaitingFor = target;
+        target.waiting.Enqueue(part);
+        Blocked(part);
+        Sim.Listener?.PartBlocked(part, this, target, Sim.Now);
+        Sim.MovementTrace?.Record(part, Sim.Now, AnimationMovementKind.Blocked, Key, target.Key);
+        if (!target.HasRoom) target.PlanCheck();
+        Sim.CheckDeadlock(part);
+    }
+
+    private void MoveTo(Element target, Part part)
+    {
+        part.WaitingFor = null;
+        Left++;
+        Content.Add(-1);
+        Sim.Listener?.PartMoved(part, this, part.Passing, target, Sim.Now);
+        Sim.MovementTrace?.Move(part, this, target, Sim.Now);
+        if (this is Create) { part.LineEntry = Sim.Now; Sim.InLine++; }
+        else if (this is PartBuffer) part.Waiting += Sim.Now - part.EnteredAt;
+        else part.BlockedTime += Sim.Now - part.ReadyAt;
+        Departed(part);
+        foreach (var p in part.Passing) p.Passed(part);
+        target.Receive(part);
+    }
+
+    private void Receive(Part part)
+    {
+        part.At = this;
+        part.EnteredAt = Sim.Now;
+        Entered++;
+        Content.Add(1);
+        Arrive(part);
+    }
+
+    /// For elements that bring new parts into the model.
+    protected void MakePart()
+    {
+        var part = new Part { Id = ++Sim.Created, CreateKey = Key, CreatedAt = Sim.Now };
+        Sim.MovementTrace?.Record(part, Sim.Now, AnimationMovementKind.Created, Key);
+        Sim.Listener?.PartCreated(part, this, Sim.Now);
+        Receive(part);
+    }
+
+    internal void Settle()
+    {
+        WakePending = false;
+        OfferNext();
+        while (waiting.Count > 0 && HasRoom)
+        {
+            var part = waiting.Dequeue();
+            part.At.MoveTo(this, part);
+        }
+        if (waiting.Count == 0) return;
+        PlanCheck();
+        CheckWaiting();
+    }
+
+    internal void CheckWaiting() { if (waiting.Count > 0) Sim.CheckDeadlock(waiting.Peek()); }
+}

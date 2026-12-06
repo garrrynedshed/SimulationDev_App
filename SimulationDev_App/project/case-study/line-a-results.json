@@ -1,0 +1,462 @@
+﻿{
+    "modelSource":  "src/LineSimulator.Model/Samples/five-station-line.model",
+    "pilotModel":  "project\\case-study\\line-a-s3-cycle-43-2.model",
+    "executable":  "app/LineSimulator.Worker.exe",
+    "setting":  {
+                    "hours":  2000,
+                    "warmup":  200,
+                    "repeats":  30,
+                    "seed":  1
+                },
+    "measurement":  "The warm-up is separate from measured hours. Gains are paired by replication. Intervals are 95%.",
+    "output":  "Good parts per measured hour.",
+    "omitted":  "AnimationTrace omitted from both worker results.",
+    "candidateKeys":  {
+                          "station 1":  "S1",
+                          "station 2":  "S2",
+                          "station 3":  "S3",
+                          "station 4":  "S4",
+                          "station 5":  "S5"
+                      },
+    "improvementKind":  {
+                            "0":  "Cycle time x 0.9",
+                            "1":  "Mean repair time x 0.5",
+                            "2":  "Changeover time x 0.5"
+                        },
+    "baseline":  {
+                     "CsvErrors":  {
+
+                                   },
+                     "ResourceSeizures":  {
+
+                                          },
+                     "Signature":  "(create\u003c0|?always)(station+b+c\u003c1|45|?same|3600|180|50|100|?same)(buffer\u003c1|200)(station+b+c\u003c1|52|?same|7200|144|100|100|?same)(buffer\u003c1|200)(station+b+c\u003c1|48|?same|2400|360|40|320|?same)(buffer\u003c1|200)(station+b+c\u003c1|50|?same|5400|270|100|100|?same)(buffer\u003c1|200)(station+b+c\u003c1|46|?same|3600|180|50|100|?same)(dispose\u003c1|?output)|?|2000|200|30|1",
+                     "Output":  {
+                                    "Mean":  57.01388333333334,
+                                    "Low":  56.955212093288864,
+                                    "High":  57.072554573377815,
+                                    "HasInterval":  true
+                                },
+                     "LowestRun":  56.6625,
+                     "HighestRun":  57.3045,
+                     "IsClear":  true,
+                     "Limiting":  [
+                                      "station 3"
+                                  ],
+                     "Candidates":  [
+                                        {
+                                            "Key":  "station 1",
+                                            "Kind":  0,
+                                            "Gain":  {
+                                                         "Mean":  4.99999999995282E-05,
+                                                         "Low":  -5.2261482106643222E-05,
+                                                         "High":  0.00015226148210569963,
+                                                         "HasInterval":  true
+                                                     }
+                                        },
+                                        {
+                                            "Key":  "station 2",
+                                            "Kind":  0,
+                                            "Gain":  {
+                                                         "Mean":  0.00018333333333397188,
+                                                         "Low":  -7.3707521549358962E-05,
+                                                         "High":  0.00044037418821730274,
+                                                         "HasInterval":  true
+                                                     }
+                                        },
+                                        {
+                                            "Key":  "station 3",
+                                            "Kind":  0,
+                                            "Gain":  {
+                                                         "Mean":  5.446016666666666,
+                                                         "Low":  5.434498383549415,
+                                                         "High":  5.457534949783917,
+                                                         "HasInterval":  true
+                                                     }
+                                        },
+                                        {
+                                            "Key":  "station 4",
+                                            "Kind":  0,
+                                            "Gain":  {
+                                                         "Mean":  0.0013166666666658482,
+                                                         "Low":  0.00013637883662367522,
+                                                         "High":  0.002496954496708021,
+                                                         "HasInterval":  true
+                                                     }
+                                        },
+                                        {
+                                            "Key":  "station 5",
+                                            "Kind":  0,
+                                            "Gain":  {
+                                                         "Mean":  0.0001666666666665151,
+                                                         "Low":  -0.0002617087778831093,
+                                                         "High":  0.0005950421112161395,
+                                                         "HasInterval":  true
+                                                     }
+                                        }
+                                    ],
+                     "Improvements":  [
+                                          {
+                                              "Key":  "station 3",
+                                              "Kind":  0,
+                                              "Gain":  {
+                                                           "Mean":  5.446016666666666,
+                                                           "Low":  5.434498383549415,
+                                                           "High":  5.457534949783917,
+                                                           "HasInterval":  true
+                                                       },
+                                              "Output":  {
+                                                             "Mean":  62.45989999999999,
+                                                             "Low":  62.398718471384576,
+                                                             "High":  62.521081528615404,
+                                                             "HasInterval":  true
+                                                         },
+                                              "TiesWithBest":  true
+                                          },
+                                          {
+                                              "Key":  "station 3",
+                                              "Kind":  2,
+                                              "Gain":  {
+                                                           "Mean":  3.859983333333334,
+                                                           "Low":  3.8399348730914933,
+                                                           "High":  3.8800317935751747,
+                                                           "HasInterval":  true
+                                                       },
+                                              "Output":  {
+                                                             "Mean":  60.87386666666668,
+                                                             "Low":  60.80781471407442,
+                                                             "High":  60.93991861925894,
+                                                             "HasInterval":  true
+                                                         },
+                                              "TiesWithBest":  false
+                                          },
+                                          {
+                                              "Key":  "station 3",
+                                              "Kind":  1,
+                                              "Gain":  {
+                                                           "Mean":  3.4193166666666666,
+                                                           "Low":  3.3906524674556455,
+                                                           "High":  3.4479808658776876,
+                                                           "HasInterval":  true
+                                                       },
+                                              "Output":  {
+                                                             "Mean":  60.433199999999985,
+                                                             "Low":  60.4004243693594,
+                                                             "High":  60.46597563064057,
+                                                             "HasInterval":  true
+                                                         },
+                                              "TiesWithBest":  false
+                                          }
+                                      ],
+                     "Stations":  [
+                                      {
+                                          "Key":  "station 1",
+                                          "Working":  0.712674847610551,
+                                          "Down":  0.03589985763394444,
+                                          "Changeover":  0.031675,
+                                          "Waiting":  0,
+                                          "Blocked":  0.2197502947555046,
+                                          "Busy":  0.7802497052444954
+                                      },
+                                      {
+                                          "Key":  "station 2",
+                                          "Working":  0.8235427350095232,
+                                          "Down":  0.01641048571722222,
+                                          "Changeover":  0.015837962962962963,
+                                          "Waiting":  0,
+                                          "Blocked":  0.14420881631029164,
+                                          "Busy":  0.8557911836897084
+                                      },
+                                      {
+                                          "Key":  "station 3",
+                                          "Working":  0.7601958696718424,
+                                          "Down":  0.1131038745024074,
+                                          "Changeover":  0.12670025582575,
+                                          "Waiting":  0,
+                                          "Blocked":  0,
+                                          "Busy":  0.9999999999999998
+                                      },
+                                      {
+                                          "Key":  "station 4",
+                                          "Working":  0.7918621006956345,
+                                          "Down":  0.040066545325587954,
+                                          "Changeover":  0.015837962962962963,
+                                          "Waiting":  0.15223339101581482,
+                                          "Blocked":  0,
+                                          "Busy":  0.8477666089841853
+                                      },
+                                      {
+                                          "Key":  "station 5",
+                                          "Working":  0.7285118318052268,
+                                          "Down":  0.035988595411018516,
+                                          "Changeover":  0.03167499999999999,
+                                          "Waiting":  0.2038245727837546,
+                                          "Blocked":  0,
+                                          "Busy":  0.7961754272162453
+                                      }
+                                  ],
+                     "Measures":  [
+                                      {
+                                          "Kind":  2,
+                                          "Key":  "buffer 1",
+                                          "Value":  {
+                                                        "Mean":  199.21786920071446,
+                                                        "Low":  199.1983320617144,
+                                                        "High":  199.2374063397145,
+                                                        "HasInterval":  true
+                                                    }
+                                      },
+                                      {
+                                          "Kind":  2,
+                                          "Key":  "buffer 2",
+                                          "Value":  {
+                                                        "Mean":  198.3221045320694,
+                                                        "Low":  198.3045080249205,
+                                                        "High":  198.3397010392183,
+                                                        "HasInterval":  true
+                                                    }
+                                      },
+                                      {
+                                          "Kind":  2,
+                                          "Key":  "buffer 3",
+                                          "Value":  {
+                                                        "Mean":  2.394770757778727,
+                                                        "Low":  2.3445040713345078,
+                                                        "High":  2.4450374442229466,
+                                                        "HasInterval":  true
+                                                    }
+                                      },
+                                      {
+                                          "Kind":  2,
+                                          "Key":  "buffer 4",
+                                          "Value":  {
+                                                        "Mean":  1.0106578434481854,
+                                                        "Low":  0.9878383591713318,
+                                                        "High":  1.033477327725039,
+                                                        "HasInterval":  true
+                                                    }
+                                      }
+                                  ],
+                     "PartsIn":  3776025,
+                     "PartsOut":  3763861,
+                     "PartsInside":  12164
+                 },
+    "pilot":  {
+                  "CsvErrors":  {
+
+                                },
+                  "ResourceSeizures":  {
+
+                                       },
+                  "Signature":  "(create\u003c0|?always)(station+b+c\u003c1|45|?same|3600|180|50|100|?same)(buffer\u003c1|200)(station+b+c\u003c1|52|?same|7200|144|100|100|?same)(buffer\u003c1|200)(station+b+c\u003c1|43.2|?same|2400|360|40|320|?same)(buffer\u003c1|200)(station+b+c\u003c1|50|?same|5400|270|100|100|?same)(buffer\u003c1|200)(station+b+c\u003c1|46|?same|3600|180|50|100|?same)(dispose\u003c1|?output)|?|2000|200|30|1",
+                  "Output":  {
+                                 "Mean":  62.45989999999999,
+                                 "Low":  62.398718471384576,
+                                 "High":  62.521081528615404,
+                                 "HasInterval":  true
+                             },
+                  "LowestRun":  62.1105,
+                  "HighestRun":  62.8135,
+                  "IsClear":  true,
+                  "Limiting":  [
+                                   "station 3"
+                               ],
+                  "Candidates":  [
+                                     {
+                                         "Key":  "station 1",
+                                         "Kind":  0,
+                                         "Gain":  {
+                                                      "Mean":  -1.66666666665094E-05,
+                                                      "Low":  -0.00022167880393953756,
+                                                      "High":  0.00018834547060651873,
+                                                      "HasInterval":  true
+                                                  }
+                                     },
+                                     {
+                                         "Key":  "station 2",
+                                         "Kind":  0,
+                                         "Gain":  {
+                                                      "Mean":  -8.3333333333494389E-05,
+                                                      "Low":  -0.0005302477973328054,
+                                                      "High":  0.0003635811306658167,
+                                                      "HasInterval":  true
+                                                  }
+                                     },
+                                     {
+                                         "Key":  "station 3",
+                                         "Kind":  0,
+                                         "Gain":  {
+                                                      "Mean":  4.150033333333333,
+                                                      "Low":  4.082658275913944,
+                                                      "High":  4.2174083907527224,
+                                                      "HasInterval":  true
+                                                  }
+                                     },
+                                     {
+                                         "Key":  "station 4",
+                                         "Kind":  0,
+                                         "Gain":  {
+                                                      "Mean":  0.00015000000000000568,
+                                                      "Low":  -0.0021927970949084073,
+                                                      "High":  0.0024927970949084185,
+                                                      "HasInterval":  true
+                                                  }
+                                     },
+                                     {
+                                         "Key":  "station 5",
+                                         "Kind":  0,
+                                         "Gain":  {
+                                                      "Mean":  -0.000516666666667002,
+                                                      "Low":  -0.0014187280657339337,
+                                                      "High":  0.0003853947323999296,
+                                                      "HasInterval":  true
+                                                  }
+                                     }
+                                 ],
+                  "Improvements":  [
+                                       {
+                                           "Key":  "station 3",
+                                           "Kind":  0,
+                                           "Gain":  {
+                                                        "Mean":  4.150033333333333,
+                                                        "Low":  4.082658275913944,
+                                                        "High":  4.2174083907527224,
+                                                        "HasInterval":  true
+                                                    },
+                                           "Output":  {
+                                                          "Mean":  66.60993333333333,
+                                                          "Low":  66.58902553681727,
+                                                          "High":  66.63084112984939,
+                                                          "HasInterval":  true
+                                                      },
+                                           "TiesWithBest":  true
+                                       },
+                                       {
+                                           "Key":  "station 3",
+                                           "Kind":  2,
+                                           "Gain":  {
+                                                        "Mean":  4.042583333333334,
+                                                        "Low":  3.987346069453991,
+                                                        "High":  4.097820597212676,
+                                                        "HasInterval":  true
+                                                    },
+                                           "Output":  {
+                                                          "Mean":  66.50248333333333,
+                                                          "Low":  66.47039262885576,
+                                                          "High":  66.5345740378109,
+                                                          "HasInterval":  true
+                                                      },
+                                           "TiesWithBest":  false
+                                       },
+                                       {
+                                           "Key":  "station 3",
+                                           "Kind":  1,
+                                           "Gain":  {
+                                                        "Mean":  3.6873000000000014,
+                                                        "Low":  3.6574678706269883,
+                                                        "High":  3.7171321293730144,
+                                                        "HasInterval":  true
+                                                    },
+                                           "Output":  {
+                                                          "Mean":  66.14720000000001,
+                                                          "Low":  66.11276385941595,
+                                                          "High":  66.18163614058408,
+                                                          "HasInterval":  true
+                                                      },
+                                           "TiesWithBest":  false
+                                       }
+                                   ],
+                  "Stations":  [
+                                   {
+                                       "Key":  "station 1",
+                                       "Working":  0.7807423704842962,
+                                       "Down":  0.039241323457861105,
+                                       "Changeover":  0.03469846929730093,
+                                       "Waiting":  0,
+                                       "Blocked":  0.14531783676054164,
+                                       "Busy":  0.8546821632394582
+                                   },
+                                   {
+                                       "Key":  "station 2",
+                                       "Working":  0.9021842610426436,
+                                       "Down":  0.01795835220895833,
+                                       "Changeover":  0.017349446180907405,
+                                       "Waiting":  0,
+                                       "Blocked":  0.06250794056749075,
+                                       "Busy":  0.9374920594325094
+                                   },
+                                   {
+                                       "Key":  "station 3",
+                                       "Working":  0.7494982214864675,
+                                       "Down":  0.11170472326022683,
+                                       "Changeover":  0.1387970552533056,
+                                       "Waiting":  0,
+                                       "Blocked":  0,
+                                       "Busy":  1
+                                   },
+                                   {
+                                       "Key":  "station 4",
+                                       "Working":  0.8674874089663519,
+                                       "Down":  0.043850104743129635,
+                                       "Changeover":  0.017348977160851854,
+                                       "Waiting":  0.07131350912966668,
+                                       "Blocked":  0,
+                                       "Busy":  0.9286864908703334
+                                   },
+                                   {
+                                       "Key":  "station 5",
+                                       "Working":  0.7980991931876712,
+                                       "Down":  0.03938833260258798,
+                                       "Changeover":  0.03469919343508797,
+                                       "Waiting":  0.12781328077465276,
+                                       "Blocked":  0,
+                                       "Busy":  0.8721867192253472
+                                   }
+                               ],
+                  "Measures":  [
+                                   {
+                                       "Kind":  2,
+                                       "Key":  "buffer 1",
+                                       "Value":  {
+                                                     "Mean":  198.67944812751065,
+                                                     "Low":  198.6446283441726,
+                                                     "High":  198.71426791084872,
+                                                     "HasInterval":  true
+                                                 }
+                                   },
+                                   {
+                                       "Kind":  2,
+                                       "Key":  "buffer 2",
+                                       "Value":  {
+                                                     "Mean":  192.516064055623,
+                                                     "Low":  192.30953631146625,
+                                                     "High":  192.72259179977974,
+                                                     "HasInterval":  true
+                                                 }
+                                   },
+                                   {
+                                       "Kind":  2,
+                                       "Key":  "buffer 3",
+                                       "Value":  {
+                                                     "Mean":  8.665372473495449,
+                                                     "Low":  8.376471865901278,
+                                                     "High":  8.95427308108962,
+                                                     "HasInterval":  true
+                                                 }
+                                   },
+                                   {
+                                       "Kind":  2,
+                                       "Key":  "buffer 4",
+                                       "Value":  {
+                                                     "Mean":  1.9477909554328938,
+                                                     "Low":  1.89499330245224,
+                                                     "High":  2.0005886084135476,
+                                                     "HasInterval":  true
+                                                 }
+                                   }
+                               ],
+                  "PartsIn":  4135217,
+                  "PartsOut":  4123003,
+                  "PartsInside":  12214
+              }
+}

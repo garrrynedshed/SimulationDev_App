@@ -1,0 +1,86 @@
+{
+  "workbook": "simulated_arrivals.xlsx",
+  "workbook_sha256": "ebb6f2518ae471795654bf5c2e2af2b5d851e391072777832feea8bb035004c9",
+  "rows": 2019,
+  "unique_ids": 2019,
+  "first_arrival": "2025-10-01T00:00:00",
+  "last_arrival": "2025-10-28T22:31:00",
+  "calendar_days": 28,
+  "by_priority": {
+    "P1": {
+      "arrivals": 84,
+      "ambulance": 73,
+      "bed_flag": 84,
+      "blood_flag": 72,
+      "xray_flag": 59,
+      "mean_hospitalization_input_hours": 21.217142857142857
+    },
+    "P2": {
+      "arrivals": 142,
+      "ambulance": 75,
+      "bed_flag": 119,
+      "blood_flag": 82,
+      "xray_flag": 73,
+      "mean_hospitalization_input_hours": 19.676901408450703
+    },
+    "P3": {
+      "arrivals": 410,
+      "ambulance": 49,
+      "bed_flag": 75,
+      "blood_flag": 165,
+      "xray_flag": 247,
+      "mean_hospitalization_input_hours": 4.56280487804878
+    },
+    "P4": {
+      "arrivals": 823,
+      "ambulance": 17,
+      "bed_flag": 47,
+      "blood_flag": 164,
+      "xray_flag": 237,
+      "mean_hospitalization_input_hours": 1.296111786148238
+    },
+    "P5": {
+      "arrivals": 560,
+      "ambulance": 2,
+      "bed_flag": 11,
+      "blood_flag": 53,
+      "xray_flag": 49,
+      "mean_hospitalization_input_hours": 0.5295535714285714
+    }
+  },
+  "bed_flag_duration_disagreements": 0,
+  "arrivals_by_hour_of_day": {
+    "0": 45,
+    "1": 51,
+    "2": 37,
+    "3": 39,
+    "4": 44,
+    "5": 44,
+    "6": 90,
+    "7": 108,
+    "8": 112,
+    "9": 131,
+    "10": 89,
+    "11": 79,
+    "12": 82,
+    "13": 69,
+    "14": 96,
+    "15": 73,
+    "16": 141,
+    "17": 146,
+    "18": 131,
+    "19": 133,
+    "20": 73,
+    "21": 67,
+    "22": 69,
+    "23": 70
+  },
+  "projected_daily_arrivals": {
+    "0": 72.10714285714286,
+    "1": 74.99142857142859,
+    "2": 77.99108571428573,
+    "3": 81.11072914285715,
+    "4": 84.35515830857145,
+    "5": 87.7293646409143
+  }
+}

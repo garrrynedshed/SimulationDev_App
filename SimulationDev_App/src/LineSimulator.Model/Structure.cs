@@ -1,0 +1,108 @@
+using System.Globalization;
+using System.Text;
+
+namespace LineSimulator.Model;
+
+/// The model without names, positions and the order in which it was built. Two models with the same elements, values
+/// and connections get the same Signature and the same keys, and therefore exactly the same results.
+/// Results refer to elements by key, such as "station 3".
+public sealed class Structure
+{
+    private readonly Dictionary<string, string> keyOf = [];
+    private readonly Dictionary<string, Element> byKey = [];
+    private readonly Dictionary<string, string> cameFrom = []; // element Id to the Id it was first reached from
+    /// Elements that take part in a run, in flow order.
+    public IReadOnlyList<Element> InOrder { get; }
+    public string Signature { get; }
+    public string KeyOf(string id) => keyOf[id];
+    public Element? ByKey(string key) => byKey.GetValueOrDefault(key);
+
+    public Structure(ModelDoc doc)
+    {
+        IEnumerable<string?> Next(Element e) => e.To.Concat(e.ShownFields.Where(f => f.Kind == FieldKind.Reference).Select(f => doc.Find(e[f.Key].Text)?.Id)).Concat(e.Cyclic ? e.MemberIds : []);
+
+        // Counting what leads to each element tells apart models whose Creates look alike from where they stand.
+        var leadIn = doc.Elements.SelectMany(Next).OfType<string>().CountBy(id => id).ToDictionary();
+
+        string Walk(Element start, List<Element> order)
+        {
+            var text = new StringBuilder();
+            var number = order.Select((e, i) => (e.Id, i)).ToDictionary(x => x.Id, x => x.i);
+            var todo = new Stack<(Element? Element, string? From)>([(start, null)]);
+            while (todo.TryPop(out var t))
+            {
+                if (t.Element is not { } e) { text.Append('-'); continue; }
+                if (number.TryGetValue(e.Id, out int seen)) { text.Append('#').Append(seen); continue; }
+                number[e.Id] = order.Count;
+                order.Add(e);
+                if (t.From != null) cameFrom.TryAdd(e.Id, t.From);
+                text.Append('(').Append(e.Type).Append(e.Breakdowns ? "+b" : "").Append(e.Changeovers ? "+c" : "").Append('<').Append(leadIn.GetValueOrDefault(e.Id));
+                foreach (var f in e.ShownFields.Where(f => f.Kind != FieldKind.Reference)) text.Append('|').Append(Text(f, e[f.Key]));
+                text.Append(')');
+                // Pushed in reverse, so that the first exit is followed first.
+                foreach (string? id in Enumerable.Reverse(Next(e).ToList())) todo.Push((doc.Find(id), e.Id));
+            }
+            return text.ToString();
+        }
+
+        var order = new List<Element>();
+        var signature = new StringBuilder();
+        var creates = doc.Elements.Where(e => e.Type == ElementTypes.Create).ToList();
+        if (creates.Count > 1 && doc.Elements.Any(e => e.Type == CollectionBlock.Key))
+        {
+            // Observer placement and output names must not change which Create or station gets each random stream.
+            var observers = doc.Elements.Where(e => e.Type == CollectionBlock.Key).ToDictionary(e => e.Id);
+            string? Beyond(string? id)
+            {
+                var seen = new HashSet<string>();
+                while (id != null && observers.TryGetValue(id, out var observer))
+                {
+                    if (!seen.Add(id)) return null;
+                    id = observer.To[0];
+                }
+                return id;
+            }
+            var flow = new Structure(doc with { Elements = [.. doc.Elements.Where(e => e.Type != CollectionBlock.Key)
+                .Select(e => e with { To = [.. e.To.Select(Beyond)] })] });
+            creates = [.. flow.InOrder.Where(e => e.Type == ElementTypes.Create).Select(e => doc.Find(e.Id)!)];
+        }
+        else creates = creates.OrderBy(e => Walk(e, []), StringComparer.Ordinal).ToList();
+        cameFrom.Clear();
+        foreach (var create in creates) signature.Append(Walk(create, order));
+        foreach (var f in ElementTypes.SettingsFields) signature.Append('|').Append(Text(f, doc.Settings[f.Key]));
+        // A qualified formula reference can bind differently after an element is renamed.
+        // Include the resolved target in the signature, including for names not reached from a Create.
+        foreach (var e in order)
+        {
+            string formula = e.Type == ElementTypes.Assign ? e.Choice("lines")
+                : e.Choice("cycleVaries") == "formula" ? e.Choice("cycle")
+                : e.Choice("workVaries") == "formula" ? e.Choice("work") : "";
+            foreach (System.Text.RegularExpressions.Match reference in System.Text.RegularExpressions.Regex.Matches(formula, @"\b([a-zA-Z_][a-zA-Z0-9_]*)\.(?:state|count)\b",System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+            {
+                string name = reference.Groups[1].Value;
+                var target = doc.Find(name) ?? doc.Elements.FirstOrDefault(item => item.Name.Equals(name,StringComparison.OrdinalIgnoreCase));
+                signature.Append('|').Append(target == null ? -1 : order.IndexOf(target));
+            }
+        }
+        Signature = signature.Append('|').Append(doc.Seed).ToString();
+        InOrder = order;
+        // Numbered within each type, so that adding a buffer does not change the random numbers of the stations.
+        var count = new Dictionary<string, int>();
+        foreach (var e in order)
+        {
+            string key = $"{e.Type} {count[e.Type] = count.GetValueOrDefault(e.Type) + 1}";
+            keyOf[e.Id] = key;
+            byKey[key] = e;
+        }
+    }
+
+    private static string Text(Field f, Value v) => v.Number is not { } n ? "?" + v.Text
+        : (f.Kind == FieldKind.Time ? n * ElementTypes.SecondsPerUnit[v.Unit] : n).ToString("R", CultureInfo.InvariantCulture);
+
+    /// True if parts pass "before" on their first way to "element", so that a move from "element" to "before" goes back.
+    public bool IsBefore(Element before, Element element)
+    {
+        for (string? id = element.Id; id != null; id = cameFrom.GetValueOrDefault(id)) if (id == before.Id) return true;
+        return false;
+    }
+}

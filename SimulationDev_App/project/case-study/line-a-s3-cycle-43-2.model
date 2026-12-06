@@ -1,0 +1,261 @@
+﻿{
+    "format":  "line-simulator-model",
+    "version":  1,
+    "simulation":  {
+                       "run":  {
+                                   "hours":  2000,
+                                   "warmup":  200,
+                                   "repeats":  30,
+                                   "seed":  1
+                               },
+                       "elements":  [
+                                        {
+                                            "id":  "e1",
+                                            "type":  "create",
+                                            "name":  "Parts in",
+                                            "x":  30,
+                                            "y":  60,
+                                            "values":  {
+                                                           "arrivals":  "always",
+                                                           "interval":  {
+                                                                            "value":  null,
+                                                                            "unit":  "min"
+                                                                        }
+                                                       },
+                                            "to":  [
+                                                       "e2"
+                                                   ]
+                                        },
+                                        {
+                                            "id":  "e2",
+                                            "type":  "station",
+                                            "name":  "S1",
+                                            "x":  180,
+                                            "y":  60,
+                                            "breakdowns":  true,
+                                            "changeovers":  true,
+                                            "values":  {
+                                                           "cycle":  {
+                                                                         "value":  45,
+                                                                         "unit":  "s"
+                                                                     },
+                                                           "cycleVaries":  "same",
+                                                           "breakdownEvery":  {
+                                                                                  "value":  60,
+                                                                                  "unit":  "min"
+                                                                              },
+                                                           "repair":  {
+                                                                          "value":  180,
+                                                                          "unit":  "s"
+                                                                      },
+                                                           "changeoverEvery":  50,
+                                                           "changeover":  {
+                                                                              "value":  100,
+                                                                              "unit":  "s"
+                                                                          },
+                                                           "changeoverVaries":  "same"
+                                                       },
+                                            "to":  [
+                                                       "e3"
+                                                   ]
+                                        },
+                                        {
+                                            "id":  "e3",
+                                            "type":  "buffer",
+                                            "name":  "Buffer 1",
+                                            "x":  330,
+                                            "y":  60,
+                                            "values":  {
+                                                           "holds":  200
+                                                       },
+                                            "to":  [
+                                                       "e4"
+                                                   ]
+                                        },
+                                        {
+                                            "id":  "e4",
+                                            "type":  "station",
+                                            "name":  "S2",
+                                            "x":  480,
+                                            "y":  60,
+                                            "breakdowns":  true,
+                                            "changeovers":  true,
+                                            "values":  {
+                                                           "cycle":  {
+                                                                         "value":  52,
+                                                                         "unit":  "s"
+                                                                     },
+                                                           "cycleVaries":  "same",
+                                                           "breakdownEvery":  {
+                                                                                  "value":  120,
+                                                                                  "unit":  "min"
+                                                                              },
+                                                           "repair":  {
+                                                                          "value":  144,
+                                                                          "unit":  "s"
+                                                                      },
+                                                           "changeoverEvery":  100,
+                                                           "changeover":  {
+                                                                              "value":  100,
+                                                                              "unit":  "s"
+                                                                          },
+                                                           "changeoverVaries":  "same"
+                                                       },
+                                            "to":  [
+                                                       "e5"
+                                                   ]
+                                        },
+                                        {
+                                            "id":  "e5",
+                                            "type":  "buffer",
+                                            "name":  "Buffer 2",
+                                            "x":  630,
+                                            "y":  60,
+                                            "values":  {
+                                                           "holds":  200
+                                                       },
+                                            "to":  [
+                                                       "e6"
+                                                   ]
+                                        },
+                                        {
+                                            "id":  "e6",
+                                            "type":  "station",
+                                            "name":  "S3",
+                                            "x":  780,
+                                            "y":  60,
+                                            "breakdowns":  true,
+                                            "changeovers":  true,
+                                            "values":  {
+                                                           "cycle":  {
+                                                                         "value":  43.2,
+                                                                         "unit":  "s"
+                                                                     },
+                                                           "cycleVaries":  "same",
+                                                           "breakdownEvery":  {
+                                                                                  "value":  40,
+                                                                                  "unit":  "min"
+                                                                              },
+                                                           "repair":  {
+                                                                          "value":  360,
+                                                                          "unit":  "s"
+                                                                      },
+                                                           "changeoverEvery":  40,
+                                                           "changeover":  {
+                                                                              "value":  320,
+                                                                              "unit":  "s"
+                                                                          },
+                                                           "changeoverVaries":  "same"
+                                                       },
+                                            "to":  [
+                                                       "e7"
+                                                   ]
+                                        },
+                                        {
+                                            "id":  "e7",
+                                            "type":  "buffer",
+                                            "name":  "Buffer 3",
+                                            "x":  30,
+                                            "y":  230,
+                                            "values":  {
+                                                           "holds":  200
+                                                       },
+                                            "to":  [
+                                                       "e8"
+                                                   ]
+                                        },
+                                        {
+                                            "id":  "e8",
+                                            "type":  "station",
+                                            "name":  "S4",
+                                            "x":  180,
+                                            "y":  230,
+                                            "breakdowns":  true,
+                                            "changeovers":  true,
+                                            "values":  {
+                                                           "cycle":  {
+                                                                         "value":  50,
+                                                                         "unit":  "s"
+                                                                     },
+                                                           "cycleVaries":  "same",
+                                                           "breakdownEvery":  {
+                                                                                  "value":  90,
+                                                                                  "unit":  "min"
+                                                                              },
+                                                           "repair":  {
+                                                                          "value":  270,
+                                                                          "unit":  "s"
+                                                                      },
+                                                           "changeoverEvery":  100,
+                                                           "changeover":  {
+                                                                              "value":  100,
+                                                                              "unit":  "s"
+                                                                          },
+                                                           "changeoverVaries":  "same"
+                                                       },
+                                            "to":  [
+                                                       "e9"
+                                                   ]
+                                        },
+                                        {
+                                            "id":  "e9",
+                                            "type":  "buffer",
+                                            "name":  "Buffer 4",
+                                            "x":  330,
+                                            "y":  230,
+                                            "values":  {
+                                                           "holds":  200
+                                                       },
+                                            "to":  [
+                                                       "e10"
+                                                   ]
+                                        },
+                                        {
+                                            "id":  "e10",
+                                            "type":  "station",
+                                            "name":  "S5",
+                                            "x":  480,
+                                            "y":  230,
+                                            "breakdowns":  true,
+                                            "changeovers":  true,
+                                            "values":  {
+                                                           "cycle":  {
+                                                                         "value":  46,
+                                                                         "unit":  "s"
+                                                                     },
+                                                           "cycleVaries":  "same",
+                                                           "breakdownEvery":  {
+                                                                                  "value":  60,
+                                                                                  "unit":  "min"
+                                                                              },
+                                                           "repair":  {
+                                                                          "value":  180,
+                                                                          "unit":  "s"
+                                                                      },
+                                                           "changeoverEvery":  50,
+                                                           "changeover":  {
+                                                                              "value":  100,
+                                                                              "unit":  "s"
+                                                                          },
+                                                           "changeoverVaries":  "same"
+                                                       },
+                                            "to":  [
+                                                       "e11"
+                                                   ]
+                                        },
+                                        {
+                                            "id":  "e11",
+                                            "type":  "dispose",
+                                            "name":  "Finished",
+                                            "x":  630,
+                                            "y":  230,
+                                            "values":  {
+                                                           "countAs":  "output"
+                                                       },
+                                            "to":  [
+
+                                                   ]
+                                        }
+                                    ]
+                   }
+}

@@ -1,0 +1,190 @@
+{
+  "schemaVersion": 1,
+  "scope": "Selected assignments from distribution fitting, entity-path delivery, the AnyLogic review and the managerial dashboard, 6 December 2026. Each row counts once. Complete means the assigned output was verified. Customer acceptance is tracked separately in project/log.md; the published R8 delivery awaits customer review.",
+  "tasks": [
+    {
+      "id": "fit-check",
+      "owner": "Meitner",
+      "role": "Student / process reviewer",
+      "title": "Independently check distribution-fit scores and units",
+      "status": "complete",
+      "evidence": "project/distribution-fit-review.md — independent SciPy comparisons and review findings"
+    },
+    {
+      "id": "fit-engine",
+      "owner": "Halley",
+      "role": "Programmer",
+      "title": "Apply fitted times to Create and Process",
+      "status": "complete",
+      "evidence": "tests/TimeFit.Tests/Program.cs — 40 checks passed, including replay and sample recordings"
+    },
+    {
+      "id": "fit-ui",
+      "owner": "Bernoulli",
+      "role": "Programmer",
+      "title": "Show fitted distributions and apply from Analysis",
+      "status": "complete",
+      "evidence": "build-evidence/analysis/distribution-fit.png and tests/Analysis.Tests/FitTests.cs"
+    },
+    {
+      "id": "block-layout",
+      "owner": "Plato",
+      "role": "Programmer",
+      "title": "Wrap and resize process blocks",
+      "status": "complete",
+      "evidence": "tests/BlockLayout.Tests/Program.cs and src/LineSimulator.App/ModelCanvas.cs"
+    },
+    {
+      "id": "picker-design",
+      "owner": "Gauss",
+      "role": "Designer",
+      "title": "Prototype animation object pickers",
+      "status": "complete",
+      "evidence": "design/animation-object-picker/mockup.html and notes.md"
+    },
+    {
+      "id": "picker-ui",
+      "owner": "Bernoulli",
+      "role": "Programmer",
+      "title": "Build animation placement toolbox",
+      "status": "complete",
+      "evidence": "src/LineSimulator.App/AnimationToolbox.cs and tests/AnimationToolbox.Tests/Program.cs"
+    },
+    {
+      "id": "travel",
+      "owner": "Halley",
+      "role": "Programmer",
+      "title": "Implement concurrent timed Travel",
+      "status": "complete",
+      "evidence": "src/LineSimulator.Engine/Travel.cs and tests/LineSimulator.Tests/TravelTests.cs — 12-second route and downstream blocking verified"
+    },
+    {
+      "id": "trace",
+      "owner": "Mill",
+      "role": "Engineer",
+      "title": "Capture per-entity movement and timing",
+      "status": "complete",
+      "evidence": "src/LineSimulator.Engine/AnimationTrace.cs and tests/AnimationTrace/AnimationTraceTests.cs"
+    },
+    {
+      "id": "motion",
+      "owner": "Plato",
+      "role": "Programmer",
+      "title": "Render individual entities along timed paths",
+      "status": "complete",
+      "evidence": "src/LineSimulator.App/AnimationMotion.cs and tests/AnimationMotion.Tests/Program.cs"
+    },
+    {
+      "id": "scene",
+      "owner": "Fermat",
+      "role": "Programmer",
+      "title": "Integrate picture and path authoring with playback",
+      "status": "complete",
+      "evidence": "samples/entity-path.model and build-evidence/entity-path/playback.png"
+    },
+    {
+      "id": "publish-animation",
+      "owner": "PM",
+      "role": "Project manager",
+      "title": "Verify and deliver entity pictures and timed paths",
+      "status": "complete",
+      "evidence": "project/log.md — Deliveries records published Windows verification and pending customer review"
+    },
+    {
+      "id": "roundtable-code",
+      "owner": "Halley",
+      "role": "Programmer",
+      "title": "Inspect Java callback scope and event timing",
+      "status": "complete",
+      "evidence": "project/anylogic-example-review.md — Job Shop triggers and FIFO timing cross-check"
+    },
+    {
+      "id": "roundtable-measures",
+      "owner": "Mill",
+      "role": "Engineer",
+      "title": "Review AnyLogic measures and repeatability",
+      "status": "complete",
+      "evidence": "project/anylogic-example-review.md — chart observations and event-log cross-check"
+    },
+    {
+      "id": "roundtable-design",
+      "owner": "Gauss",
+      "role": "Designer",
+      "title": "Review block expressions and animation bindings",
+      "status": "complete",
+      "evidence": "project/anylogic-example-review.md — field units and pause-at-minute-four design check"
+    },
+    {
+      "id": "roundtable-student",
+      "owner": "Peirce",
+      "role": "Student",
+      "title": "Cross-check the INDU 311 CoffeeShop balance",
+      "status": "complete",
+      "evidence": "project/anylogic-example-review.md — 160 arrivals, 12 departures, 148 present"
+    },
+    {
+      "id": "roundtable-pm",
+      "owner": "PM",
+      "role": "Project manager",
+      "title": "Record team review and hand-checked example",
+      "status": "complete",
+      "evidence": "project/anylogic-example-review.md — team synthesis and FIFO case"
+    },
+    {
+      "id": "dashboard-student",
+      "owner": "Peirce",
+      "role": "Student",
+      "title": "Independently count Must requirements, gate and proof",
+      "status": "complete",
+      "evidence": "PM-confirmed student report: six Must, four at gate, one with 20 proof points, lowest score 45; cross-checked against project/requirements.md"
+    },
+    {
+      "id": "dashboard-data",
+      "owner": "Halley",
+      "role": "Programmer",
+      "title": "Load and verify refreshable Hub management metrics",
+      "status": "complete",
+      "evidence": "Hub read-management-dashboard.ps1 and hosted browser check: 45/100, four of six at gate, one of six proven."
+    },
+    {
+      "id": "dashboard-ui",
+      "owner": "Bernoulli",
+      "role": "Programmer",
+      "title": "Build Agent View Hub management charts",
+      "status": "complete",
+      "evidence": "Hub dashboard.js, management.js and styles.css; browser checked rings and per-agent bars against snapshot records."
+    },
+    {
+      "id": "dashboard-tokens",
+      "owner": "Mill",
+      "role": "Engineer",
+      "title": "Collect project-scoped token telemetry",
+      "status": "complete",
+      "evidence": "tools/token-collector/CollectTokens.cs and dashboard/tokens.json — observed local counts, coverage and unattributed bucket"
+    },
+    {
+      "id": "dashboard-entry",
+      "owner": "Fermat",
+      "role": "Programmer",
+      "title": "Verify Management navigation and live refresh in the Hub",
+      "status": "complete",
+      "evidence": "tests/HubManagement/Verify.cs passed against the served Hub, including replacement of the charts on live refresh."
+    },
+    {
+      "id": "r8-floor-plan-design",
+      "owner": "Gauss",
+      "role": "Designer",
+      "title": "Design the Animation floor plan editor",
+      "status": "complete",
+      "evidence": "design/R8-floor-plan-editor/mockup.html and notes.md. Edge verified drawing, calibration, model anchors, route preview, save and reopen, and PNG import."
+    },
+    {
+      "id": "r8-floor-plan-native",
+      "owner": "Bernoulli",
+      "role": "Programmer",
+      "title": "Implement and test the native Animation floor plan editor",
+      "status": "in progress",
+      "evidence": "project/briefs/R8-programmer-floor-plan-editor.md"
+    }
+  ]
+}

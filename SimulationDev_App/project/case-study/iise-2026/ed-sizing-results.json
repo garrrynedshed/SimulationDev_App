@@ -1,0 +1,2774 @@
+[
+  {
+    "year": 0,
+    "config": {
+      "doctors": 5,
+      "nurses": 4,
+      "rooms": 5,
+      "beds": 18,
+      "file_flags": false,
+      "retain_lab_room": false,
+      "front_door_screen": false,
+      "p1_team_size": 0,
+      "triage_rooms": 1,
+      "impute_p2_stay": true
+    },
+    "acuity": [
+      {
+        "priority": "P1",
+        "patients": 1310,
+        "wait_minutes": 3.9645975201121777,
+        "los_hours": 7.6555478295261725,
+        "arrival_sla_mean_and_95_interval": [
+          0.7670186166735955,
+          0.7477432918080884,
+          0.7862939415391026
+        ]
+      },
+      {
+        "priority": "P2",
+        "patients": 2269,
+        "wait_minutes": 9.999798014907576,
+        "los_hours": 7.976943610670403,
+        "arrival_sla_mean_and_95_interval": [
+          0.9250805378616568,
+          0.910537512343121,
+          0.9396235633801926
+        ]
+      },
+      {
+        "priority": "P3",
+        "patients": 6497,
+        "wait_minutes": 16.061502717922036,
+        "los_hours": 3.261012801413722,
+        "arrival_sla_mean_and_95_interval": [
+          0.986424566662224,
+          0.9824679427946096,
+          0.9903811905298384
+        ]
+      },
+      {
+        "priority": "P4",
+        "patients": 13211,
+        "wait_minutes": 18.57152270880046,
+        "los_hours": 1.5597884858198008,
+        "arrival_sla_mean_and_95_interval": [
+          1,
+          1.0,
+          1
+        ]
+      },
+      {
+        "priority": "P5",
+        "patients": 9001,
+        "wait_minutes": 20.211159390791178,
+        "los_hours": 1.3635409386304203,
+        "arrival_sla_mean_and_95_interval": null
+      }
+    ],
+    "p1_ready_sla_mean_and_95_interval": [
+      0.8870046953210114,
+      0.8713691607759979,
+      0.902640229866025
+    ],
+    "p1_post_recognition": {
+      "visits": 1310,
+      "visits_delayed_for_bed": 0,
+      "visits_delayed_for_doctors": 149,
+      "visits_delayed_for_both": 0
+    },
+    "chairs_daily_peak_p95": 14,
+    "chairs_daily_peak_p99": 16,
+    "chairs_max": 22,
+    "beds_daily_peak_p99": 11,
+    "beds_max": 12
+  },
+  {
+    "year": 5,
+    "config": {
+      "doctors": 7,
+      "nurses": 4,
+      "rooms": 5,
+      "beds": 18,
+      "file_flags": false,
+      "retain_lab_room": false,
+      "front_door_screen": false,
+      "p1_team_size": 0,
+      "triage_rooms": 1,
+      "impute_p2_stay": true
+    },
+    "acuity": [
+      {
+        "priority": "P1",
+        "patients": 1679,
+        "wait_minutes": 9.408804859091333,
+        "los_hours": 7.815909051602827,
+        "arrival_sla_mean_and_95_interval": [
+          0.592277244652743,
+          0.5699322690404678,
+          0.6146222202650182
+        ]
+      },
+      {
+        "priority": "P2",
+        "patients": 2667,
+        "wait_minutes": 14.345475015157438,
+        "los_hours": 8.041133669492,
+        "arrival_sla_mean_and_95_interval": [
+          0.8457859535907115,
+          0.8295425255041096,
+          0.8620293816773135
+        ]
+      },
+      {
+        "priority": "P3",
+        "patients": 7797,
+        "wait_minutes": 24.171205559943072,
+        "los_hours": 3.3733577625767612,
+        "arrival_sla_mean_and_95_interval": [
+          0.9217690069809905,
+          0.9119506128107616,
+          0.9315874011512194
+        ]
+      },
+      {
+        "priority": "P4",
+        "patients": 15920,
+        "wait_minutes": 28.75789083464862,
+        "los_hours": 1.7578339218854473,
+        "arrival_sla_mean_and_95_interval": [
+          1,
+          1.0,
+          1
+        ]
+      },
+      {
+        "priority": "P5",
+        "patients": 11389,
+        "wait_minutes": 31.274247568107604,
+        "los_hours": 1.592966265753609,
+        "arrival_sla_mean_and_95_interval": null
+      }
+    ],
+    "p1_ready_sla_mean_and_95_interval": [
+      0.6894777822324678,
+      0.6675878530809934,
+      0.7113677113839422
+    ],
+    "p1_post_recognition": {
+      "visits": 1679,
+      "visits_delayed_for_bed": 0,
+      "visits_delayed_for_doctors": 527,
+      "visits_delayed_for_both": 0
+    },
+    "chairs_daily_peak_p95": 19,
+    "chairs_daily_peak_p99": 23,
+    "chairs_max": 26,
+    "beds_daily_peak_p99": 15,
+    "beds_max": 17
+  },
+  {
+    "year": 5,
+    "config": {
+      "doctors": 7,
+      "nurses": 4,
+      "rooms": 5,
+      "beds": 18,
+      "file_flags": false,
+      "retain_lab_room": false,
+      "front_door_screen": true,
+      "p1_team_size": 0,
+      "triage_rooms": 1,
+      "impute_p2_stay": true
+    },
+    "acuity": [
+      {
+        "priority": "P1",
+        "patients": 1679,
+        "wait_minutes": 6.169196465513944,
+        "los_hours": 7.762067515337872,
+        "arrival_sla_mean_and_95_interval": [
+          0.6890867909280883,
+          0.670711899911597,
+          0.7074616819445797
+        ]
+      },
+      {
+        "priority": "P2",
+        "patients": 2667,
+        "wait_minutes": 10.03258864269006,
+        "los_hours": 7.974210474835475,
+        "arrival_sla_mean_and_95_interval": [
+          0.944290823080429,
+          0.9349802323269066,
+          0.9536014138339514
+        ]
+      },
+      {
+        "priority": "P3",
+        "patients": 7797,
+        "wait_minutes": 24.424870833627153,
+        "los_hours": 3.3734340921014607,
+        "arrival_sla_mean_and_95_interval": [
+          0.9179706633145285,
+          0.90951801102085,
+          0.926423315608207
+        ]
+      },
+      {
+        "priority": "P4",
+        "patients": 15920,
+        "wait_minutes": 28.901043331578865,
+        "los_hours": 1.7647125534815458,
+        "arrival_sla_mean_and_95_interval": [
+          1,
+          1.0,
+          1
+        ]
+      },
+      {
+        "priority": "P5",
+        "patients": 11389,
+        "wait_minutes": 31.46650269854098,
+        "los_hours": 1.5956501480272551,
+        "arrival_sla_mean_and_95_interval": null
+      }
+    ],
+    "p1_ready_sla_mean_and_95_interval": [
+      0.6890867909280883,
+      0.670711899911597,
+      0.7074616819445797
+    ],
+    "p1_post_recognition": {
+      "visits": 1679,
+      "visits_delayed_for_bed": 0,
+      "visits_delayed_for_doctors": 526,
+      "visits_delayed_for_both": 0
+    },
+    "chairs_daily_peak_p95": 19,
+    "chairs_daily_peak_p99": 23,
+    "chairs_max": 25,
+    "beds_daily_peak_p99": 15,
+    "beds_max": 17
+  },
+  {
+    "year": 1,
+    "config": {
+      "doctors": 4,
+      "nurses": 3,
+      "rooms": 5,
+      "beds": 14,
+      "file_flags": false,
+      "retain_lab_room": false,
+      "front_door_screen": true,
+      "p1_team_size": 2,
+      "triage_rooms": 1,
+      "impute_p2_stay": true
+    },
+    "acuity": [
+      {
+        "priority": "P1",
+        "patients": 1378,
+        "wait_minutes": 0.05823507237874489,
+        "los_hours": 7.4587030650047375,
+        "arrival_sla_mean_and_95_interval": [
+          0.9917425613357326,
+          0.9875949168565449,
+          0.9958902058149203
+        ]
+      },
+      {
+        "priority": "P2",
+        "patients": 2350,
+        "wait_minutes": 7.072348670721004,
+        "los_hours": 7.835307151081994,
+        "arrival_sla_mean_and_95_interval": [
+          0.9935651361970683,
+          0.9897615041523322,
+          0.9973687682418044
+        ]
+      },
+      {
+        "priority": "P3",
+        "patients": 6935,
+        "wait_minutes": 16.937255577840446,
+        "los_hours": 3.205419180128834,
+        "arrival_sla_mean_and_95_interval": [
+          0.9820936226198267,
+          0.976583567412949,
+          0.9876036778267043
+        ]
+      },
+      {
+        "priority": "P4",
+        "patients": 13734,
+        "wait_minutes": 19.929700532173023,
+        "los_hours": 1.5441989056527858,
+        "arrival_sla_mean_and_95_interval": [
+          1,
+          1.0,
+          1
+        ]
+      },
+      {
+        "priority": "P5",
+        "patients": 9312,
+        "wait_minutes": 22.484427673629,
+        "los_hours": 1.433028073437648,
+        "arrival_sla_mean_and_95_interval": null
+      }
+    ],
+    "p1_ready_sla_mean_and_95_interval": [
+      0.9917425613357326,
+      0.9875949168565449,
+      0.9958902058149203
+    ],
+    "p1_post_recognition": {
+      "visits": 1378,
+      "visits_delayed_for_bed": 0,
+      "visits_delayed_for_doctors": 12,
+      "visits_delayed_for_both": 0
+    },
+    "chairs_daily_peak_p95": 15,
+    "chairs_daily_peak_p99": 16,
+    "chairs_max": 20,
+    "beds_daily_peak_p99": 11,
+    "beds_max": 13
+  },
+  {
+    "year": 2,
+    "config": {
+      "doctors": 4,
+      "nurses": 3,
+      "rooms": 5,
+      "beds": 14,
+      "file_flags": false,
+      "retain_lab_room": false,
+      "front_door_screen": true,
+      "p1_team_size": 2,
+      "triage_rooms": 1,
+      "impute_p2_stay": true
+    },
+    "acuity": [
+      {
+        "priority": "P1",
+        "patients": 1462,
+        "wait_minutes": 0.16894576982959297,
+        "los_hours": 7.7674958458198855,
+        "arrival_sla_mean_and_95_interval": [
+          0.9832616968902866,
+          0.9750108711516021,
+          0.9915125226289712
+        ]
+      },
+      {
+        "priority": "P2",
+        "patients": 2428,
+        "wait_minutes": 7.673550572287947,
+        "los_hours": 7.603471885493855,
+        "arrival_sla_mean_and_95_interval": [
+          0.989458135609444,
+          0.9834504638047795,
+          0.9954658074141084
+        ]
+      },
+      {
+        "priority": "P3",
+        "patients": 7105,
+        "wait_minutes": 18.103758248936188,
+        "los_hours": 3.3407637789153957,
+        "arrival_sla_mean_and_95_interval": [
+          0.9748941603527975,
+          0.9701432774957999,
+          0.9796450432097952
+        ]
+      },
+      {
+        "priority": "P4",
+        "patients": 14060,
+        "wait_minutes": 21.955837600668293,
+        "los_hours": 1.5999118612267358,
+        "arrival_sla_mean_and_95_interval": [
+          1,
+          1.0,
+          1
+        ]
+      },
+      {
+        "priority": "P5",
+        "patients": 9592,
+        "wait_minutes": 26.241835319966366,
+        "los_hours": 1.5470976809321197,
+        "arrival_sla_mean_and_95_interval": null
+      }
+    ],
+    "p1_ready_sla_mean_and_95_interval": [
+      0.9832616968902866,
+      0.9750108711516021,
+      0.9915125226289712
+    ],
+    "p1_post_recognition": {
+      "visits": 1462,
+      "visits_delayed_for_bed": 0,
+      "visits_delayed_for_doctors": 25,
+      "visits_delayed_for_both": 0
+    },
+    "chairs_daily_peak_p95": 16,
+    "chairs_daily_peak_p99": 18,
+    "chairs_max": 26,
+    "beds_daily_peak_p99": 12,
+    "beds_max": 13
+  },
+  {
+    "year": 2,
+    "config": {
+      "doctors": 5,
+      "nurses": 3,
+      "rooms": 5,
+      "beds": 14,
+      "file_flags": false,
+      "retain_lab_room": false,
+      "front_door_screen": true,
+      "p1_team_size": 2,
+      "triage_rooms": 1,
+      "impute_p2_stay": true
+    },
+    "acuity": [
+      {
+        "priority": "P1",
+        "patients": 1462,
+        "wait_minutes": 0.16894576982959297,
+        "los_hours": 7.7674958458198855,
+        "arrival_sla_mean_and_95_interval": [
+          0.9832616968902866,
+          0.9750108711516021,
+          0.9915125226289712
+        ]
+      },
+      {
+        "priority": "P2",
+        "patients": 2428,
+        "wait_minutes": 6.9159459602778295,
+        "los_hours": 7.586093358483447,
+        "arrival_sla_mean_and_95_interval": [
+          0.9944998545899078,
+          0.9912138598470212,
+          0.9977858493327944
+        ]
+      },
+      {
+        "priority": "P3",
+        "patients": 7105,
+        "wait_minutes": 16.907619519017178,
+        "los_hours": 3.2781494407895475,
+        "arrival_sla_mean_and_95_interval": [
+          0.9788466402865704,
+          0.9743785179484235,
+          0.9833147626247174
+        ]
+      },
+      {
+        "priority": "P4",
+        "patients": 14060,
+        "wait_minutes": 19.985816582556268,
+        "los_hours": 1.490918579560438,
+        "arrival_sla_mean_and_95_interval": [
+          1,
+          1.0,
+          1
+        ]
+      },
+      {
+        "priority": "P5",
+        "patients": 9592,
+        "wait_minutes": 20.079897237353247,
+        "los_hours": 1.2748729902039473,
+        "arrival_sla_mean_and_95_interval": null
+      }
+    ],
+    "p1_ready_sla_mean_and_95_interval": [
+      0.9832616968902866,
+      0.9750108711516021,
+      0.9915125226289712
+    ],
+    "p1_post_recognition": {
+      "visits": 1462,
+      "visits_delayed_for_bed": 0,
+      "visits_delayed_for_doctors": 25,
+      "visits_delayed_for_both": 0
+    },
+    "chairs_daily_peak_p95": 14,
+    "chairs_daily_peak_p99": 16,
+    "chairs_max": 16,
+    "beds_daily_peak_p99": 12,
+    "beds_max": 13
+  },
+  {
+    "year": 3,
+    "config": {
+      "doctors": 5,
+      "nurses": 3,
+      "rooms": 5,
+      "beds": 15,
+      "file_flags": false,
+      "retain_lab_room": false,
+      "front_door_screen": true,
+      "p1_team_size": 2,
+      "triage_rooms": 1,
+      "impute_p2_stay": true
+    },
+    "acuity": [
+      {
+        "priority": "P1",
+        "patients": 1423,
+        "wait_minutes": 0.2602763448739099,
+        "los_hours": 7.901695993424913,
+        "arrival_sla_mean_and_95_interval": [
+          0.9745436170023604,
+          0.963520733701594,
+          0.9855665003031268
+        ]
+      },
+      {
+        "priority": "P2",
+        "patients": 2622,
+        "wait_minutes": 7.056743535712807,
+        "los_hours": 7.69203457439274,
+        "arrival_sla_mean_and_95_interval": [
+          0.9952540423279144,
+          0.9920252833760798,
+          0.998482801279749
+        ]
+      },
+      {
+        "priority": "P3",
+        "patients": 7305,
+        "wait_minutes": 18.446901749359963,
+        "los_hours": 3.237823358281283,
+        "arrival_sla_mean_and_95_interval": [
+          0.9703853383488898,
+          0.965447903121436,
+          0.9753227735763437
+        ]
+      },
+      {
+        "priority": "P4",
+        "patients": 14868,
+        "wait_minutes": 21.528141619965528,
+        "los_hours": 1.5292950919440247,
+        "arrival_sla_mean_and_95_interval": [
+          1,
+          1.0,
+          1
+        ]
+      },
+      {
+        "priority": "P5",
+        "patients": 10151,
+        "wait_minutes": 21.97032470453636,
+        "los_hours": 1.3047503845728958,
+        "arrival_sla_mean_and_95_interval": null
+      }
+    ],
+    "p1_ready_sla_mean_and_95_interval": [
+      0.9745436170023604,
+      0.963520733701594,
+      0.9855665003031268
+    ],
+    "p1_post_recognition": {
+      "visits": 1423,
+      "visits_delayed_for_bed": 0,
+      "visits_delayed_for_doctors": 37,
+      "visits_delayed_for_both": 0
+    },
+    "chairs_daily_peak_p95": 15,
+    "chairs_daily_peak_p99": 17,
+    "chairs_max": 17,
+    "beds_daily_peak_p99": 12,
+    "beds_max": 13
+  },
+  {
+    "year": 4,
+    "config": {
+      "doctors": 5,
+      "nurses": 3,
+      "rooms": 5,
+      "beds": 15,
+      "file_flags": false,
+      "retain_lab_room": false,
+      "front_door_screen": true,
+      "p1_team_size": 2,
+      "triage_rooms": 1,
+      "impute_p2_stay": true
+    },
+    "acuity": [
+      {
+        "priority": "P1",
+        "patients": 1584,
+        "wait_minutes": 0.3028441256930309,
+        "los_hours": 7.821399247353756,
+        "arrival_sla_mean_and_95_interval": [
+          0.9673203485725506,
+          0.9563516261975553,
+          0.9782890709475458
+        ]
+      },
+      {
+        "priority": "P2",
+        "patients": 2644,
+        "wait_minutes": 7.409788288946248,
+        "los_hours": 7.8016831174186025,
+        "arrival_sla_mean_and_95_interval": [
+          0.9892963440976685,
+          0.985550307782315,
+          0.9930423804130221
+        ]
+      },
+      {
+        "priority": "P3",
+        "patients": 7726,
+        "wait_minutes": 20.325073231450038,
+        "los_hours": 3.2113005009698665,
+        "arrival_sla_mean_and_95_interval": [
+          0.9591378281564761,
+          0.9516806035026929,
+          0.9665950528102593
+        ]
+      },
+      {
+        "priority": "P4",
+        "patients": 15414,
+        "wait_minutes": 23.410043262327047,
+        "los_hours": 1.553529529927353,
+        "arrival_sla_mean_and_95_interval": [
+          1,
+          1.0,
+          1
+        ]
+      },
+      {
+        "priority": "P5",
+        "patients": 10476,
+        "wait_minutes": 24.513280868979354,
+        "los_hours": 1.3596071627943471,
+        "arrival_sla_mean_and_95_interval": null
+      }
+    ],
+    "p1_ready_sla_mean_and_95_interval": [
+      0.9673203485725506,
+      0.9563516261975553,
+      0.9782890709475458
+    ],
+    "p1_post_recognition": {
+      "visits": 1584,
+      "visits_delayed_for_bed": 0,
+      "visits_delayed_for_doctors": 54,
+      "visits_delayed_for_both": 0
+    },
+    "chairs_daily_peak_p95": 16,
+    "chairs_daily_peak_p99": 19,
+    "chairs_max": 20,
+    "beds_daily_peak_p99": 13,
+    "beds_max": 15
+  },
+  {
+    "year": 4,
+    "config": {
+      "doctors": 6,
+      "nurses": 3,
+      "rooms": 5,
+      "beds": 15,
+      "file_flags": false,
+      "retain_lab_room": false,
+      "front_door_screen": true,
+      "p1_team_size": 2,
+      "triage_rooms": 1,
+      "impute_p2_stay": true
+    },
+    "acuity": [
+      {
+        "priority": "P1",
+        "patients": 1584,
+        "wait_minutes": 0.021859641026183436,
+        "los_hours": 7.817191939299016,
+        "arrival_sla_mean_and_95_interval": [
+          0.9957811421504716,
+          0.9911265019806967,
+          1
+        ]
+      },
+      {
+        "priority": "P2",
+        "patients": 2644,
+        "wait_minutes": 7.023903943111837,
+        "los_hours": 7.795357091781738,
+        "arrival_sla_mean_and_95_interval": [
+          0.9909097791909028,
+          0.986734439631357,
+          0.9950851187504487
+        ]
+      },
+      {
+        "priority": "P3",
+        "patients": 7726,
+        "wait_minutes": 19.871306498602642,
+        "los_hours": 3.1869860798473395,
+        "arrival_sla_mean_and_95_interval": [
+          0.9611066585460457,
+          0.9537128529173893,
+          0.9685004641747021
+        ]
+      },
+      {
+        "priority": "P4",
+        "patients": 15414,
+        "wait_minutes": 22.8282751531162,
+        "los_hours": 1.5185631348209363,
+        "arrival_sla_mean_and_95_interval": [
+          1,
+          1.0,
+          1
+        ]
+      },
+      {
+        "priority": "P5",
+        "patients": 10476,
+        "wait_minutes": 23.347910959452882,
+        "los_hours": 1.2975252297320188,
+        "arrival_sla_mean_and_95_interval": null
+      }
+    ],
+    "p1_ready_sla_mean_and_95_interval": [
+      0.9957811421504716,
+      0.9911265019806967,
+      1
+    ],
+    "p1_post_recognition": {
+      "visits": 1584,
+      "visits_delayed_for_bed": 0,
+      "visits_delayed_for_doctors": 7,
+      "visits_delayed_for_both": 0
+    },
+    "chairs_daily_peak_p95": 16,
+    "chairs_daily_peak_p99": 18,
+    "chairs_max": 20,
+    "beds_daily_peak_p99": 13,
+    "beds_max": 15
+  },
+  {
+    "year": 5,
+    "config": {
+      "doctors": 6,
+      "nurses": 3,
+      "rooms": 5,
+      "beds": 16,
+      "file_flags": false,
+      "retain_lab_room": false,
+      "front_door_screen": true,
+      "p1_team_size": 2,
+      "triage_rooms": 1,
+      "impute_p2_stay": true
+    },
+    "acuity": [
+      {
+        "priority": "P1",
+        "patients": 1679,
+        "wait_minutes": 0.043998126275816535,
+        "los_hours": 7.658159222654531,
+        "arrival_sla_mean_and_95_interval": [
+          0.9948637605985419,
+          0.9913176509681321,
+          0.9984098702289517
+        ]
+      },
+      {
+        "priority": "P2",
+        "patients": 2667,
+        "wait_minutes": 7.109798918417228,
+        "los_hours": 7.836066685231878,
+        "arrival_sla_mean_and_95_interval": [
+          0.9923280780893792,
+          0.9878277166401167,
+          0.9968284395386416
+        ]
+      },
+      {
+        "priority": "P3",
+        "patients": 7797,
+        "wait_minutes": 22.36634761374808,
+        "los_hours": 3.202576594919418,
+        "arrival_sla_mean_and_95_interval": [
+          0.9319916546795354,
+          0.9232710070766966,
+          0.9407123022823741
+        ]
+      },
+      {
+        "priority": "P4",
+        "patients": 15920,
+        "wait_minutes": 26.099403474736544,
+        "los_hours": 1.585343129970004,
+        "arrival_sla_mean_and_95_interval": [
+          1,
+          1.0,
+          1
+        ]
+      },
+      {
+        "priority": "P5",
+        "patients": 11389,
+        "wait_minutes": 26.23476806399371,
+        "los_hours": 1.358139167739759,
+        "arrival_sla_mean_and_95_interval": null
+      }
+    ],
+    "p1_ready_sla_mean_and_95_interval": [
+      0.9948637605985419,
+      0.9913176509681321,
+      0.9984098702289517
+    ],
+    "p1_post_recognition": {
+      "visits": 1679,
+      "visits_delayed_for_bed": 0,
+      "visits_delayed_for_doctors": 9,
+      "visits_delayed_for_both": 0
+    },
+    "chairs_daily_peak_p95": 17,
+    "chairs_daily_peak_p99": 19,
+    "chairs_max": 22,
+    "beds_daily_peak_p99": 15,
+    "beds_max": 16
+  },
+  {
+    "year": 6,
+    "config": {
+      "doctors": 6,
+      "nurses": 3,
+      "rooms": 5,
+      "beds": 17,
+      "file_flags": false,
+      "retain_lab_room": false,
+      "front_door_screen": true,
+      "p1_team_size": 2,
+      "triage_rooms": 1,
+      "impute_p2_stay": true
+    },
+    "acuity": [
+      {
+        "priority": "P1",
+        "patients": 1743,
+        "wait_minutes": 0.0531422437964367,
+        "los_hours": 7.602764609675521,
+        "arrival_sla_mean_and_95_interval": [
+          0.9904871522722892,
+          0.9843327116565838,
+          0.9966415928879947
+        ]
+      },
+      {
+        "priority": "P2",
+        "patients": 2879,
+        "wait_minutes": 7.365864795842078,
+        "los_hours": 7.522655955431657,
+        "arrival_sla_mean_and_95_interval": [
+          0.9875093444073555,
+          0.9808515259763979,
+          0.9941671628383131
+        ]
+      },
+      {
+        "priority": "P3",
+        "patients": 8339,
+        "wait_minutes": 24.058694158732838,
+        "los_hours": 3.3650548450963313,
+        "arrival_sla_mean_and_95_interval": [
+          0.9179244292280713,
+          0.9087001946220737,
+          0.9271486638340688
+        ]
+      },
+      {
+        "priority": "P4",
+        "patients": 16644,
+        "wait_minutes": 28.05057768097491,
+        "los_hours": 1.6271850880036713,
+        "arrival_sla_mean_and_95_interval": [
+          1,
+          1.0,
+          1
+        ]
+      },
+      {
+        "priority": "P5",
+        "patients": 11474,
+        "wait_minutes": 28.864536262014987,
+        "los_hours": 1.382480324261828,
+        "arrival_sla_mean_and_95_interval": null
+      }
+    ],
+    "p1_ready_sla_mean_and_95_interval": [
+      0.9904871522722892,
+      0.9843327116565838,
+      0.9966415928879947
+    ],
+    "p1_post_recognition": {
+      "visits": 1743,
+      "visits_delayed_for_bed": 0,
+      "visits_delayed_for_doctors": 17,
+      "visits_delayed_for_both": 0
+    },
+    "chairs_daily_peak_p95": 18,
+    "chairs_daily_peak_p99": 22,
+    "chairs_max": 25,
+    "beds_daily_peak_p99": 16,
+    "beds_max": 17
+  },
+  {
+    "year": 5,
+    "config": {
+      "doctors": 5,
+      "nurses": 3,
+      "rooms": 5,
+      "beds": 16,
+      "file_flags": false,
+      "retain_lab_room": false,
+      "front_door_screen": true,
+      "p1_team_size": 2,
+      "triage_rooms": 1,
+      "impute_p2_stay": true
+    },
+    "acuity": [
+      {
+        "priority": "P1",
+        "patients": 1679,
+        "wait_minutes": 0.48546960238057985,
+        "los_hours": 7.665847975899624,
+        "arrival_sla_mean_and_95_interval": [
+          0.9479966791675282,
+          0.9349895870266032,
+          0.9610037713084532
+        ]
+      },
+      {
+        "priority": "P2",
+        "patients": 2667,
+        "wait_minutes": 7.444721500580111,
+        "los_hours": 7.841308395773188,
+        "arrival_sla_mean_and_95_interval": [
+          0.9908977488121293,
+          0.9856004820805243,
+          0.9961950155437344
+        ]
+      },
+      {
+        "priority": "P3",
+        "patients": 7797,
+        "wait_minutes": 22.941114017429,
+        "los_hours": 3.2317437914850453,
+        "arrival_sla_mean_and_95_interval": [
+          0.9277820457992372,
+          0.9184756385705083,
+          0.9370884530279661
+        ]
+      },
+      {
+        "priority": "P4",
+        "patients": 15920,
+        "wait_minutes": 26.89187011897435,
+        "los_hours": 1.6305941961588268,
+        "arrival_sla_mean_and_95_interval": [
+          1,
+          1.0,
+          1
+        ]
+      },
+      {
+        "priority": "P5",
+        "patients": 11389,
+        "wait_minutes": 27.7297976798252,
+        "los_hours": 1.4377779205928816,
+        "arrival_sla_mean_and_95_interval": null
+      }
+    ],
+    "p1_ready_sla_mean_and_95_interval": [
+      0.9479966791675282,
+      0.9349895870266032,
+      0.9610037713084532
+    ],
+    "p1_post_recognition": {
+      "visits": 1679,
+      "visits_delayed_for_bed": 0,
+      "visits_delayed_for_doctors": 89,
+      "visits_delayed_for_both": 0
+    },
+    "chairs_daily_peak_p95": 17,
+    "chairs_daily_peak_p99": 19,
+    "chairs_max": 22,
+    "beds_daily_peak_p99": 15,
+    "beds_max": 16
+  },
+  {
+    "year": 5,
+    "config": {
+      "doctors": 6,
+      "nurses": 2,
+      "rooms": 5,
+      "beds": 16,
+      "file_flags": false,
+      "retain_lab_room": false,
+      "front_door_screen": true,
+      "p1_team_size": 2,
+      "triage_rooms": 1,
+      "impute_p2_stay": true
+    },
+    "acuity": [
+      {
+        "priority": "P1",
+        "patients": 1679,
+        "wait_minutes": 0.043998126275816535,
+        "los_hours": 7.658159222654531,
+        "arrival_sla_mean_and_95_interval": [
+          0.9948637605985419,
+          0.9913176509681321,
+          0.9984098702289517
+        ]
+      },
+      {
+        "priority": "P2",
+        "patients": 2667,
+        "wait_minutes": 7.933377784254039,
+        "los_hours": 7.8496516519190775,
+        "arrival_sla_mean_and_95_interval": [
+          0.9754080982745278,
+          0.9663582702552701,
+          0.9844579262937855
+        ]
+      },
+      {
+        "priority": "P3",
+        "patients": 7797,
+        "wait_minutes": 30.448144649329826,
+        "los_hours": 3.4002258655034074,
+        "arrival_sla_mean_and_95_interval": [
+          0.8635236934517809,
+          0.85234892520986,
+          0.8746984616937018
+        ]
+      },
+      {
+        "priority": "P4",
+        "patients": 15920,
+        "wait_minutes": 35.70346853160767,
+        "los_hours": 1.7966115955781805,
+        "arrival_sla_mean_and_95_interval": [
+          0.9994139334680892,
+          0.9987112792132332,
+          1
+        ]
+      },
+      {
+        "priority": "P5",
+        "patients": 11389,
+        "wait_minutes": 38.82133102842302,
+        "los_hours": 1.6163658996757495,
+        "arrival_sla_mean_and_95_interval": null
+      }
+    ],
+    "p1_ready_sla_mean_and_95_interval": [
+      0.9948637605985419,
+      0.9913176509681321,
+      0.9984098702289517
+    ],
+    "p1_post_recognition": {
+      "visits": 1679,
+      "visits_delayed_for_bed": 0,
+      "visits_delayed_for_doctors": 9,
+      "visits_delayed_for_both": 0
+    },
+    "chairs_daily_peak_p95": 19,
+    "chairs_daily_peak_p99": 27,
+    "chairs_max": 29,
+    "beds_daily_peak_p99": 15,
+    "beds_max": 16
+  },
+  {
+    "year": 5,
+    "config": {
+      "doctors": 6,
+      "nurses": 4,
+      "rooms": 5,
+      "beds": 16,
+      "file_flags": false,
+      "retain_lab_room": false,
+      "front_door_screen": true,
+      "p1_team_size": 2,
+      "triage_rooms": 1,
+      "impute_p2_stay": true
+    },
+    "acuity": [
+      {
+        "priority": "P1",
+        "patients": 1679,
+        "wait_minutes": 0.043998126275816535,
+        "los_hours": 7.658159222654531,
+        "arrival_sla_mean_and_95_interval": [
+          0.9948637605985419,
+          0.9913176509681321,
+          0.9984098702289517
+        ]
+      },
+      {
+        "priority": "P2",
+        "patients": 2667,
+        "wait_minutes": 6.962079270648262,
+        "los_hours": 7.833568398258795,
+        "arrival_sla_mean_and_95_interval": [
+          0.9945235501649015,
+          0.9907804950837167,
+          0.9982666052460862
+        ]
+      },
+      {
+        "priority": "P3",
+        "patients": 7797,
+        "wait_minutes": 21.739376926916407,
+        "los_hours": 3.1894485847964353,
+        "arrival_sla_mean_and_95_interval": [
+          0.9399898079193751,
+          0.9321038940286233,
+          0.947875721810127
+        ]
+      },
+      {
+        "priority": "P4",
+        "patients": 15920,
+        "wait_minutes": 25.3047383563516,
+        "los_hours": 1.5701640660763307,
+        "arrival_sla_mean_and_95_interval": [
+          1,
+          1.0,
+          1
+        ]
+      },
+      {
+        "priority": "P5",
+        "patients": 11389,
+        "wait_minutes": 25.370661270582914,
+        "los_hours": 1.343283013677422,
+        "arrival_sla_mean_and_95_interval": null
+      }
+    ],
+    "p1_ready_sla_mean_and_95_interval": [
+      0.9948637605985419,
+      0.9913176509681321,
+      0.9984098702289517
+    ],
+    "p1_post_recognition": {
+      "visits": 1679,
+      "visits_delayed_for_bed": 0,
+      "visits_delayed_for_doctors": 9,
+      "visits_delayed_for_both": 0
+    },
+    "chairs_daily_peak_p95": 17,
+    "chairs_daily_peak_p99": 18,
+    "chairs_max": 22,
+    "beds_daily_peak_p99": 15,
+    "beds_max": 16
+  },
+  {
+    "year": 5,
+    "config": {
+      "doctors": 6,
+      "nurses": 3,
+      "rooms": 4,
+      "beds": 16,
+      "file_flags": false,
+      "retain_lab_room": false,
+      "front_door_screen": true,
+      "p1_team_size": 2,
+      "triage_rooms": 1,
+      "impute_p2_stay": true
+    },
+    "acuity": [
+      {
+        "priority": "P1",
+        "patients": 1679,
+        "wait_minutes": 0.043998126275816535,
+        "los_hours": 7.658159222654531,
+        "arrival_sla_mean_and_95_interval": [
+          0.9948637605985419,
+          0.9913176509681321,
+          0.9984098702289517
+        ]
+      },
+      {
+        "priority": "P2",
+        "patients": 2667,
+        "wait_minutes": 7.081479538570846,
+        "los_hours": 7.835699212851481,
+        "arrival_sla_mean_and_95_interval": [
+          0.9926453369726279,
+          0.9880399727723628,
+          0.997250701172893
+        ]
+      },
+      {
+        "priority": "P3",
+        "patients": 7797,
+        "wait_minutes": 22.593443167027203,
+        "los_hours": 3.2096355618315044,
+        "arrival_sla_mean_and_95_interval": [
+          0.9301849709997032,
+          0.9214335207327057,
+          0.9389364212667007
+        ]
+      },
+      {
+        "priority": "P4",
+        "patients": 15920,
+        "wait_minutes": 26.32923928920102,
+        "los_hours": 1.5936862401471785,
+        "arrival_sla_mean_and_95_interval": [
+          1,
+          1.0,
+          1
+        ]
+      },
+      {
+        "priority": "P5",
+        "patients": 11389,
+        "wait_minutes": 26.47939653593258,
+        "los_hours": 1.366395958532744,
+        "arrival_sla_mean_and_95_interval": null
+      }
+    ],
+    "p1_ready_sla_mean_and_95_interval": [
+      0.9948637605985419,
+      0.9913176509681321,
+      0.9984098702289517
+    ],
+    "p1_post_recognition": {
+      "visits": 1679,
+      "visits_delayed_for_bed": 0,
+      "visits_delayed_for_doctors": 9,
+      "visits_delayed_for_both": 0
+    },
+    "chairs_daily_peak_p95": 17,
+    "chairs_daily_peak_p99": 19,
+    "chairs_max": 22,
+    "beds_daily_peak_p99": 15,
+    "beds_max": 16
+  },
+  {
+    "year": 5,
+    "config": {
+      "doctors": 6,
+      "nurses": 3,
+      "rooms": 6,
+      "beds": 16,
+      "file_flags": false,
+      "retain_lab_room": false,
+      "front_door_screen": true,
+      "p1_team_size": 2,
+      "triage_rooms": 1,
+      "impute_p2_stay": true
+    },
+    "acuity": [
+      {
+        "priority": "P1",
+        "patients": 1679,
+        "wait_minutes": 0.043998126275816535,
+        "los_hours": 7.658159222654531,
+        "arrival_sla_mean_and_95_interval": [
+          0.9948637605985419,
+          0.9913176509681321,
+          0.9984098702289517
+        ]
+      },
+      {
+        "priority": "P2",
+        "patients": 2667,
+        "wait_minutes": 7.103200476207365,
+        "los_hours": 7.835956711195046,
+        "arrival_sla_mean_and_95_interval": [
+          0.9923280780893792,
+          0.9878277166401167,
+          0.9968284395386416
+        ]
+      },
+      {
+        "priority": "P3",
+        "patients": 7797,
+        "wait_minutes": 22.32645301243664,
+        "los_hours": 3.2006979637017476,
+        "arrival_sla_mean_and_95_interval": [
+          0.9321039929416467,
+          0.9233922310201435,
+          0.94081575486315
+        ]
+      },
+      {
+        "priority": "P4",
+        "patients": 15920,
+        "wait_minutes": 26.05590650320534,
+        "los_hours": 1.5838148234141547,
+        "arrival_sla_mean_and_95_interval": [
+          1,
+          1.0,
+          1
+        ]
+      },
+      {
+        "priority": "P5",
+        "patients": 11389,
+        "wait_minutes": 26.222604584200067,
+        "los_hours": 1.3579548455919546,
+        "arrival_sla_mean_and_95_interval": null
+      }
+    ],
+    "p1_ready_sla_mean_and_95_interval": [
+      0.9948637605985419,
+      0.9913176509681321,
+      0.9984098702289517
+    ],
+    "p1_post_recognition": {
+      "visits": 1679,
+      "visits_delayed_for_bed": 0,
+      "visits_delayed_for_doctors": 9,
+      "visits_delayed_for_both": 0
+    },
+    "chairs_daily_peak_p95": 17,
+    "chairs_daily_peak_p99": 19,
+    "chairs_max": 22,
+    "beds_daily_peak_p99": 15,
+    "beds_max": 16
+  },
+  {
+    "year": 5,
+    "config": {
+      "doctors": 6,
+      "nurses": 3,
+      "rooms": 5,
+      "beds": 14,
+      "file_flags": false,
+      "retain_lab_room": false,
+      "front_door_screen": true,
+      "p1_team_size": 2,
+      "triage_rooms": 1,
+      "impute_p2_stay": true
+    },
+    "acuity": [
+      {
+        "priority": "P1",
+        "patients": 1679,
+        "wait_minutes": 0.09004902514440181,
+        "los_hours": 7.658926737635673,
+        "arrival_sla_mean_and_95_interval": [
+          0.9902853436860541,
+          0.9841718573699432,
+          0.9963988300021651
+        ]
+      },
+      {
+        "priority": "P2",
+        "patients": 2667,
+        "wait_minutes": 7.148436371113206,
+        "los_hours": 7.8367106427768105,
+        "arrival_sla_mean_and_95_interval": [
+          0.9912504202820702,
+          0.9865858927666968,
+          0.9959149477974436
+        ]
+      },
+      {
+        "priority": "P3",
+        "patients": 7797,
+        "wait_minutes": 22.365152633307673,
+        "los_hours": 3.2025631148827927,
+        "arrival_sla_mean_and_95_interval": [
+          0.9319916546795354,
+          0.9232710070766966,
+          0.9407123022823741
+        ]
+      },
+      {
+        "priority": "P4",
+        "patients": 15920,
+        "wait_minutes": 26.087437587017405,
+        "los_hours": 1.5851196707737727,
+        "arrival_sla_mean_and_95_interval": [
+          1,
+          1.0,
+          1
+        ]
+      },
+      {
+        "priority": "P5",
+        "patients": 11389,
+        "wait_minutes": 26.22754326042348,
+        "los_hours": 1.358002108499793,
+        "arrival_sla_mean_and_95_interval": null
+      }
+    ],
+    "p1_ready_sla_mean_and_95_interval": [
+      0.9902853436860541,
+      0.9841718573699432,
+      0.9963988300021651
+    ],
+    "p1_post_recognition": {
+      "visits": 1679,
+      "visits_delayed_for_bed": 7,
+      "visits_delayed_for_doctors": 9,
+      "visits_delayed_for_both": 0
+    },
+    "chairs_daily_peak_p95": 17,
+    "chairs_daily_peak_p99": 19,
+    "chairs_max": 22,
+    "beds_daily_peak_p99": 14,
+    "beds_max": 14
+  },
+  {
+    "year": 5,
+    "config": {
+      "doctors": 6,
+      "nurses": 3,
+      "rooms": 5,
+      "beds": 18,
+      "file_flags": false,
+      "retain_lab_room": false,
+      "front_door_screen": true,
+      "p1_team_size": 2,
+      "triage_rooms": 1,
+      "impute_p2_stay": true
+    },
+    "acuity": [
+      {
+        "priority": "P1",
+        "patients": 1679,
+        "wait_minutes": 0.043998126275816535,
+        "los_hours": 7.658159222654531,
+        "arrival_sla_mean_and_95_interval": [
+          0.9948637605985419,
+          0.9913176509681321,
+          0.9984098702289517
+        ]
+      },
+      {
+        "priority": "P2",
+        "patients": 2667,
+        "wait_minutes": 7.10904470876511,
+        "los_hours": 7.836054115071009,
+        "arrival_sla_mean_and_95_interval": [
+          0.9923280780893792,
+          0.9878277166401167,
+          0.9968284395386416
+        ]
+      },
+      {
+        "priority": "P3",
+        "patients": 7797,
+        "wait_minutes": 22.36634761374808,
+        "los_hours": 3.202576594919418,
+        "arrival_sla_mean_and_95_interval": [
+          0.9319916546795354,
+          0.9232710070766966,
+          0.9407123022823741
+        ]
+      },
+      {
+        "priority": "P4",
+        "patients": 15920,
+        "wait_minutes": 26.099403474736544,
+        "los_hours": 1.585343129970004,
+        "arrival_sla_mean_and_95_interval": [
+          1,
+          1.0,
+          1
+        ]
+      },
+      {
+        "priority": "P5",
+        "patients": 11389,
+        "wait_minutes": 26.23476806399371,
+        "los_hours": 1.358139167739759,
+        "arrival_sla_mean_and_95_interval": null
+      }
+    ],
+    "p1_ready_sla_mean_and_95_interval": [
+      0.9948637605985419,
+      0.9913176509681321,
+      0.9984098702289517
+    ],
+    "p1_post_recognition": {
+      "visits": 1679,
+      "visits_delayed_for_bed": 0,
+      "visits_delayed_for_doctors": 9,
+      "visits_delayed_for_both": 0
+    },
+    "chairs_daily_peak_p95": 17,
+    "chairs_daily_peak_p99": 19,
+    "chairs_max": 22,
+    "beds_daily_peak_p99": 15,
+    "beds_max": 17
+  },
+  {
+    "year": 5,
+    "config": {
+      "doctors": 6,
+      "nurses": 3,
+      "rooms": 5,
+      "beds": 16,
+      "file_flags": true,
+      "retain_lab_room": false,
+      "front_door_screen": true,
+      "p1_team_size": 2,
+      "triage_rooms": 1,
+      "impute_p2_stay": true
+    },
+    "acuity": [
+      {
+        "priority": "P1",
+        "patients": 1679,
+        "wait_minutes": 0.04504307062465557,
+        "los_hours": 7.6581766383936785,
+        "arrival_sla_mean_and_95_interval": [
+          0.9942627990600803,
+          0.9907491244495115,
+          0.9977764736706491
+        ]
+      },
+      {
+        "priority": "P2",
+        "patients": 2667,
+        "wait_minutes": 7.136294014843505,
+        "los_hours": 7.8366216455934685,
+        "arrival_sla_mean_and_95_interval": [
+          0.9911424769004665,
+          0.9855806261230597,
+          0.9967043276778733
+        ]
+      },
+      {
+        "priority": "P3",
+        "patients": 7797,
+        "wait_minutes": 22.565550046222597,
+        "los_hours": 3.2068042527842238,
+        "arrival_sla_mean_and_95_interval": [
+          0.9295564476941038,
+          0.9211721298435193,
+          0.9379407655446884
+        ]
+      },
+      {
+        "priority": "P4",
+        "patients": 15920,
+        "wait_minutes": 26.388361452363725,
+        "los_hours": 1.9132398777154775,
+        "arrival_sla_mean_and_95_interval": [
+          1,
+          1.0,
+          1
+        ]
+      },
+      {
+        "priority": "P5",
+        "patients": 11389,
+        "wait_minutes": 26.548477397562372,
+        "los_hours": 1.4927054717999206,
+        "arrival_sla_mean_and_95_interval": null
+      }
+    ],
+    "p1_ready_sla_mean_and_95_interval": [
+      0.9942627990600803,
+      0.9907491244495115,
+      0.9977764736706491
+    ],
+    "p1_post_recognition": {
+      "visits": 1679,
+      "visits_delayed_for_bed": 1,
+      "visits_delayed_for_doctors": 9,
+      "visits_delayed_for_both": 0
+    },
+    "chairs_daily_peak_p95": 17,
+    "chairs_daily_peak_p99": 19,
+    "chairs_max": 22,
+    "beds_daily_peak_p99": 16,
+    "beds_max": 16
+  },
+  {
+    "year": 5,
+    "config": {
+      "doctors": 6,
+      "nurses": 3,
+      "rooms": 5,
+      "beds": 16,
+      "file_flags": false,
+      "retain_lab_room": true,
+      "front_door_screen": true,
+      "p1_team_size": 2,
+      "triage_rooms": 1,
+      "impute_p2_stay": true
+    },
+    "acuity": [
+      {
+        "priority": "P1",
+        "patients": 1679,
+        "wait_minutes": 0.043998126275816535,
+        "los_hours": 7.658159222654531,
+        "arrival_sla_mean_and_95_interval": [
+          0.9948637605985419,
+          0.9913176509681321,
+          0.9984098702289517
+        ]
+      },
+      {
+        "priority": "P2",
+        "patients": 2667,
+        "wait_minutes": 7.12674987816964,
+        "los_hours": 7.83645285097638,
+        "arrival_sla_mean_and_95_interval": [
+          0.9919563517774754,
+          0.9872950800276382,
+          0.9966176235273126
+        ]
+      },
+      {
+        "priority": "P3",
+        "patients": 7797,
+        "wait_minutes": 28.253485142217517,
+        "los_hours": 3.3399684763459843,
+        "arrival_sla_mean_and_95_interval": [
+          0.8832021711622048,
+          0.870846153895533,
+          0.8955581884288766
+        ]
+      },
+      {
+        "priority": "P4",
+        "patients": 15920,
+        "wait_minutes": 39.259025956576444,
+        "los_hours": 1.923316941237112,
+        "arrival_sla_mean_and_95_interval": [
+          0.9996830628803246,
+          0.9990075272565924,
+          1
+        ]
+      },
+      {
+        "priority": "P5",
+        "patients": 11389,
+        "wait_minutes": 64.79765808148991,
+        "los_hours": 2.2780268721193426,
+        "arrival_sla_mean_and_95_interval": null
+      }
+    ],
+    "p1_ready_sla_mean_and_95_interval": [
+      0.9948637605985419,
+      0.9913176509681321,
+      0.9984098702289517
+    ],
+    "p1_post_recognition": {
+      "visits": 1679,
+      "visits_delayed_for_bed": 0,
+      "visits_delayed_for_doctors": 9,
+      "visits_delayed_for_both": 0
+    },
+    "chairs_daily_peak_p95": 20,
+    "chairs_daily_peak_p99": 24,
+    "chairs_max": 26,
+    "beds_daily_peak_p99": 15,
+    "beds_max": 16
+  },
+  {
+    "year": 5,
+    "config": {
+      "doctors": 6,
+      "nurses": 3,
+      "rooms": 5,
+      "beds": 16,
+      "file_flags": false,
+      "retain_lab_room": false,
+      "front_door_screen": true,
+      "p1_team_size": 2,
+      "triage_rooms": 2,
+      "impute_p2_stay": true
+    },
+    "acuity": [
+      {
+        "priority": "P1",
+        "patients": 1679,
+        "wait_minutes": 0.04797915453424055,
+        "los_hours": 7.658225573125504,
+        "arrival_sla_mean_and_95_interval": [
+          0.9935093812021271,
+          0.9895896561974618,
+          0.9974291062067924
+        ]
+      },
+      {
+        "priority": "P2",
+        "patients": 2667,
+        "wait_minutes": 5.516512094711842,
+        "los_hours": 7.809497152773362,
+        "arrival_sla_mean_and_95_interval": [
+          0.9996657754010695,
+          0.9989533923796791,
+          1
+        ]
+      },
+      {
+        "priority": "P3",
+        "patients": 7797,
+        "wait_minutes": 10.662245407715941,
+        "los_hours": 3.023367726939891,
+        "arrival_sla_mean_and_95_interval": [
+          0.9997488501573469,
+          0.9993830402210431,
+          1
+        ]
+      },
+      {
+        "priority": "P4",
+        "patients": 15920,
+        "wait_minutes": 12.357890246624185,
+        "los_hours": 1.3799644525630732,
+        "arrival_sla_mean_and_95_interval": [
+          1,
+          1.0,
+          1
+        ]
+      },
+      {
+        "priority": "P5",
+        "patients": 11389,
+        "wait_minutes": 13.313552774737857,
+        "los_hours": 1.177078683501881,
+        "arrival_sla_mean_and_95_interval": null
+      }
+    ],
+    "p1_ready_sla_mean_and_95_interval": [
+      0.9935093812021271,
+      0.9895896561974618,
+      0.9974291062067924
+    ],
+    "p1_post_recognition": {
+      "visits": 1679,
+      "visits_delayed_for_bed": 2,
+      "visits_delayed_for_doctors": 9,
+      "visits_delayed_for_both": 0
+    },
+    "chairs_daily_peak_p95": 13,
+    "chairs_daily_peak_p99": 16,
+    "chairs_max": 17,
+    "beds_daily_peak_p99": 15,
+    "beds_max": 16
+  },
+  {
+    "year": 5,
+    "config": {
+      "doctors": 6,
+      "nurses": 3,
+      "rooms": 5,
+      "beds": 16,
+      "file_flags": false,
+      "retain_lab_room": false,
+      "front_door_screen": true,
+      "p1_team_size": 2,
+      "triage_rooms": 1,
+      "impute_p2_stay": false
+    },
+    "acuity": [
+      {
+        "priority": "P1",
+        "patients": 1679,
+        "wait_minutes": 0.043998126275816535,
+        "los_hours": 7.658159222654531,
+        "arrival_sla_mean_and_95_interval": [
+          0.9948637605985419,
+          0.9913176509681321,
+          0.9984098702289517
+        ]
+      },
+      {
+        "priority": "P2",
+        "patients": 2667,
+        "wait_minutes": 7.08975085120869,
+        "los_hours": 6.872215523793968,
+        "arrival_sla_mean_and_95_interval": [
+          0.9925322464343992,
+          0.9873350477552474,
+          0.997729445113551
+        ]
+      },
+      {
+        "priority": "P3",
+        "patients": 7797,
+        "wait_minutes": 22.27414901706577,
+        "los_hours": 3.2004323326356023,
+        "arrival_sla_mean_and_95_interval": [
+          0.9330320001814045,
+          0.9243518967714462,
+          0.9417121035913628
+        ]
+      },
+      {
+        "priority": "P4",
+        "patients": 15920,
+        "wait_minutes": 25.968313878760963,
+        "los_hours": 1.5826173476714118,
+        "arrival_sla_mean_and_95_interval": [
+          1,
+          1.0,
+          1
+        ]
+      },
+      {
+        "priority": "P5",
+        "patients": 11389,
+        "wait_minutes": 26.0981545404859,
+        "los_hours": 1.355600239685789,
+        "arrival_sla_mean_and_95_interval": null
+      }
+    ],
+    "p1_ready_sla_mean_and_95_interval": [
+      0.9948637605985419,
+      0.9913176509681321,
+      0.9984098702289517
+    ],
+    "p1_post_recognition": {
+      "visits": 1679,
+      "visits_delayed_for_bed": 0,
+      "visits_delayed_for_doctors": 9,
+      "visits_delayed_for_both": 0
+    },
+    "chairs_daily_peak_p95": 17,
+    "chairs_daily_peak_p99": 19,
+    "chairs_max": 22,
+    "beds_daily_peak_p99": 14,
+    "beds_max": 16
+  },
+  {
+    "year": 1,
+    "config": {
+      "doctors": 5,
+      "nurses": 3,
+      "rooms": 5,
+      "beds": 14,
+      "file_flags": false,
+      "retain_lab_room": false,
+      "front_door_screen": true,
+      "p1_team_size": 2,
+      "triage_rooms": 2,
+      "impute_p2_stay": true
+    },
+    "acuity": [
+      {
+        "priority": "P1",
+        "patients": 1378,
+        "wait_minutes": 0.05823507237874489,
+        "los_hours": 7.4587030650047375,
+        "arrival_sla_mean_and_95_interval": [
+          0.9917425613357326,
+          0.9875949168565449,
+          0.9958902058149203
+        ]
+      },
+      {
+        "priority": "P2",
+        "patients": 2350,
+        "wait_minutes": 5.443736535291851,
+        "los_hours": 7.805110708547205,
+        "arrival_sla_mean_and_95_interval": [
+          0.9995437956204379,
+          0.9985714187956204,
+          1
+        ]
+      },
+      {
+        "priority": "P3",
+        "patients": 6935,
+        "wait_minutes": 10.03228065895728,
+        "los_hours": 3.062375475127204,
+        "arrival_sla_mean_and_95_interval": [
+          1,
+          1.0,
+          1
+        ]
+      },
+      {
+        "priority": "P4",
+        "patients": 13734,
+        "wait_minutes": 11.331312846718921,
+        "los_hours": 1.352871889778329,
+        "arrival_sla_mean_and_95_interval": [
+          1,
+          1.0,
+          1
+        ]
+      },
+      {
+        "priority": "P5",
+        "patients": 9312,
+        "wait_minutes": 12.406876655607087,
+        "los_hours": 1.1560199002740483,
+        "arrival_sla_mean_and_95_interval": null
+      }
+    ],
+    "p1_ready_sla_mean_and_95_interval": [
+      0.9917425613357326,
+      0.9875949168565449,
+      0.9958902058149203
+    ],
+    "p1_post_recognition": {
+      "visits": 1378,
+      "visits_delayed_for_bed": 0,
+      "visits_delayed_for_doctors": 12,
+      "visits_delayed_for_both": 0
+    },
+    "chairs_daily_peak_p95": 12,
+    "chairs_daily_peak_p99": 15,
+    "chairs_max": 16,
+    "beds_daily_peak_p99": 11,
+    "beds_max": 13
+  },
+  {
+    "year": 2,
+    "config": {
+      "doctors": 5,
+      "nurses": 3,
+      "rooms": 5,
+      "beds": 14,
+      "file_flags": false,
+      "retain_lab_room": false,
+      "front_door_screen": true,
+      "p1_team_size": 2,
+      "triage_rooms": 2,
+      "impute_p2_stay": true
+    },
+    "acuity": [
+      {
+        "priority": "P1",
+        "patients": 1462,
+        "wait_minutes": 0.16894576982959297,
+        "los_hours": 7.7674958458198855,
+        "arrival_sla_mean_and_95_interval": [
+          0.9832616968902866,
+          0.9750108711516021,
+          0.9915125226289712
+        ]
+      },
+      {
+        "priority": "P2",
+        "patients": 2428,
+        "wait_minutes": 5.7398051514993815,
+        "los_hours": 7.566545180843375,
+        "arrival_sla_mean_and_95_interval": [
+          0.9995748299319728,
+          0.9986686011904762,
+          1
+        ]
+      },
+      {
+        "priority": "P3",
+        "patients": 7105,
+        "wait_minutes": 10.229999236226996,
+        "los_hours": 3.1786976343987825,
+        "arrival_sla_mean_and_95_interval": [
+          1,
+          1.0,
+          1
+        ]
+      },
+      {
+        "priority": "P4",
+        "patients": 14060,
+        "wait_minutes": 11.909642607797112,
+        "los_hours": 1.374518338990545,
+        "arrival_sla_mean_and_95_interval": [
+          1,
+          1.0,
+          1
+        ]
+      },
+      {
+        "priority": "P5",
+        "patients": 9592,
+        "wait_minutes": 13.167473534194754,
+        "los_hours": 1.1949357127359153,
+        "arrival_sla_mean_and_95_interval": null
+      }
+    ],
+    "p1_ready_sla_mean_and_95_interval": [
+      0.9832616968902866,
+      0.9750108711516021,
+      0.9915125226289712
+    ],
+    "p1_post_recognition": {
+      "visits": 1462,
+      "visits_delayed_for_bed": 0,
+      "visits_delayed_for_doctors": 25,
+      "visits_delayed_for_both": 0
+    },
+    "chairs_daily_peak_p95": 12,
+    "chairs_daily_peak_p99": 16,
+    "chairs_max": 17,
+    "beds_daily_peak_p99": 12,
+    "beds_max": 13
+  },
+  {
+    "year": 3,
+    "config": {
+      "doctors": 6,
+      "nurses": 3,
+      "rooms": 5,
+      "beds": 15,
+      "file_flags": false,
+      "retain_lab_room": false,
+      "front_door_screen": true,
+      "p1_team_size": 2,
+      "triage_rooms": 2,
+      "impute_p2_stay": true
+    },
+    "acuity": [
+      {
+        "priority": "P1",
+        "patients": 1423,
+        "wait_minutes": 0.008371890337597096,
+        "los_hours": 7.897493850166527,
+        "arrival_sla_mean_and_95_interval": [
+          0.9978799756586484,
+          0.9954416771351734,
+          1
+        ]
+      },
+      {
+        "priority": "P2",
+        "patients": 2622,
+        "wait_minutes": 5.296163212379045,
+        "los_hours": 7.663519951426595,
+        "arrival_sla_mean_and_95_interval": [
+          1,
+          1.0,
+          1
+        ]
+      },
+      {
+        "priority": "P3",
+        "patients": 7305,
+        "wait_minutes": 10.002544780724518,
+        "los_hours": 3.093361954259275,
+        "arrival_sla_mean_and_95_interval": [
+          1,
+          1.0,
+          1
+        ]
+      },
+      {
+        "priority": "P4",
+        "patients": 14868,
+        "wait_minutes": 11.389724593064182,
+        "los_hours": 1.3513482016007403,
+        "arrival_sla_mean_and_95_interval": [
+          1,
+          1.0,
+          1
+        ]
+      },
+      {
+        "priority": "P5",
+        "patients": 10151,
+        "wait_minutes": 11.93689394657002,
+        "los_hours": 1.1185656809143734,
+        "arrival_sla_mean_and_95_interval": null
+      }
+    ],
+    "p1_ready_sla_mean_and_95_interval": [
+      0.9978799756586484,
+      0.9954416771351734,
+      1
+    ],
+    "p1_post_recognition": {
+      "visits": 1423,
+      "visits_delayed_for_bed": 0,
+      "visits_delayed_for_doctors": 3,
+      "visits_delayed_for_both": 0
+    },
+    "chairs_daily_peak_p95": 12,
+    "chairs_daily_peak_p99": 15,
+    "chairs_max": 15,
+    "beds_daily_peak_p99": 12,
+    "beds_max": 13
+  },
+  {
+    "year": 4,
+    "config": {
+      "doctors": 6,
+      "nurses": 3,
+      "rooms": 5,
+      "beds": 15,
+      "file_flags": false,
+      "retain_lab_room": false,
+      "front_door_screen": true,
+      "p1_team_size": 2,
+      "triage_rooms": 2,
+      "impute_p2_stay": true
+    },
+    "acuity": [
+      {
+        "priority": "P1",
+        "patients": 1584,
+        "wait_minutes": 0.021859641026183436,
+        "los_hours": 7.817191939299016,
+        "arrival_sla_mean_and_95_interval": [
+          0.9957811421504716,
+          0.9911265019806967,
+          1
+        ]
+      },
+      {
+        "priority": "P2",
+        "patients": 2644,
+        "wait_minutes": 5.59519271247056,
+        "los_hours": 7.771814760877409,
+        "arrival_sla_mean_and_95_interval": [
+          0.9992533676001418,
+          0.9981622475140677,
+          1
+        ]
+      },
+      {
+        "priority": "P3",
+        "patients": 7726,
+        "wait_minutes": 10.356471033111108,
+        "los_hours": 3.0415538312168136,
+        "arrival_sla_mean_and_95_interval": [
+          0.999732905982906,
+          0.9991636084401709,
+          1
+        ]
+      },
+      {
+        "priority": "P4",
+        "patients": 15414,
+        "wait_minutes": 11.692626475138088,
+        "los_hours": 1.3492950593158715,
+        "arrival_sla_mean_and_95_interval": [
+          1,
+          1.0,
+          1
+        ]
+      },
+      {
+        "priority": "P5",
+        "patients": 10476,
+        "wait_minutes": 12.488909486125085,
+        "los_hours": 1.139738915415209,
+        "arrival_sla_mean_and_95_interval": null
+      }
+    ],
+    "p1_ready_sla_mean_and_95_interval": [
+      0.9957811421504716,
+      0.9911265019806967,
+      1
+    ],
+    "p1_post_recognition": {
+      "visits": 1584,
+      "visits_delayed_for_bed": 0,
+      "visits_delayed_for_doctors": 7,
+      "visits_delayed_for_both": 0
+    },
+    "chairs_daily_peak_p95": 13,
+    "chairs_daily_peak_p99": 16,
+    "chairs_max": 19,
+    "beds_daily_peak_p99": 13,
+    "beds_max": 14
+  },
+  {
+    "year": 5,
+    "config": {
+      "doctors": 6,
+      "nurses": 3,
+      "rooms": 5,
+      "beds": 18,
+      "file_flags": true,
+      "retain_lab_room": false,
+      "front_door_screen": true,
+      "p1_team_size": 2,
+      "triage_rooms": 2,
+      "impute_p2_stay": true
+    },
+    "acuity": [
+      {
+        "priority": "P1",
+        "patients": 1679,
+        "wait_minutes": 0.043998126275816535,
+        "los_hours": 7.658159222654531,
+        "arrival_sla_mean_and_95_interval": [
+          0.9948637605985419,
+          0.9913176509681321,
+          0.9984098702289517
+        ]
+      },
+      {
+        "priority": "P2",
+        "patients": 2667,
+        "wait_minutes": 5.59554335355933,
+        "los_hours": 7.8109179901694485,
+        "arrival_sla_mean_and_95_interval": [
+          0.9995805369127517,
+          0.9986864723154363,
+          1
+        ]
+      },
+      {
+        "priority": "P3",
+        "patients": 7797,
+        "wait_minutes": 10.733311193548543,
+        "los_hours": 3.025653647347472,
+        "arrival_sla_mean_and_95_interval": [
+          0.9997488501573469,
+          0.9993830402210431,
+          1
+        ]
+      },
+      {
+        "priority": "P4",
+        "patients": 15920,
+        "wait_minutes": 12.465234089382424,
+        "los_hours": 1.705485378792929,
+        "arrival_sla_mean_and_95_interval": [
+          1,
+          1.0,
+          1
+        ]
+      },
+      {
+        "priority": "P5",
+        "patients": 11389,
+        "wait_minutes": 13.405246802429303,
+        "los_hours": 1.3078556400350048,
+        "arrival_sla_mean_and_95_interval": null
+      }
+    ],
+    "p1_ready_sla_mean_and_95_interval": [
+      0.9948637605985419,
+      0.9913176509681321,
+      0.9984098702289517
+    ],
+    "p1_post_recognition": {
+      "visits": 1679,
+      "visits_delayed_for_bed": 0,
+      "visits_delayed_for_doctors": 9,
+      "visits_delayed_for_both": 0
+    },
+    "chairs_daily_peak_p95": 13,
+    "chairs_daily_peak_p99": 16,
+    "chairs_max": 17,
+    "beds_daily_peak_p99": 16,
+    "beds_max": 17
+  },
+  {
+    "year": 6,
+    "config": {
+      "doctors": 6,
+      "nurses": 3,
+      "rooms": 5,
+      "beds": 17,
+      "file_flags": false,
+      "retain_lab_room": false,
+      "front_door_screen": true,
+      "p1_team_size": 2,
+      "triage_rooms": 2,
+      "impute_p2_stay": true
+    },
+    "acuity": [
+      {
+        "priority": "P1",
+        "patients": 1743,
+        "wait_minutes": 0.0531422437964367,
+        "los_hours": 7.602764609675521,
+        "arrival_sla_mean_and_95_interval": [
+          0.9904871522722892,
+          0.9843327116565838,
+          0.9966415928879947
+        ]
+      },
+      {
+        "priority": "P2",
+        "patients": 2879,
+        "wait_minutes": 5.721837104412073,
+        "los_hours": 7.49553461893708,
+        "arrival_sla_mean_and_95_interval": [
+          0.998607712005356,
+          0.9968648608083478,
+          1
+        ]
+      },
+      {
+        "priority": "P3",
+        "patients": 8339,
+        "wait_minutes": 10.918962333339852,
+        "los_hours": 3.1653898612364104,
+        "arrival_sla_mean_and_95_interval": [
+          0.9992504225862966,
+          0.9983012564924174,
+          1
+        ]
+      },
+      {
+        "priority": "P4",
+        "patients": 16644,
+        "wait_minutes": 12.871923679520966,
+        "los_hours": 1.4051529565639491,
+        "arrival_sla_mean_and_95_interval": [
+          1,
+          1.0,
+          1
+        ]
+      },
+      {
+        "priority": "P5",
+        "patients": 11474,
+        "wait_minutes": 14.509739295005689,
+        "los_hours": 1.1914353940158973,
+        "arrival_sla_mean_and_95_interval": null
+      }
+    ],
+    "p1_ready_sla_mean_and_95_interval": [
+      0.9904871522722892,
+      0.9843327116565838,
+      0.9966415928879947
+    ],
+    "p1_post_recognition": {
+      "visits": 1743,
+      "visits_delayed_for_bed": 0,
+      "visits_delayed_for_doctors": 17,
+      "visits_delayed_for_both": 0
+    },
+    "chairs_daily_peak_p95": 16,
+    "chairs_daily_peak_p99": 19,
+    "chairs_max": 24,
+    "beds_daily_peak_p99": 15,
+    "beds_max": 17
+  },
+  {
+    "year": 5,
+    "config": {
+      "doctors": 6,
+      "nurses": 4,
+      "rooms": 6,
+      "beds": 16,
+      "file_flags": false,
+      "retain_lab_room": true,
+      "front_door_screen": true,
+      "p1_team_size": 2,
+      "triage_rooms": 2,
+      "impute_p2_stay": true
+    },
+    "acuity": [
+      {
+        "priority": "P1",
+        "patients": 1679,
+        "wait_minutes": 0.04797915453424055,
+        "los_hours": 7.658225573125504,
+        "arrival_sla_mean_and_95_interval": [
+          0.9935093812021271,
+          0.9895896561974618,
+          0.9974291062067924
+        ]
+      },
+      {
+        "priority": "P2",
+        "patients": 2667,
+        "wait_minutes": 5.341025053381334,
+        "los_hours": 7.806672187577002,
+        "arrival_sla_mean_and_95_interval": [
+          1,
+          1.0,
+          1
+        ]
+      },
+      {
+        "priority": "P3",
+        "patients": 7797,
+        "wait_minutes": 13.020142922691821,
+        "los_hours": 3.073626907144394,
+        "arrival_sla_mean_and_95_interval": [
+          0.9904644249169856,
+          0.9864700684985839,
+          0.9944587813353873
+        ]
+      },
+      {
+        "priority": "P4",
+        "patients": 15920,
+        "wait_minutes": 17.69654163951638,
+        "los_hours": 1.5156994215298112,
+        "arrival_sla_mean_and_95_interval": [
+          1,
+          1.0,
+          1
+        ]
+      },
+      {
+        "priority": "P5",
+        "patients": 11389,
+        "wait_minutes": 29.018470721943327,
+        "los_hours": 1.5511794588659324,
+        "arrival_sla_mean_and_95_interval": null
+      }
+    ],
+    "p1_ready_sla_mean_and_95_interval": [
+      0.9935093812021271,
+      0.9895896561974618,
+      0.9974291062067924
+    ],
+    "p1_post_recognition": {
+      "visits": 1679,
+      "visits_delayed_for_bed": 2,
+      "visits_delayed_for_doctors": 9,
+      "visits_delayed_for_both": 0
+    },
+    "chairs_daily_peak_p95": 16,
+    "chairs_daily_peak_p99": 19,
+    "chairs_max": 24,
+    "beds_daily_peak_p99": 15,
+    "beds_max": 16
+  },
+  {
+    "year": 5,
+    "config": {
+      "doctors": 6,
+      "nurses": 4,
+      "rooms": 8,
+      "beds": 16,
+      "file_flags": false,
+      "retain_lab_room": true,
+      "front_door_screen": true,
+      "p1_team_size": 2,
+      "triage_rooms": 2,
+      "impute_p2_stay": true
+    },
+    "acuity": [
+      {
+        "priority": "P1",
+        "patients": 1679,
+        "wait_minutes": 0.04797915453424055,
+        "los_hours": 7.658225573125504,
+        "arrival_sla_mean_and_95_interval": [
+          0.9935093812021271,
+          0.9895896561974618,
+          0.9974291062067924
+        ]
+      },
+      {
+        "priority": "P2",
+        "patients": 2667,
+        "wait_minutes": 5.360298230734911,
+        "los_hours": 7.806961704150676,
+        "arrival_sla_mean_and_95_interval": [
+          1,
+          1.0,
+          1
+        ]
+      },
+      {
+        "priority": "P3",
+        "patients": 7797,
+        "wait_minutes": 10.630040221389967,
+        "los_hours": 3.0157945333050407,
+        "arrival_sla_mean_and_95_interval": [
+          0.999490800004842,
+          0.998863030115024,
+          1
+        ]
+      },
+      {
+        "priority": "P4",
+        "patients": 15920,
+        "wait_minutes": 12.553979781010788,
+        "los_hours": 1.3841401110278255,
+        "arrival_sla_mean_and_95_interval": [
+          1,
+          1.0,
+          1
+        ]
+      },
+      {
+        "priority": "P5",
+        "patients": 11389,
+        "wait_minutes": 14.617709922778815,
+        "los_hours": 1.2122979432827707,
+        "arrival_sla_mean_and_95_interval": null
+      }
+    ],
+    "p1_ready_sla_mean_and_95_interval": [
+      0.9935093812021271,
+      0.9895896561974618,
+      0.9974291062067924
+    ],
+    "p1_post_recognition": {
+      "visits": 1679,
+      "visits_delayed_for_bed": 2,
+      "visits_delayed_for_doctors": 9,
+      "visits_delayed_for_both": 0
+    },
+    "chairs_daily_peak_p95": 11,
+    "chairs_daily_peak_p99": 14,
+    "chairs_max": 14,
+    "beds_daily_peak_p99": 15,
+    "beds_max": 16
+  },
+  {
+    "year": 1,
+    "config": {
+      "doctors": 5,
+      "nurses": 2,
+      "rooms": 5,
+      "beds": 14,
+      "file_flags": false,
+      "retain_lab_room": false,
+      "front_door_screen": true,
+      "p1_team_size": 2,
+      "triage_rooms": 2,
+      "impute_p2_stay": true
+    },
+    "acuity": [
+      {
+        "priority": "P1",
+        "patients": 1378,
+        "wait_minutes": 0.05823507237874489,
+        "los_hours": 7.4587030650047375,
+        "arrival_sla_mean_and_95_interval": [
+          0.9917425613357326,
+          0.9875949168565449,
+          0.9958902058149203
+        ]
+      },
+      {
+        "priority": "P2",
+        "patients": 2350,
+        "wait_minutes": 5.9736527940922635,
+        "los_hours": 7.814036841046383,
+        "arrival_sla_mean_and_95_interval": [
+          0.9990592994964069,
+          0.9976888776514775,
+          1
+        ]
+      },
+      {
+        "priority": "P3",
+        "patients": 6935,
+        "wait_minutes": 11.35024624971237,
+        "los_hours": 3.1172921934279882,
+        "arrival_sla_mean_and_95_interval": [
+          0.9991161276586208,
+          0.9978376590124414,
+          1
+        ]
+      },
+      {
+        "priority": "P4",
+        "patients": 13734,
+        "wait_minutes": 12.985966453180815,
+        "los_hours": 1.4111322069873544,
+        "arrival_sla_mean_and_95_interval": [
+          1,
+          1.0,
+          1
+        ]
+      },
+      {
+        "priority": "P5",
+        "patients": 9312,
+        "wait_minutes": 14.257922044954078,
+        "los_hours": 1.1976638233702208,
+        "arrival_sla_mean_and_95_interval": null
+      }
+    ],
+    "p1_ready_sla_mean_and_95_interval": [
+      0.9917425613357326,
+      0.9875949168565449,
+      0.9958902058149203
+    ],
+    "p1_post_recognition": {
+      "visits": 1378,
+      "visits_delayed_for_bed": 0,
+      "visits_delayed_for_doctors": 12,
+      "visits_delayed_for_both": 0
+    },
+    "chairs_daily_peak_p95": 12,
+    "chairs_daily_peak_p99": 14,
+    "chairs_max": 18,
+    "beds_daily_peak_p99": 11,
+    "beds_max": 13
+  },
+  {
+    "year": 2,
+    "config": {
+      "doctors": 5,
+      "nurses": 2,
+      "rooms": 5,
+      "beds": 14,
+      "file_flags": false,
+      "retain_lab_room": false,
+      "front_door_screen": true,
+      "p1_team_size": 2,
+      "triage_rooms": 2,
+      "impute_p2_stay": true
+    },
+    "acuity": [
+      {
+        "priority": "P1",
+        "patients": 1462,
+        "wait_minutes": 0.16894576982959297,
+        "los_hours": 7.7674958458198855,
+        "arrival_sla_mean_and_95_interval": [
+          0.9832616968902866,
+          0.9750108711516021,
+          0.9915125226289712
+        ]
+      },
+      {
+        "priority": "P2",
+        "patients": 2428,
+        "wait_minutes": 6.355720021631286,
+        "los_hours": 7.576810428678907,
+        "arrival_sla_mean_and_95_interval": [
+          0.9974197823892642,
+          0.9955713653830974,
+          0.999268199395431
+        ]
+      },
+      {
+        "priority": "P3",
+        "patients": 7105,
+        "wait_minutes": 11.71540861576771,
+        "los_hours": 3.249061213925759,
+        "arrival_sla_mean_and_95_interval": [
+          0.9992960880920527,
+          0.9987212575274793,
+          0.9998709186566261
+        ]
+      },
+      {
+        "priority": "P4",
+        "patients": 14060,
+        "wait_minutes": 14.137734602847644,
+        "los_hours": 1.458818858045091,
+        "arrival_sla_mean_and_95_interval": [
+          1,
+          1.0,
+          1
+        ]
+      },
+      {
+        "priority": "P5",
+        "patients": 9592,
+        "wait_minutes": 16.14675913811257,
+        "los_hours": 1.2631379749364333,
+        "arrival_sla_mean_and_95_interval": null
+      }
+    ],
+    "p1_ready_sla_mean_and_95_interval": [
+      0.9832616968902866,
+      0.9750108711516021,
+      0.9915125226289712
+    ],
+    "p1_post_recognition": {
+      "visits": 1462,
+      "visits_delayed_for_bed": 0,
+      "visits_delayed_for_doctors": 25,
+      "visits_delayed_for_both": 0
+    },
+    "chairs_daily_peak_p95": 13,
+    "chairs_daily_peak_p99": 16,
+    "chairs_max": 24,
+    "beds_daily_peak_p99": 12,
+    "beds_max": 13
+  },
+  {
+    "year": 5,
+    "config": {
+      "doctors": 6,
+      "nurses": 3,
+      "rooms": 4,
+      "beds": 16,
+      "file_flags": false,
+      "retain_lab_room": false,
+      "front_door_screen": true,
+      "p1_team_size": 2,
+      "triage_rooms": 2,
+      "impute_p2_stay": true
+    },
+    "acuity": [
+      {
+        "priority": "P1",
+        "patients": 1679,
+        "wait_minutes": 0.04797915453424055,
+        "los_hours": 7.658225573125504,
+        "arrival_sla_mean_and_95_interval": [
+          0.9935093812021271,
+          0.9895896561974618,
+          0.9974291062067924
+        ]
+      },
+      {
+        "priority": "P2",
+        "patients": 2667,
+        "wait_minutes": 5.481451284816743,
+        "los_hours": 7.808912805941777,
+        "arrival_sla_mean_and_95_interval": [
+          1,
+          1.0,
+          1
+        ]
+      },
+      {
+        "priority": "P3",
+        "patients": 7797,
+        "wait_minutes": 11.010187988611824,
+        "los_hours": 3.033783717405007,
+        "arrival_sla_mean_and_95_interval": [
+          1,
+          1.0,
+          1
+        ]
+      },
+      {
+        "priority": "P4",
+        "patients": 15920,
+        "wait_minutes": 12.980212198353513,
+        "los_hours": 1.39856256364475,
+        "arrival_sla_mean_and_95_interval": [
+          1,
+          1.0,
+          1
+        ]
+      },
+      {
+        "priority": "P5",
+        "patients": 11389,
+        "wait_minutes": 14.827474804404554,
+        "los_hours": 1.2207307435976709,
+        "arrival_sla_mean_and_95_interval": null
+      }
+    ],
+    "p1_ready_sla_mean_and_95_interval": [
+      0.9935093812021271,
+      0.9895896561974618,
+      0.9974291062067924
+    ],
+    "p1_post_recognition": {
+      "visits": 1679,
+      "visits_delayed_for_bed": 2,
+      "visits_delayed_for_doctors": 9,
+      "visits_delayed_for_both": 0
+    },
+    "chairs_daily_peak_p95": 15,
+    "chairs_daily_peak_p99": 17,
+    "chairs_max": 18,
+    "beds_daily_peak_p99": 15,
+    "beds_max": 16
+  }
+]

@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/LineSimulator.App/LineSimulator.App.csproj" />
+    <Project Path="src/LineSimulator.Engine/LineSimulator.Engine.csproj" />
+    <Project Path="src/LineSimulator.Model/LineSimulator.Model.csproj" />
+    <Project Path="src/LineSimulator.Worker/LineSimulator.Worker.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/LineSimulator.Tests/LineSimulator.Tests.csproj" />
+  </Folder>
+</Solution>

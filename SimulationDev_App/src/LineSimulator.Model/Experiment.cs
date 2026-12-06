@@ -1,0 +1,266 @@
+using LineSimulator.Engine;
+using Node = LineSimulator.Engine.Node;
+using T = LineSimulator.Model.ElementTypes;
+
+namespace LineSimulator.Model;
+
+/// Builds the engine's version of a model and runs the tests that answer "What limits output?".
+///
+/// Every repeat of a test uses the same random numbers as the same repeat of the unchanged model, so gains are
+/// like-for-like (paired) comparisons. The element named is the one whose 10% shorter time raises output most. The
+/// busiest element is not a safe guide.
+public static class Experiment
+{
+    public const double Shorter = 0.9, Half = 0.5;
+    /// Named only if it beats every other candidate with this confidence,
+    private const double Confidence = 0.99;
+    /// and if it gains at least this share of output. Below that, calling it "the limit" would mislead.
+    private const double SmallestGain = 0.005;
+    public const string Arrivals = "arrivals";
+
+    private sealed record Change(string Key, ChangeKind Kind, HashSet<string> ElementIds, string Field, double Factor);
+    private sealed record Case(double[] Output, Change? Change);
+
+    // ---------------------------------------------------------------- building
+    public static Simulation Build(ModelDoc doc, int replication, ISimulationListener? listener = null, CancellationToken stop = default) =>
+        Build(doc, new Structure(doc), null, replication, listener, stop);
+
+    private static Simulation Build(ModelDoc doc, Structure structure, Change? change, int replication, ISimulationListener? listener, CancellationToken stop, CollectionRepeat? recording = null)
+    {
+        var sim = new Simulation(doc.Seed, replication, listener, stop);
+        var formulas = new ModelFormulas(doc,sim,structure);
+        var resources = structure.InOrder.Where(e => e.Type == T.Resource).ToDictionary(e => e.Id, e => new Resource(sim, structure.KeyOf(e.Id), (int)e.Number("count")));
+        var nodes = new Dictionary<string, Node>();
+        foreach (var e in structure.InOrder.Where(e => e.Type != T.Resource))
+        {
+            string key = structure.KeyOf(e.Id);
+            double Factor(string field) => change?.Field == field && change.ElementIds.Contains(e.Id) ? change.Factor : 1;
+            double Seconds(string field) => e.Seconds(field) * Factor(field);
+            Func<Part,long>? FormulaTime(string field) => e.Choice(field+"Varies") == "formula" ? formulas.Duration(e,key,field,change?.Field == field && change.ElementIds.Contains(e.Id) ? change.Factor : 1) : null;
+            Duration Time(string field, string varies) => e.Choice(varies) == "formula" ? default : new(Seconds(field), e.Choice(varies) == T.Random);
+            nodes[e.Id] = e.Type switch
+            {
+                CollectionBlock.Key => new Assign(sim, key, recording?.Observe(e, sim, formulas) ?? (_ => { })),
+                T.Assign => new Assign(sim,key,formulas.Assign(e,key)),
+                T.Create when e.Choice("arrivals") == "distribution" => new Create(sim,key,null,e.Choice("firstArrival") == "zero",
+                    TimeFit.ParseArrival(e["interval"],Factor("interval")).ArrivalClock(sim,key,e.DisplayName,Factor("interval"))),
+                T.Create => new Create(sim, key, e.Choice("arrivals") == T.Always ? null : Duration.Random(Seconds("interval")), e.Choice("firstArrival") == "zero"),
+                T.Process when e.Cyclic => new Process(sim,key,e.MemberIds.Select(id => resources[id]).ToArray(),Time("work","workVaries"),FormulaTime("work")),
+                T.Process => new Process(sim, key, resources[e["resource"].Text], Time("work", "workVaries"),FormulaTime("work")),
+                T.Decide => new Decide(sim, key, e.Number("yes") / 100),
+                T.Dispose => new Dispose(sim, key),
+                T.Travel => new Travel(sim, key, e.Seconds("travelTime")),
+                T.Buffer => new PartBuffer(sim, key, (int)e.Number("holds")),
+                T.Station => new Station(sim, key, new(Time("cycle", "cycleVaries"),
+                    e.Breakdowns ? Seconds("breakdownEvery") : 0, e.Breakdowns ? Duration.Random(Seconds("repair")) : default,
+                    e.Changeovers ? (int)e.Number("changeoverEvery") : 0, e.Changeovers ? Time("changeover", "changeoverVaries") : default),FormulaTime("cycle")),
+                _ => throw new InvalidOperationException($"No engine element for {e.Type}.")
+            };
+        }
+        foreach (var e in structure.InOrder)
+            for (int i = 0; i < e.To.Length; i++) nodes[e.Id].To(nodes[e.To[i]!], i);
+        return sim;
+    }
+
+    // ---------------------------------------------------------------- running
+    internal static void CheckRunnable(ModelDoc doc, string? csvDirectory)
+    {
+        if (Checker.Check(doc, csvDirectory) is [var first, ..]) throw new RunProblemException(new("The model is not finished", $"{first.Name}: {first.Faults[0].Fix}", []));
+        if (doc.Elements.Count == 0) throw new RunProblemException(new("The model is empty", "Add elements before running it.", []));
+    }
+
+    public static RunResult Run(ModelDoc doc, Action<RunProgress>? progress = null, CancellationToken stop = default, string? csvStaging = null, string? csvDirectory = null)
+    {
+        CheckRunnable(doc, csvDirectory);
+        var structure = new Structure(doc);
+        var csvErrors = new System.Collections.Concurrent.ConcurrentDictionary<string,string>();
+        int repeats = (int)doc.Setting("repeats");
+        double hours = doc.Setting("hours"), warmup = doc.Setting("warmup");
+
+        // Step 1: the unchanged model, and everything that could limit it 10% shorter.
+        var candidates = repeats == 1 ? [] : Candidates(structure);
+        var baseRuns = new Detail[repeats];
+        AnimationTrace? animationTrace = null;
+        var cases = RunCases([null, .. candidates.Select(c => c.Change)], 1);
+        var baseline = cases[0].Output;
+        var output = Estimate.Of(baseline);
+        var tested = candidates.Select((c, i) => (c.Kind, c.Change, cases[i + 1].Output, Gain: Estimate.Of(Gains(cases[i + 1].Output)))).ToList();
+
+        // A run can start or end just before or after a part, so one part per run proves nothing.
+        double onePart = 1 / hours, smallest = Math.Max(onePart, SmallestGain * output.Mean);
+        var limiting = new List<(LimitKind Kind, Change Change, double[] Output, Estimate Gain)>();
+        bool clear = false;
+        if (tested.Count > 0 && output.Mean > 0)
+        {
+            var best = tested.MaxBy(t => t.Gain.Mean);
+            bool Beats(double[] other, double margin) =>
+                Estimate.Of(Difference(best.Output, other), Confidence) is { } d && d.Low > 0 && d.Mean > margin;
+            if (Beats(baseline, smallest))
+            {
+                limiting = [.. tested.Where(t => t.Change == best.Change || !Beats(t.Output, onePart))];
+                clear = tested.All(t => t.Change == best.Change || Beats(t.Output, onePart));
+            }
+        }
+
+        // Step 2: at the limiting element, or at each of those that tie, the other improvements that apply.
+        var more = limiting.Where(l => l.Kind == LimitKind.Station).SelectMany(l => Extra(structure.ByKey(l.Change.Key)!, l.Change.Key)).ToList();
+        var improvements = limiting.Select(l => new Case(l.Output, l.Change)).Concat(more.Count == 0 ? [] : RunCases([.. more], 2))
+            .Select(c => (Case: c, Gain: Estimate.Of(Gains(c.Output)))).OrderByDescending(x => x.Gain.Mean).ToList();
+
+        return new()
+        {
+            Signature = structure.Signature,
+            AnimationTrace = animationTrace,
+            CsvErrors = csvErrors.ToDictionary(),
+            ResourceSeizures = baseRuns[0].Seizures.Keys.ToDictionary(key => key, key => baseRuns.Select(run => run.Seizures[key]).ToArray()),
+            Output = output, LowestRun = baseline.Min(), HighestRun = baseline.Max(),
+            IsClear = clear, Limiting = [.. limiting.OrderByDescending(l => l.Gain.Mean).Select(l => l.Change.Key)],
+            Candidates = [.. tested.Select(t => new Candidate(t.Change.Key, t.Kind, t.Gain))],
+            Improvements = [.. improvements.Select(x => new Improvement(x.Case.Change!.Key, x.Case.Change.Kind, x.Gain, Estimate.Of(x.Case.Output),
+                x == improvements[0] || Estimate.Of(Difference(improvements[0].Case.Output, x.Case.Output)).Low <= 0))],
+            Stations = [.. baseRuns[0].Stations.Select((s, i) =>
+            {
+                double Mean(Func<StationTime, double> share) => baseRuns.Average(r => share(r.Stations[i]));
+                return new StationTime(s.Key, Mean(x => x.Working), Mean(x => x.Down), Mean(x => x.Changeover), Mean(x => x.Waiting), Mean(x => x.Blocked));
+            })],
+            // A measure such as a waiting time does not exist in a repeat in which nothing waited there.
+            Measures = [.. baseRuns[0].Measures.Select((m, i) => (m.Kind, m.Key, Values: baseRuns.Select(r => r.Measures[i].Value).OfType<double>().ToList()))
+                .Where(m => m.Values.Count == repeats).Select(m => new Measure(m.Kind, m.Key, Estimate.Of(m.Values)))],
+            PartsIn = baseRuns.Sum(r => r.In), PartsOut = baseRuns.Sum(r => r.Out), PartsInside = baseRuns.Sum(r => r.Inside)
+        };
+
+        double[] Gains(double[] changed) => Difference(changed, baseline);
+
+        Case[] RunCases(Change?[] changes, int step)
+        {
+            int total = changes.Length * repeats, done = 0;
+            var results = new double[total];
+            var failed = new Exception?[total];
+            var reporting = new Lock();
+            progress?.Invoke(new(step, 0, total));
+            // One processor is left free for the window.
+            Parallel.For(0, total, new ParallelOptions { CancellationToken = stop, MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount - 1) }, (k, loop) =>
+            {
+                int c = k / repeats, r = k % repeats;
+                try
+                {
+                    using var recording = changes[c] == null && csvStaging != null ? new CollectionRepeat(csvStaging, csvErrors) : null;
+                    var sim = Build(doc, structure, changes[c], r, null, stop, recording);
+                    if (changes[c] == null && r == 0)
+                        animationTrace = sim.RunWithAnimationTrace(warmup * 3600, hours * 3600);
+                    else
+                        sim.Run(warmup * 3600, hours * 3600);
+                    var detail = new Detail(sim, structure, hours);
+                    results[k] = detail.Good;
+                    if (changes[c] == null) baseRuns[r] = detail;
+                }
+                // Break still finishes every earlier run, so the problem reported does not depend on timing.
+                catch (Exception e) when (e is DeadlockException or EndlessLoopException or FormatException) { failed[k] = e; loop.Break(); }
+                lock (reporting) progress?.Invoke(new(step, ++done, total));
+            });
+            int bad = Array.FindIndex(failed, e => e != null);
+            if (bad >= 0) throw new RunProblemException(Explain(failed[bad]!, structure, changes[bad / repeats], bad % repeats));
+            return [.. changes.Select((change, c) => new Case(results[(c * repeats)..((c + 1) * repeats)], change))];
+        }
+    }
+
+    private static double[] Difference(double[] a, double[] b) => [.. a.Zip(b, (x, y) => x - y)];
+
+    private static List<(LimitKind Kind, Change Change)> Candidates(Structure s)
+    {
+        var list = new List<(LimitKind, Change)>();
+        foreach (var e in s.InOrder)
+        {
+            string key = s.KeyOf(e.Id);
+            if (e.Type == T.Station) list.Add((LimitKind.Station, new(key, ChangeKind.ShorterTime, [e.Id], "cycle", Shorter)));
+            if (e.Cyclic) list.Add((LimitKind.Process,new(key,ChangeKind.ShorterTime,[e.Id],"work",Shorter)));
+            if (e.Type != T.Resource) continue;
+            // People shared by several processes are one limit: all the work they do counts.
+            var users = s.InOrder.Where(p => p.Type == T.Process && !p.Cyclic && p["resource"].Text == e.Id).ToList();
+            if (users.Count == 0) continue;
+            list.Add((users.Count == 1 ? LimitKind.Process : LimitKind.Resource,
+                new(users.Count == 1 ? s.KeyOf(users[0].Id) : key, ChangeKind.ShorterTime, [.. users.Select(u => u.Id)], "work", Shorter)));
+        }
+        var random = s.InOrder.Where(e => e.Type == T.Create && e.Choice("arrivals") != T.Always).Select(e => e.Id).ToHashSet();
+        if (random.Count > 0) list.Add((LimitKind.Arrivals, new(Arrivals, ChangeKind.MoreArrivals, random, "interval", Shorter)));
+        return list;
+    }
+
+    private static IEnumerable<Change> Extra(Element station, string key)
+    {
+        if (station.Breakdowns) yield return new(key, ChangeKind.ShorterRepair, [station.Id], "repair", Half);
+        if (station.Changeovers) yield return new(key, ChangeKind.ShorterChangeover, [station.Id], "changeover", Half);
+    }
+
+    /// What one repeat of the unchanged model showed.
+    private sealed class Detail
+    {
+        public readonly double Good;
+        public readonly long In, Out, Inside;
+        public readonly List<StationTime> Stations = [];
+        public readonly Dictionary<string,long> Seizures = [];
+        public readonly List<(MeasureKind Kind, string Key, double? Value)> Measures = [];
+
+        public Detail(Simulation sim, Structure structure, double hours)
+        {
+            (In, Out, Inside) = (sim.Created, sim.Disposed, sim.Inside);
+            foreach (var node in sim.Nodes)
+                switch (node)
+                {
+                    case Dispose d:
+                        string countAs = structure.ByKey(d.Key)!.Choice("countAs");
+                        if (countAs == T.Output) Good += d.Counted / hours;
+                        else Measures.Add((countAs == T.Scrap ? MeasureKind.ScrapPerHour : MeasureKind.NotCountedPerHour, d.Key, d.Counted / hours));
+                        break;
+                    case Station s:
+                        Stations.Add(new(s.Key, s.Share(StationState.Working), s.Share(StationState.Down), s.Share(StationState.Changeover),
+                            s.Share(StationState.Waiting), s.Share(StationState.Blocked)));
+                        break;
+                    case Process p:
+                        Measures.Add((MeasureKind.WaitSeconds, p.Key, p.WaitSeconds.Mean));
+                        break;
+                    case Create c:
+                        if (structure.ByKey(c.Key)!.Choice("arrivals") != T.Always) Measures.Add((MeasureKind.PartsWaitingToEnter, c.Key, c.Content.Mean));
+                        break;
+                    case PartBuffer b:
+                        Measures.Add((MeasureKind.PartsInBuffer, b.Key, b.Content.Mean));
+                        break;
+                }
+            foreach (var r in sim.Resources)
+            {
+                Measures.Add((MeasureKind.ResourceInUse, r.Key, r.InUse.Mean / r.Capacity));
+                Seizures.Add(r.Key,r.Seizures);
+                Measures.Add((MeasureKind.ResourceSeizures,r.Key,r.Seizures));
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- problems
+    private static RunProblem Explain(Exception problem, Structure s, Change? change, int replication)
+    {
+        string Name(string key) => s.ByKey(key)!.DisplayName;
+        string When(double seconds) => $"after {(seconds < 120 ? $"{seconds:0.#} s" : seconds < 7200 ? $"{seconds / 60:0.#} min" : $"{seconds / 3600:0.#} h")} of simulated time, in repeat {replication + 1}"
+            + (change == null ? "" : $", while testing a change at {(change.Key == Arrivals ? "the arrivals" : Name(change.Key))}");
+
+        if (problem is FormatException) return new("Formula error", $"{problem.Message} (repeat {replication+1})", []);
+        if (problem is EndlessLoopException loop)
+            return new("Parts go round without end", $"Parts keep moving through {Name(loop.Element)} without any time passing, {When(loop.Seconds)}. Make sure the loop has a Station or Process in it and a way out.", [loop.Element]);
+
+        var d = (DeadlockException)problem;
+        var back = d.Waits.FirstOrDefault(w => s.IsBefore(s.ByKey(w.WaitsFor)!, s.ByKey(w.Element)!), d.Waits[0]);
+        string[] keys = [.. d.Waits.Select(w => w.Element).Distinct()];
+        string fix = s.ByKey(back.Element)!.Type == T.Buffer
+            ? $"Let {Name(back.Element)} hold more parts."
+            : $"Add a Buffer on the connection from {Name(back.Element)} back to {Name(back.WaitsFor)}, so that parts can wait there.";
+        string waits = string.Join(", and ", d.Waits.Select(w => w.Element == w.WaitsFor
+            ? $"{Name(w.Element)} holds a part that must go back into {Name(w.Element)} itself" : $"{Name(w.Element)} waits for space in {Name(w.WaitsFor)}"));
+        return new($"Parts are stuck at {List(keys.Select(Name))}", $"{waits}. These parts can never move again. It happened {When(d.Seconds)}. {fix}", keys);
+    }
+
+    /// "A", "A and B" or "A, B and C".
+    public static string List(IEnumerable<string> names, string last = "and")
+    {
+        var n = names.ToList();
+        return n.Count < 2 ? string.Concat(n) : $"{string.Join(", ", n.SkipLast(1))} {last} {n[^1]}";
+    }
+}

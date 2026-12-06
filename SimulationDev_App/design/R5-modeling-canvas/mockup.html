@@ -1,0 +1,656 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MOCKUP - R5 modeling canvas</title>
+<style>
+:root{
+  --ink:#1b252c; --muted:#4f5d66; --line:#b9c3c9; --control:#75838c; --face:#e9edef; --panel:#f7f9f9;
+  --action:#0b5a86; --action-dark:#08435f; --action-soft:#e2eff6;
+  --limit:#f5b83d; --limit-edge:#8a5a00; --limit-soft:#fff5dc;
+  --error:#a3261c; --error-soft:#fdeeec;
+  --sim:#4b3f8f; --sim-soft:#f3f1fb;
+  --work:#2b7567; --change:#356db0;
+  --display:Bahnschrift,"DIN Alternate","Segoe UI",sans-serif;
+  --code:"Cascadia Mono",Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font:14px/1.4 "Segoe UI",system-ui,sans-serif;color:var(--ink);background:#59666e;display:flex;flex-direction:column;min-width:1180px}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+button:disabled{cursor:default}
+:focus-visible{outline:3px solid var(--action);outline-offset:2px}
+h1,h2,h3,p{margin:0}
+[hidden]{display:none!important}
+body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}
+
+/* Mockup strip: outside the product. Dashed black always means "mockup only". */
+.strip{background:#20272b;color:#fff;padding:7px 12px;display:flex;gap:14px;align-items:center;flex:none;min-height:56px}
+.strip .tag{border:2px dashed #fff;padding:2px 8px;font-weight:700;white-space:nowrap}
+.strip p{flex:1}
+.jump{display:flex;gap:4px;align-items:center;white-space:nowrap}
+.jump button{background:transparent;color:#fff;border:1px solid #93a0a8;border-radius:3px;padding:3px 7px}
+.jump button:hover{background:#3b464d}
+.strip :focus-visible{outline-color:#fff}
+.mock{border:2px dashed var(--ink);background:#fff;padding:3px 10px;font-weight:600}
+
+/* Window */
+.win{flex:1;min-height:0;margin:8px;background:var(--face);border:1px solid #20272b;border-radius:7px;overflow:hidden;display:flex;flex-direction:column}
+.title{display:flex;align-items:center;height:30px;background:#fff;padding-left:4px;font-size:13px;flex:none}
+.title span{padding:0 8px}
+.title b{flex:1;text-align:center;font-weight:400}
+.title i{width:40px;text-align:center;font-style:normal;color:var(--muted)}
+.tools{display:flex;gap:8px;align-items:center;padding:6px 12px;border-bottom:1px solid var(--line);flex:none}
+.gap{flex:1}
+.btn{background:#fff;border:1px solid var(--control);border-radius:4px;padding:4px 12px;white-space:nowrap}
+.btn:hover:not(:disabled){background:var(--action-soft)}
+.btn:disabled{color:#68757d;background:var(--face);border-color:var(--line)}
+.btn.main{background:var(--action);border-color:var(--action);color:#fff;font-weight:600;padding:5px 20px}
+.btn.main:hover:not(:disabled){background:var(--action-dark)}
+.work{flex:1;min-height:0;display:grid;grid-template-columns:204px minmax(0,1fr) 250px}
+.status{border-top:1px solid var(--line);padding:3px 12px;font-size:12px;display:flex;gap:24px;flex:none}
+
+/* Toolbox */
+.box{border-right:1px solid var(--line);background:#fff;padding:6px 6px 12px;overflow:auto}
+.box h2{font:600 14px/1.3 var(--display);margin:9px 4px 2px}
+.box h2:first-child{margin-top:2px}
+.box .grid{display:grid;grid-template-columns:minmax(0,88px) minmax(0,1fr);gap:1px}
+.tool{background:none;border:1px solid transparent;border-radius:4px;padding:3px;display:flex;gap:4px;align-items:center;font-size:13px;text-align:left;cursor:grab;touch-action:none;min-width:0;height:29px}
+.tool:hover{border-color:var(--control);background:var(--action-soft)}
+.tool:disabled{color:#68757d;background:none;border-color:transparent}
+.gl{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.my{display:flex;align-items:center}
+.my .tool{flex:1;white-space:nowrap}
+.link{background:none;border:0;padding:0 4px;color:var(--action);text-decoration:underline;font-weight:600;text-align:left}
+.box .link{font-size:13px}
+.ghost{position:fixed;z-index:20;pointer-events:none;background:#fff;border:2px solid var(--action);border-radius:4px;padding:5px 9px;display:flex;gap:5px;align-items:center;opacity:.92}
+
+/* Answer */
+.centre{display:flex;flex-direction:column;min-width:0;min-height:0}
+.answer{padding:9px 14px;border-bottom:1px solid var(--line);background:#fff;min-height:112px;flex:none}
+.answer.is-sim{background:var(--sim-soft)}
+.answer.is-error{background:var(--error-soft)}
+.answer.is-old{background:var(--limit-soft)}
+.q{color:var(--muted);display:flex;gap:8px;align-items:center}
+.answer h1{font:600 23px/1.2 var(--display);margin:1px 0 3px}
+.simtag{border:1px solid var(--sim);color:var(--sim);background:#fff;border-radius:3px;padding:0 6px;font:600 12px/1.4 "Segoe UI",sans-serif;white-space:nowrap}
+.facts{display:grid;grid-template-columns:1.15fr .95fr 1.25fr;gap:18px}
+.facts>div+div{border-left:1px solid #c9c3e2;padding-left:16px}
+.num{font:600 23px/1.2 var(--display);font-variant-numeric:tabular-nums;margin:1px 0 3px;white-space:nowrap}
+.num small{font-size:14px;font-weight:400}
+.problem{display:flex;align-items:center;gap:12px;margin-top:3px}
+.problem .btn{padding:1px 10px}
+.row{display:flex;gap:10px;align-items:center;margin-top:6px}
+progress{width:min(440px,100%);height:14px;accent-color:var(--action);display:block;margin:6px 0}
+
+/* Tabs */
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);padding:3px 8px 0;flex:none}
+.tabs button{background:none;border:1px solid transparent;border-bottom:0;border-radius:4px 4px 0 0;padding:3px 14px 4px}
+.tabs button[aria-selected=true]{background:#fff;border-color:var(--line);font-weight:600;box-shadow:0 1px #fff}
+.pane{flex:1;min-height:0;overflow:auto;background:#fff;position:relative}
+
+/* Canvas */
+.canvas{position:relative;min-width:798px;min-height:340px;height:100%;background:#fff radial-gradient(circle,#cfd7db 1px,transparent 1.2px) 0 0/16px 16px}
+.canvas svg.wires{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.wire{fill:none;stroke:#59666e;stroke-width:2}
+.wire.temp{stroke:var(--action);stroke-dasharray:5 4}
+.hit{fill:none;stroke:transparent;stroke-width:14;cursor:pointer}
+.hit:hover{stroke:rgba(11,90,134,.18)}
+.wt{font-size:12px;fill:var(--ink);paint-order:stroke;stroke:#fff;stroke-width:4px}
+.node{position:absolute;width:110px}
+.face{position:relative;width:100%;height:80px;background:#fff;border:1px solid var(--control);border-radius:4px;text-align:left;padding:5px 8px;display:flex;flex-direction:column;cursor:grab;touch-action:none}
+.face:hover{background:var(--action-soft)}
+.face .ty{font-size:12px;line-height:1.25;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:100%}
+.face strong{font:600 16px/1.25 var(--display);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:100%}
+.face .va{font-size:12px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:100%}
+.t-create,.t-dispose{width:84px}.t-decide{width:96px}.t-conveyor{width:136px}.t-inspect{width:122px}
+.t-create .face,.t-dispose .face{border-radius:16px}
+.t-buffer .face,.t-queue .face{border-style:dashed}
+.t-conveyor .face{border-width:1px 0;border-radius:0;background:repeating-linear-gradient(90deg,#fff 0 15px,#dfe5e8 15px 16px);padding-left:13px;padding-right:13px}
+.t-conveyor .face:before,.t-conveyor .face:after{content:"";position:absolute;top:-1px;bottom:-1px;width:9px;border:1px solid var(--control);border-radius:5px;background:var(--face)}
+.t-conveyor .face:before{left:0}.t-conveyor .face:after{right:0}
+.t-conveyor .face span,.t-conveyor .face strong{background:#fff}
+.shared .face{background:var(--panel);border-style:double;border-width:3px}
+.node.limit .face{border:3px solid var(--limit-edge);background:var(--limit-soft);padding:3px 6px}
+.node.err .face{border:3px solid var(--error);background:var(--error-soft);padding:3px 6px}
+.node.sel .face{box-shadow:0 0 0 3px var(--action)}
+.node.can .face{box-shadow:0 0 0 3px var(--action-soft),0 0 0 5px var(--action)}
+.node.over .face{background:var(--action-soft);box-shadow:0 0 0 5px var(--action)}
+.flag{position:absolute;bottom:100%;left:0;margin-bottom:5px;font-size:12px;font-weight:700;white-space:nowrap;padding:1px 7px;border-radius:3px}
+.flag.todo{background:var(--ink);color:#fff}.flag.lim{background:var(--limit)}.flag.er{background:var(--error);color:#fff}
+.chips{display:flex;flex-direction:column;align-items:flex-start;margin:4px 0 0 8px;gap:2px;pointer-events:none}
+.chips span{font-size:12px;line-height:1.3;background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--control);padding:0 6px}
+.port{position:absolute;right:-12px;width:24px;height:24px;margin-top:-12px;background:none;border:0;padding:0;cursor:crosshair;touch-action:none;border-radius:50%}
+.port:before{content:"";position:absolute;inset:6px;border-radius:50%;background:#fff;border:2px solid #59666e}
+.port.on:before{background:#59666e}
+.port:hover:before{inset:3px;border-color:var(--action);background:var(--action)}
+.bar{display:flex;width:100%;height:11px;border:1px solid var(--ink);margin-top:auto;background:#fff;overflow:hidden;flex:none}
+.bar i{display:block;height:100%}
+.k-work{background:var(--work)}
+.k-down{background:repeating-linear-gradient(90deg,var(--error) 0 3px,#fff 3px 5px)}
+.k-change{background:repeating-linear-gradient(0deg,var(--change) 0 2px,#fff 2px 4px)}
+.k-wait{background:#fff}
+.k-block{background:repeating-linear-gradient(45deg,#59666e 0 2px,#fff 2px 6px)}
+.start{position:absolute;left:24px;top:60px;border:2px dashed var(--control);border-radius:6px;background:#fff;padding:24px 30px;max-width:430px}
+.start h2{font:600 18px/1.3 var(--display);margin-bottom:4px}
+.say{position:absolute;left:10px;bottom:8px;background:var(--ink);color:#fff;padding:5px 12px;border-radius:4px;max-width:560px}
+.say:empty{display:none}
+.legend{position:absolute;right:8px;bottom:8px;font-size:12px;background:#fff;padding:2px 6px;display:flex;gap:10px}
+.key{display:inline-block;width:16px;height:11px;border:1px solid var(--ink);margin-right:5px;vertical-align:-1px}
+
+/* Results */
+.res{padding:10px 14px 20px;display:grid;gap:16px}
+.res h2,.side h2,.code h2{font:600 16px/1.3 var(--display)}
+.res p{max-width:78ch;margin:2px 0 7px}
+table{border-collapse:collapse;width:100%;background:#fff;font-variant-numeric:tabular-nums}
+th,td{padding:4px 8px;border-bottom:1px solid #d9e0e3;text-align:right;vertical-align:bottom}
+th:first-child,td:first-child{text-align:left}
+th{font-weight:600;font-size:12px;color:var(--muted)}
+tbody th{font-size:14px;color:var(--ink)}
+tr.limit>*{background:var(--limit-soft)}
+.note{background:var(--limit-soft);border:1px solid var(--limit-edge);padding:6px 10px;border-radius:4px}
+
+/* Code */
+.code{padding:10px 14px 18px}
+.codehead{display:flex;gap:12px;align-items:center;margin-bottom:8px}
+.codehead select{border:1px solid var(--control);border-radius:3px;padding:3px 6px;background:#fff}
+.src{border:1px solid var(--control);font:14px/21px var(--code);overflow-x:auto;padding:5px 0}
+.src div{display:flex;white-space:pre}
+.src div>span:first-child{width:44px;text-align:right;padding-right:12px;color:var(--muted);flex:none;user-select:none}
+.src .bad{background:var(--error-soft);box-shadow:inset 4px 0 var(--error)}
+.src .bad>span:first-child{color:var(--error);font-weight:700}
+.src .why{font:14px/1.4 "Segoe UI",sans-serif;background:var(--error-soft);box-shadow:inset 4px 0 var(--error);padding:2px 12px 8px 44px;white-space:normal;align-items:center;gap:12px;flex-wrap:wrap}
+.src .why>span:first-child{width:auto;text-align:left;color:var(--ink);padding:0}
+.c-k{color:#0b5a86;font-weight:600}.c-s{color:#7a4a00}.c-c{color:#3f6b4c}
+.hint{font-size:12px;color:var(--muted);margin-top:6px}
+.code .use{margin-top:10px;width:auto}
+.code .use td{text-align:left}
+code{font:13px var(--code)}
+
+/* Properties */
+.side{border-left:1px solid var(--line);background:#fff;padding:9px 13px 18px;overflow:auto}
+.side .what{color:var(--muted);font-size:13px}
+fieldset{border:0;border-top:1px solid var(--line);padding:7px 0 0;margin:10px 0 0;min-width:0}
+legend{float:left;width:100%;font-weight:600;padding:0;margin-bottom:2px}
+legend+*{clear:both}
+.f{margin-top:6px}
+.f label{display:block}
+.f .in{display:flex;align-items:center;gap:7px;margin-top:1px}
+.f input[type=text],.f select{border:1px solid var(--control);border-radius:3px;padding:3px 7px;background:#fff}
+.f input[type=text]{width:76px}
+.f.wide input[type=text],.f select{width:100%}
+.f input[aria-invalid=true]{border:2px solid var(--error);background:var(--error-soft)}
+.f .msg{font-size:13px;font-weight:600}
+.f .msg.no{color:var(--error)}
+.f .msg:empty{display:none}
+.chk{display:flex;gap:7px;align-items:center;font-weight:600}
+.chk input{width:16px;height:16px;margin:0}
+details{border-top:1px solid var(--line);margin-top:11px;padding-top:7px}
+summary{cursor:pointer;font-weight:600}
+.ev{display:flex;justify-content:space-between;gap:8px;margin-top:5px}
+input:disabled,select:disabled{color:#59666e;background:var(--face)!important}
+
+dialog{border:1px solid var(--ink);border-radius:7px;padding:0;width:560px;color:var(--ink);box-shadow:0 12px 40px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(27,37,44,.5)}
+dialog h2{font:600 20px/1.25 var(--display);padding:16px 20px 12px;background:var(--limit-soft);border-bottom:1px solid var(--limit-edge)}
+dialog .in{padding:12px 20px 4px;display:grid;gap:8px}
+dialog ul{margin:0;padding-left:20px}
+dialog .end{display:flex;gap:8px;justify-content:flex-end;padding:12px 20px 16px}
+</style>
+</head>
+<body>
+<aside class="strip" aria-label="Mockup guide">
+  <span class="tag">MOCKUP - sample data</span>
+  <p id="guide" role="status"></p>
+  <div class="jump"><span>Jump to:</span>
+    <button data-jump="build">1 Build</button><button data-jump="ready">2 Run</button><button data-jump="result">3 Result</button><button data-jump="python">4 Python</button><button data-jump="mistake">5 Code mistake</button><button data-jump="shared">6 Shared model</button><button data-jump="empty">Empty</button>
+  </div>
+</aside>
+
+<main class="win">
+  <div class="title" aria-hidden="true"><span>File</span><span>Edit</span><span>Run</span><span>Help</span><b id="file"></b><i>&#8211;</i><i>&#9633;</i><i>&#215;</i></div>
+  <div class="tools" role="toolbar" aria-label="Model tools">
+    <button class="btn" id="undo">Undo</button>
+    <button class="btn" id="del">Remove</button>
+    <span class="gap"></span>
+    <button class="btn" id="setBtn">Run settings</button>
+    <button class="btn" id="watch">Watch</button>
+    <button class="btn main" id="run">Run simulation</button>
+  </div>
+  <div class="work">
+    <nav class="box" id="box" aria-label="Toolbox"></nav>
+    <div class="centre">
+      <section class="answer" id="answer" aria-label="Answer"></section>
+      <div class="tabs" role="tablist"><button role="tab" data-tab="model">Model</button><button role="tab" data-tab="res">Result details</button><button role="tab" data-tab="code" id="codeTab">Python code</button></div>
+      <div class="pane" id="pane" role="tabpanel"></div>
+    </div>
+    <section class="side" id="side" aria-label="Properties"></section>
+  </div>
+  <footer class="status" id="status"></footer>
+</main>
+
+<dialog id="warn" aria-labelledby="warnT">
+  <h2 id="warnT">This model contains Python code from another PC</h2>
+  <div class="in">
+    <p><b>Weld cell.model</b> (sample file)</p>
+    <p>Python code can read, change or delete files on this PC. Allow it only if you trust the person who sent you the model.</p>
+    <p>Code in this model:</p>
+    <ul><li>Weld, when a part starts</li><li>Inspection station, a custom element</li></ul>
+    <p>With code off, you can look at the model, its code and its values, but you cannot run it.</p>
+  </div>
+  <div class="end"><button class="btn" data-warn="cancel">Cancel</button><button class="btn" data-warn="allow">Allow code</button><button class="btn main" data-warn="off" autofocus>Open with code off</button></div>
+</dialog>
+
+<script>
+/* MOCKUP ONLY. Nothing here simulates anything or runs Python. The figures in RESULT are stored and
+   belong only to the two sample models (A without Python, B with Python). See notes.md. */
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ---------- Elements. f = [key, label, unit, kind, options] ---------- */
+const G=['Flow','Production','Material handling'];
+const T={
+ create:{g:0,n:'Create',d:'Where parts enter the model.',i:'M3 4v12M7 10h10M13 6l4 4-4 4',out:[''],noIn:1,f:[['arr','Parts arrive','','sel',['Always available','At random times']],['every','One part every','min, on average','num',null,x=>x.arr==='At random times']],v:x=>x.arr==='Always available'?'Unlimited':x.every?x.every+' min':''},
+ process:{g:0,n:'Process',d:'Work done by a shared resource. Parts wait in a queue until it is free.',i:'M10 3a7 7 0 1 0 .01 0M10 6v4l3 2',out:[''],f:[['by','Done by','','ref','resource'],['time','Work takes','min, on average','num']],v:x=>x.time&&x.time+' min'},
+ decide:{g:0,n:'Decide',d:'Sends each part one of two ways.',i:'M2 10h6l7-5M8 10l7 5M12 4.5l3.5.3-.8 3.4M12 15.5l3.5-.3-.8-3.4',out:['Yes','No'],f:[['pct','Parts that go to Yes','%','pct']],v:x=>x.pct&&x.pct+'% Yes'},
+ batch:{g:0,n:'Batch',d:'Groups parts so that they move together.',i:'M2.5 2.5h15v15h-15zM6 6h3v3H6zM11 6h3v3h-3zM6 11h3v3H6zM11 11h3v3h-3z',out:[''],f:[['size','Parts in a batch','parts','int']],v:x=>x.size&&x.size+' parts'},
+ separate:{g:0,n:'Separate',d:'Splits a batch back into parts, or makes copies.',i:'M2 7h6v6H2zM12.500 2.500h5v5h-5zM12.500 12.500h5v5h-5zM9.500 9l2-2M9.500 11l2 2',out:[''],f:[['how','It should','','sel',['Split the batch','Make copies']],['n','Copies of each part','copies','int',null,x=>x.how==='Make copies']],v:x=>x.how},
+ assign:{g:0,n:'Assign',d:'Writes a value on each part, such as its type.',i:'M3 4h7l7 7-6 6-8-8zM6.500 7.500h.01',out:[''],f:[['what','Name of the value','','text'],['val','Set it to','','text']],v:x=>x.what&&x.what+' = '+x.val},
+ record:{g:0,n:'Record',d:'Measures parts as they pass.',i:'M2.500 17.500h15M5 17V11M10 17V4M15 17V8',out:[''],f:[['what','Measure','','sel',['Number of parts','Time since Create','Time between parts']]],v:x=>x.what},
+ dispose:{g:0,n:'Dispose',d:'Where parts leave the model.',i:'M17 4v12M3 10h10M9 6l4 4-4 4',out:[],f:[['as','Count these parts as','','sel',['Output','Scrap','Neither']]],v:x=>x.as==='Neither'?'Not counted':x.as},
+ queue:{g:0,n:'Queue',d:'A waiting place with no size limit, where you choose who goes first.',i:'M3.500 8a2 2 0 1 0 .01 0M9 8a2 2 0 1 0 .01 0M14.500 8a2 2 0 1 0 .01 0M2 15.500h16',out:[''],f:[['rule','Goes first','','sel',['Longest waiting','Newest','Highest priority']]],v:x=>x.rule},
+ resource:{g:0,n:'Resource',d:'People or tools shared by several elements. It is not connected; a Process names it under "Done by".',i:'M10 3a3 3 0 1 0 .01 0M4 17c0-9 12-9 12 0z',out:[],shared:1,f:[['n','How many','people or tools','int']],v:x=>x.n&&x.n+' shared'},
+ station:{g:1,n:'Station',d:'A machine that works on one part at a time.',i:'M2 17.500h16M4.500 17V7h11v10M8 7V3h4v4M8 11.500h4',out:[''],f:[['cycle','Cycle time','s per part','num']],v:x=>x.cycle&&x.cycle+' s per part'},
+ buffer:{g:1,n:'Buffer',d:'Space for a limited number of waiting parts. When it is full, the station before it has to stop.',i:'M4 3v14M16 3v14M4 8h12M4 13.500h12',out:[''],f:[['cap','Holds up to','parts','int']],v:x=>x.cap&&x.cap+' parts'},
+ breakdown:{g:1,n:'Breakdown',d:'Drop it onto a station.',i:'M11 2L5 11h4l-1 7 7-10h-5z',onto:'bd'},
+ changeover:{g:1,n:'Changeover',d:'Drop it onto a station.',i:'M4 6.500h12M13 3.500l3 3-3 3M16 13.500H4M7 10.500l-3 3 3 3',onto:'co'},
+ conveyor:{g:2,n:'Conveyor',d:'Carries parts at a set speed. Holds them when the next element is busy.',i:'M5 10h10a3 3 0 0 1 0 6H5a3 3 0 0 1 0-6zM5.500 13h.01M10 13h.01M14.500 13h.01M7.500 4h5v5h-5z',out:[''],f:[['len','Length','m','num'],['speed','Speed','m/s','num'],['cap','Holds up to','parts','int'],['stop','If the exit is blocked','','sel',['Parts close up','The belt stops']]],v:x=>x.len&&x.speed&&`${x.len} m, ${x.speed} m/s`},
+ route:{g:2,n:'Route',d:'A trip from one place to the next, made by a forklift.',i:'M4 13a2 2 0 1 0 .01 0M16 3a2 2 0 1 0 .01 0M6.500 15h4v-3M10.500 9V5h3',out:[''],f:[['by','Moved by','','ref','forklift'],['dist','Distance','m','num']],v:x=>x.dist&&x.dist+' m'},
+ forklift:{g:2,n:'Forklift',d:'Shared vehicles. They are not connected; a Route names them under "Moved by".',i:'M3 14V9h3V4h4l2 6v4zM14 3v12h4.500M5 14a1.700 1.700 0 1 0 .01 0M10.500 14a1.700 1.700 0 1 0 .01 0',out:[],shared:1,f:[['n','How many','forklifts','int'],['speed','Speed','m/s','num'],['load','Loading plus unloading','s per trip','num']],v:x=>x.n&&x.n+' shared'},
+ inspect:{n:'Inspection station',d:'Custom element. Checks one part at a time and sends it to Pass or Fail.',i:'M8.500 3a5.500 5.500 0 1 0 .01 0M12.600 12.600L17 17M6 8.500l2 2 3.200-4',out:['Pass','Fail'],custom:1,f:[['check','Check takes','s per part','num'],['fail','Parts that fail','%','pct']],v:x=>x.check&&x.check+' s per part'}
+};
+const XF={up:['up','Breaks down every','min of running, average','num'],repair:['repair','Repair takes','min, on average','num'],every:['every','Changeover every','parts','int'],change:['change','Changeover takes','min','num'],
+ hours:['hours','Simulated time, each repeat','h of production','num'],warm:['warm','Warm-up, not counted','h','num0'],reps:['reps','Repeats','runs','reps']};
+const fieldsOf=x=>[...T[x.type].f.filter(f=>!f[5]||f[5](x)),...(x.bd?[XF.up,XF.repair]:[]),...(x.co?[XF.every,XF.change]:[])];
+
+/* ---------- Sample models ---------- */
+const N=(id,type,name,x,y,to,o)=>({id,type,name,x,y,to,...o});
+const SET={hours:'80',warm:'8',reps:'20'};
+const BD={bd:true,up:'120',repair:'12'},CO={co:true,every:'100',change:'15'};
+const A=()=>({set:{...SET},nodes:[
+ N('a1','create','Parts in',10,70,['a2'],{arr:'Always available'}),
+ N('a2','station','Weld',120,70,['a3'],{cycle:'50',...BD,...CO}),
+ N('a3','conveyor','Conveyor 1',256,70,['a4'],{len:'6',speed:'0.2',cap:'12',stop:'Parts close up'}),
+ N('a4','decide','Weld OK?',418,70,['a5','a7'],{pct:'96'}),
+ N('a5','station','Pack',562,70,['a6'],{cycle:'54',bd:true,up:'400',repair:'10'}),
+ N('a6','dispose','Finished',700,70,[],{as:'Output'}),
+ N('a7','dispose','Rejected',562,220,[],{as:'Scrap'})]});
+const B=()=>{const m=A();m.nodes[1].code=true;m.nodes[3]=N('a4','inspect','Inspect',414,70,['a5','a7'],{check:'30',fail:'4'});m.nodes[4].x=m.nodes[6].x=574;m.nodes[5].x=708;return m};
+const FX=['Changeover takes half as long','15 min to 7.5 min'],FR=['Repair takes half as long','12 min to 6 min'],FC=['Cycle time 10% shorter','50 s to 45 s'];
+/* st = % of time [working, down, changeover, waiting, blocked], name, gain if 10% faster, its range */
+const RESULT={
+ A:{out:'53.0',outR:'52.2 to 53.8',busy:'99',span:'49.2 and 55.5',best:['+3.9','+7%','3.7 to 4.1','halving Weld changeovers or a 10% shorter Weld cycle'],
+  fixes:[[...FX,'3.9','3.7 to 4.1','56.9','56.0 to 57.8'],[...FC,'3.9','3.7 to 4.0','56.8','56.0 to 57.7'],[...FR,'2.3','2.0 to 2.7','55.3','54.8 to 55.8']],
+  tie:'Halving changeovers and a 10% shorter cycle gain about the same. ',
+  st:{a2:[76.6,8.6,13.8,0,.9,'Weld','+3.9','3.7 to 4.0'],a5:[79.5,2.1,0,18.4,0,'Pack','+0.2','0.1 to 0.3']},
+  other:[['Rejected parts, per hour','2.2','2.1 to 2.3'],['Parts on Conveyor 1, at any moment','2.5','2.4 to 2.6']]},
+ B:{out:'52.2',outR:'51.4 to 53.0',busy:'99',span:'48.3 and 54.7',best:['+4.1','+8%','4.0 to 4.2','a 10% shorter Weld cycle (45 s, not 50 s)'],
+  fixes:[[...FC,'4.1','4.0 to 4.2','56.3','55.5 to 57.1'],[...FX,'3.7','3.6 to 3.9','55.9','55.0 to 56.8'],[...FR,'2.3','2.0 to 2.7','54.5','54.0 to 55.0']],tie:'',
+  st:{a2:[76.9,8.6,13.6,0,.9,'Weld','+4.1','4.0 to 4.2'],a4:[45.3,0,0,24.8,29.9,'Inspect','0.0','0.0 to 0.0'],a5:[78.2,2.1,0,19.7,0,'Pack','+0.2','0.1 to 0.3']},
+  other:[['Rejected parts, per hour','2.2','2.1 to 2.2'],['Parts on Conveyor 1, at any moment','2.0','1.9 to 2.1']]}};
+const KEYS=[['work','Working'],['down','Broken down'],['change','Changeover'],['wait','Waiting for parts'],['block','Blocked']];
+
+/* ---------- State ---------- */
+let m,sel,tab,doc,phase,done,rep,timer,hist=[],pend=null,mistake,codeOff,shared,seq=0,pyOpen=false,said='',tried;
+// phase: edit | running | watching | stopped | cannot | codefail | blocked
+const node=id=>m.nodes.find(x=>x.id===id);
+const num=v=>String(v||'').trim()===''?NaN:Number(v);
+function sig(q){ // same model = same elements, values and connections. Names and positions do not matter.
+  const seen=[],o=[],go=id=>{if(!id)return-1;const i=seen.indexOf(id);if(i>=0)return i;seen.push(id);const k=seen.length-1,x=q.nodes.find(y=>y.id===id);
+    const r=[x.type,!!x.code,!!x.bd,!!x.co,fieldsOf(x).map(f=>f[3]==='num'||f[3]==='int'||f[3]==='pct'?num(x[f[0]]):x[f[0]])];o[k]=r;r.push(x.to.map(go));return k};
+  q.nodes.filter(x=>x.type==='create').forEach(x=>go(x.id));return JSON.stringify([o,q.nodes.length,Object.values(q.set).map(num)])}
+const which=()=>{const s=sig(m);return s===sig(A())?'A':s===sig(B())&&!mistake?'B':null};
+const locked=()=>phase==='running'||phase==='watching';
+const current=()=>done&&done===which()&&!locked();
+const usesCode=()=>m.nodes.some(x=>x.code||T[x.type].custom);
+
+/* ---------- Checks ---------- */
+function check(f,v){
+  const n=num(v),k=f[3],l=f[1].toLowerCase();
+  if(k==='sel')return;
+  if(String(v||'').trim()===''){
+    if(k==='ref')return{need:1,fix:m.nodes.some(x=>x.type===f[4])?`Choose a ${f[4]}.`:`Add a ${T[f[4]].n} to the canvas, then choose it here.`};
+    return{need:1,fix:`Enter "${l}"${f[2]?' in '+f[2].replace(/,? (on )?average$/,''):''}.`}}
+  if(k==='ref')return node(v)?null:{need:1,fix:`Choose a ${f[4]}.`};
+  if(k==='text')return;
+  const bad=!isFinite(n)||(k==='num0'||k==='pct'?n<0:n<=0)||((k==='int'||k==='reps')&&!Number.isInteger(n))||(k==='pct'&&n>100)||(k==='reps'&&n<2);
+  if(bad)return{fix:`"${l}": enter ${k==='pct'?'a number from 0 to 100':k==='reps'?'2 or more, so that a range can be shown':k==='int'?'a whole number, 1 or more':k==='num0'?'0 or more':'a number above 0'}.`};
+}
+function problems(){ // one entry per element, holding its first problem; all its bad fields are in .all
+  const r=[];
+  m.nodes.forEach(x=>{
+    const t=T[x.type],all=[],add=(f,fix,need)=>all.push({f,fix,need});
+    if(!x.name.trim())add('name','Enter a name.',1);
+    fieldsOf(x).forEach(f=>{const e=check(f,x[f[0]]);if(e)add(f[0],e.fix,e.need)});
+    t.out.forEach((o,i)=>{if(!node(x.to[i]))add('to'+i,o?`Connect "${o}" to the next element.`:'Connect it to the next element.',1)});
+    if(!t.noIn&&!t.shared&&!m.nodes.some(y=>y.to.includes(x.id)))add('in','Connect an element to it.',1);
+    if(all.length)r.push({id:x.id,name:x.name.trim()||'Unnamed '+t.n,all});
+  });
+  if(m.nodes.length&&!m.nodes.some(x=>x.type==='create'))r.push({id:null,name:'Model',all:[{f:'',fix:'Add a Create, where parts enter.'}]});
+  const s=Object.keys(m.set).map(k=>({f:k,e:check(XF[k],m.set[k])})).filter(x=>x.e).map(x=>({f:x.f,fix:x.e.fix,need:x.e.need}));
+  if(s.length)r.push({id:'set',name:'Run settings',all:s});
+  return r;
+}
+
+/* ---------- Answer ---------- */
+const Q='<div class="q">What limits output?</div>';
+const pl=(n,w)=>`${n} ${w}${n===1?'':'s'}`;
+function drawAnswer(p){
+  let c='',h;const d=done&&RESULT[done];
+  if(phase==='running')h=Q+`<h1>Simulating the model</h1><progress max="20" value="${rep}" aria-label="Simulation progress"></progress><div>Repeat ${rep} of 20. The model is locked until the run ends.</div>`;
+  else if(phase==='watching')h=`<div class="q">Watching one repeat</div><h1>Parts are moving through the model</h1><div>Watching is for checking and explaining the model. It gives no results. Press "Run simulation" for the answer.</div>`;
+  else if(phase==='codefail'){c='is-error';h=`<div class="q">Run stopped: mistake in Python code</div><h1>! Inspect, line 15</h1><div class="problem"><span><b>"fail_precent" does not exist.</b> Did you mean "fail_percent"? No results were kept from this run.</span><button class="btn" data-line>Go to line 15</button></div>`}
+  else if(phase==='blocked'){c='is-old';h=`<div class="q">Cannot run yet</div><h1>Python code is off in this model</h1><div class="problem"><span>It came from another PC. Look at the code first, then allow it if you trust it.</span><button class="btn" data-doc="weld">Look at code</button><button class="btn" data-allow>Allow code</button></div>`}
+  else if(!m.nodes.length)h=Q+'<h1>Build your model to find out</h1><div>Drag elements from the toolbox to the canvas. Start with Create, where parts enter.</div>';
+  else if(p.length)h=`<div class="q">Not ready to run</div><h1>${p.length===1?'1 item':p.length+' items'} to finish</h1>`+p.slice(0,2).map((x,i)=>`<div class="problem"><span><b>${esc(x.name)}:</b> ${esc(x.all[0].fix)}</span>${x.id?`<button class="btn" data-fix="${i}">Go to ${esc(x.name)}</button>`:''}${i===1&&p.length>2?`<span>and ${p.length-2} more</span>`:''}</div>`).join('');
+  else if(phase==='cannot'){c='is-old';h='<div class="q">Mockup limit</div><h1>This mockup cannot simulate your changes</h1><div class="problem"><span>It only holds stored results for the sample models. The real software would calculate a new answer here.</span><button class="mock" data-jump="ready">Mockup: restore sample</button></div>'}
+  else if(phase==='stopped')h=Q+`<h1>Run stopped</h1><div>Stopped during repeat ${rep} of 20. Nothing from this run was kept.${done?' The earlier results are still in "Result details".':''}</div>`;
+  else if(current()){c='is-sim';h=`<div class="facts"><div><div class="q">What limits output?</div><h1>Weld limits output</h1><div>It is working, down or in changeover about ${d.busy}% of the time.</div></div>
+    <div><div class="q">Output <span class="simtag">Simulated</span></div><div class="num">${d.out} <small>good parts/h</small></div><div>Likely average: ${d.outR}</div></div>
+    <div><div class="q">Best gain tested <span class="simtag">Simulated</span></div><div class="num">${d.best[0]} <small>good parts/h (${d.best[1]})</small></div><div>Likely gain: ${d.best[2]}, from ${d.best[3]}</div></div></div>`}
+  else if(done){c='is-old';h=Q+`<h1>Results are out of date</h1><div>The model has changed since the last run. Run it again for a new answer.</div><div>Before the change: Weld limited output, at ${d.out} good parts/h (${d.outR}) <span class="simtag">Simulated</span></div>`}
+  else h=Q+'<h1>Run the simulation to find out</h1><div>The model is complete and ready to run.</div>';
+  $('answer').className='answer '+c;$('answer').innerHTML=h;
+}
+
+/* ---------- Toolbox ---------- */
+const glyph=t=>`<svg class="gl" viewBox="0 0 20 20" aria-hidden="true"><path d="${T[t].i}"/></svg>`;
+const tool=t=>`<button class="tool" data-tool="${t}" title="${esc(T[t].d)}">${glyph(t)}<span>${T[t].n}</span></button>`;
+$('box').innerHTML=G.map((g,i)=>`<h2>${g}</h2><div class="grid">${Object.keys(T).filter(t=>T[t].g===i).map(tool).join('')}</div>`).join('')+
+ `<h2>My elements</h2><div class="my">${tool('inspect')}<button class="link" data-doc="inspect" aria-label="Open Inspection station code">Code</button></div><button class="link" data-doc="new">New element in Python</button>`;
+
+/* ---------- Canvas ---------- */
+const W=x=>({create:84,dispose:84,decide:96,conveyor:136,inspect:122}[x.type]||110),H=80;
+const portY=(x,i)=>{const n=T[x.type].out.length;return n<2?H/2:i?62:H/2-8};
+const path=(x1,y1,x2,y2)=>{const back=x2<x1+8,d=back?70:Math.max(14,Math.min(60,(x2-x1)/2));return`M${x1} ${y1}C${x1+d} ${y1} ${x2-d} ${y2} ${x2} ${y2}`};
+const wires=()=>m.nodes.flatMap(x=>x.to.map((t,i)=>{const y=node(t);if(!y)return null;return{x,i,d:path(x.x+W(x)+5,x.y+portY(x,i),y.x-3,y.y+H/2)}}).filter(Boolean));
+function drawCanvas(p){
+  const r=current()&&RESULT[done],w=wires();
+  if(!m.nodes.length){$('pane').innerHTML='<div class="canvas" id="canvas"><div class="start"><h2>Empty model</h2><p>Drag Create here to start. You can also select an element in the toolbox and press Enter.</p></div><div class="say" id="say" role="status"></div></div>';$('say').textContent=said;return}
+  $('pane').innerHTML=`<div class="canvas" id="canvas" style="min-width:${Math.max(798,...m.nodes.map(x=>x.x+W(x)+10))}px;min-height:${Math.max(330,...m.nodes.map(x=>x.y+130))}px">
+   <svg class="wires"><defs><marker id="ar" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L8 4L0 8z" fill="#59666e"/></marker></defs>
+   ${w.map(k=>`<path class="wire" d="${k.d}" marker-end="url(#ar)"/><path class="hit" d="${k.d}" data-wire="${k.x.id}:${k.i}"><title>Select this connection</title></path>`).join('')}
+   ${m.nodes.flatMap(x=>T[x.type].out.map((o,i)=>o?`<text class="wt" x="${x.x+W(x)+9}" y="${x.y+portY(x,i)+(i?20:-9)}">${o}</text>`:'')).join('')}
+   ${phase==='watching'?w.map((k,i)=>`<circle r="5" fill="#0b5a86"><animateMotion dur="${1.6+i*.15}s" repeatCount="indefinite" path="${k.d}"/></circle>`).join(''):''}
+   <path class="wire temp" id="temp" d=""/></svg>
+   ${m.nodes.map(x=>{
+     const t=T[x.type],bad=p.some(e=>e.id===x.id),s=r&&r.st[x.id],lim=r&&x.type==='station'&&x.name==='Weld',er=phase==='codefail'&&t.custom;
+     const fl=er?'<span class="flag er">! Code mistake</span>':bad?'<span class="flag todo">! To finish</span>':lim?'<span class="flag lim">Limits output</span>':'';
+     const chips=[x.bd&&'Breakdowns',x.co&&'Changeovers',(x.code||t.custom)&&(codeOff?'Python (off)':'Python')].filter(Boolean);
+     return`<div class="node t-${x.type} ${t.shared?'shared':''} ${er?'err':lim?'limit':''} ${sel===x.id?'sel':''}" data-n="${x.id}" style="left:${x.x}px;top:${x.y}px">${fl}<button class="face" data-node="${x.id}" aria-pressed="${sel===x.id}"><span class="ty">${t.n}</span><strong>${esc(x.name||'?')}</strong><span class="va">${esc(t.v(x)||'')}&nbsp;</span>${s?`<span class="bar" aria-hidden="true">${KEYS.map(([k],i)=>s[i]>0?`<i class="k-${k}" style="width:${s[i]}%"></i>`:'').join('')}</span>`:''}</button>
+     ${t.out.map((o,i)=>`<button class="port ${node(x.to[i])?'on':''}" style="top:${portY(x,i)}px" data-port="${x.id}:${i}" aria-label="Connect ${esc(x.name)}${o?', '+o:''}" title="Drag to the next element"></button>`).join('')}
+     ${chips.length?`<div class="chips">${chips.map(c=>`<span>${c}</span>`).join('')}</div>`:''}</div>`}).join('')}
+   ${r?`<div class="legend">${KEYS.map(([k,l])=>`<span><i class="key k-${k}"></i>${l}</span>`).join('')}</div>`:''}
+   <div class="say" id="say" role="status"></div></div>`;
+  $('say').textContent=phase==='watching'?'Mockup: the dots only illustrate movement. Nothing is being simulated.':said;
+}
+
+/* ---------- Results ---------- */
+function drawRes(){
+  if(locked()||!done){$('pane').innerHTML=`<div class="res"><p>${phase==='running'?'Results appear here when the run ends.':'No results yet. Run the simulation to see them here.'}</p></div>`;return}
+  const r=RESULT[done],tag='<span class="simtag">Simulated, sample data</span>';
+  $('pane').innerHTML=`<div class="res">${current()?'':'<div class="note"><b>Out of date.</b> These results are from before the model was changed.</div>'}
+  <section><h2>What would improving Weld gain? ${tag}</h2><p>${r.tie}Each change was tested on its own. They may not cost the same, so compare each gain with what it would take.</p>
+   <table><thead><tr><th>Change at Weld</th><th>From, to</th><th>Gain<br>good parts/h</th><th>Likely gain<br>good parts/h</th><th>New output<br>good parts/h</th><th>Likely average<br>good parts/h</th></tr></thead><tbody>${r.fixes.map(f=>`<tr><th>${f[0]}</th><td>${f[1]}</td><td><b>+${f[2]}</b></td><td>${f[3]}</td><td>${f[4]}</td><td>${f[5]}</td></tr>`).join('')}</tbody></table></section>
+  <section><h2>Why Weld? ${tag}</h2><p>Pack has the longest cycle time, but Weld loses more time to breakdowns and changeovers, so Pack often waits for parts. Times are averages over the 20 repeats.</p>
+   <table><thead><tr><th>Station</th>${KEYS.map(([k,l])=>`<th><i class="key k-${k}"></i>${l}<br>% of time</th>`).join('')}<th>Gain if 10% faster<br>good parts/h</th></tr></thead><tbody>${Object.entries(r.st).map(([id,s])=>`<tr class="${id==='a2'?'limit':''}"><th>${s[5]}${id==='a2'?' (limits output)':''}</th>${s.slice(0,5).map(v=>`<td>${v.toFixed(1)}</td>`).join('')}<td><b>${s[6]}</b> (${s[7]})</td></tr>`).join('')}</tbody></table></section>
+  <section><h2>Other results ${tag}</h2><table><thead><tr><th>Measure</th><th>Average</th><th>Likely average</th></tr></thead><tbody>${r.other.map(o=>`<tr><th>${o[0]}</th><td>${o[1]}</td><td>${o[2]}</td></tr>`).join('')}</tbody></table></section>
+  <section><h2>How sure is this?</h2><p>The model was simulated 20 times, 80 h of production each, after an 8 h warm-up. "Likely" ranges are 95% confidence ranges for the average. A single 80 h run can differ more: these 20 runs gave between ${r.span} good parts/h.</p></section></div>`;
+}
+
+/* ---------- Code: text only, never executed ---------- */
+const DOCS={
+ weld:{n:'Weld, when a part starts',src:`def part_starts(station, part):
+    # The first 10 parts after a changeover take 20% longer.
+    if station.parts_since_changeover < 10:
+        part.work_time = station.cycle_time * 1.2`,
+  use:[['station.parts_since_changeover','Parts made since the last changeover'],['station.cycle_time','Cycle time from the properties panel, in seconds'],['part.work_time','Time this one part will take, in seconds']]},
+ inspect:{n:'Inspection station, custom element',src:`from simulator import Element, Number
+
+class InspectionStation(Element):
+    """Checks one part at a time. Sends it to Pass or Fail."""
+
+    check_time = Number("Check takes", unit="s per part")
+    fail_percent = Number("Parts that fail", unit="%")
+    outputs = ["Pass", "Fail"]
+
+    def work_time(self, part):
+        return self.check_time
+
+    def part_finishes(self, part):
+        # chance(4) is true for 4% of parts, at random
+        if self.chance(self.fail_percent):
+            return "Fail"
+        return "Pass"`,
+  use:[['Number(...)','Adds a box to the properties panel, so others can use the element without code'],['outputs','The connection points on the canvas'],['part_finishes','Returns the output that the part leaves by']]},
+ new:{n:'New element',src:`from simulator import Element, Number
+
+class NewElement(Element):
+    """Describe what this element does."""
+
+    time = Number("Work takes", unit="s per part")
+    outputs = ["Out"]
+
+    def work_time(self, part):
+        return self.time
+
+    def part_finishes(self, part):
+        return "Out"`}};
+const paint=l=>{const c=l.indexOf('#');const code=c<0?l:l.slice(0,c),com=c<0?'':l.slice(c);
+  return code.split(/("""[^"]*"""|"[^"]*")/).map((s,i)=>i%2?`<span class="c-s">${esc(s)}</span>`:esc(s).replace(/\b(from|import|class|def|return|if|else)\b/g,'<span class="c-k">$1</span>')).join('')+(com?`<span class="c-c">${esc(com)}</span>`:'')};
+function drawCode(){
+  const d=DOCS[doc];let src=d.src;if(doc==='inspect'&&mistake)src=src.replace('self.chance(self.fail_percent)','self.chance(self.fail_precent)');
+  const bad=doc==='inspect'&&mistake&&phase==='codefail';
+  $('pane').innerHTML=`<div class="code">${codeOff?'<div class="note row" style="margin:0 0 8px"><span><b>Code is off.</b> It came from another PC and has not run. You can read it safely here.</span><button class="btn" data-allow>Allow code</button></div>':''}
+  <div class="codehead"><h2>${d.n}</h2><span class="gap"></span><label for="docs">Open</label><select id="docs">${Object.keys(DOCS).filter(k=>k!=='weld'||m.nodes.some(x=>x.code)).map(k=>`<option value="${k}" ${k===doc?'selected':''}>${DOCS[k].n}</option>`).join('')}</select></div>
+  <div class="src" tabindex="0" aria-label="Python code">${src.split('\n').map((l,i)=>`<div class="${bad&&i===14?'bad':''}"><span>${i+1}</span><span>${paint(l)||' '}</span></div>`+(bad&&i===14?'<div class="why"><span><b>! Line 15: "fail_precent" does not exist.</b> Did you mean "fail_percent"?<br>Happened in Inspect, when its first part finished.</span><button class="mock" id="fixit">Mockup: show it corrected</button></div>':'')).join('')}</div>
+  <p class="hint">Mockup: the code is a picture of the idea. It cannot be edited or run here, and the programmer may change its wording.</p>
+  ${d.use?`<table class="use"><thead><tr><th>You can use</th><th style="text-align:left">What it is</th></tr></thead><tbody>${d.use.map(u=>`<tr><td><code>${esc(u[0])}</code></td><td>${u[1]}</td></tr>`).join('')}</tbody></table>`:''}</div>`;
+}
+
+/* ---------- Properties ---------- */
+function field(o,f){
+  const[k,l,u,kind,opt]=f,id='i-'+k;let c;
+  if(kind==='sel')c=`<select id="${id}" data-f="${k}">${opt.map(v=>`<option ${o[k]===v?'selected':''}>${v}</option>`).join('')}</select>`;
+  else if(kind==='ref')c=`<select id="${id}" data-f="${k}"><option value="">Choose</option>${m.nodes.filter(x=>x.type===opt).map(x=>`<option value="${x.id}" ${o[k]===x.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select>`;
+  else c=`<input type="text" ${kind==='text'?'':'inputmode="decimal"'} id="${id}" data-f="${k}" maxlength="${kind==='text'?24:8}" value="${esc(o[k]||'')}" aria-describedby="u-${k} e-${k}"><span id="u-${k}">${u}</span>`;
+  return`<div class="f ${kind==='text'?'wide':''}"><label for="${id}">${l}</label><div class="in">${c}</div><div class="msg" id="e-${k}"></div></div>`}
+const EV={station:['A part arrives','A part starts','A part finishes'],_:['A part arrives','A part leaves']};
+function drawSide(){
+  pend=JSON.stringify(m);
+  const s=$('side'),x=node(sel);
+  if(sel==='set')s.innerHTML='<h2>Run settings</h2>'+['hours','warm','reps'].map(k=>field(m.set,XF[k])).join('')+'<p class="hint">The warm-up lets the empty model fill with parts before counting starts. Repeats show how much results vary.</p>';
+  else if(!x)s.innerHTML='<h2>Nothing selected</h2><p>Select an element to see and change its values.</p>';
+  else{
+    const t=T[x.type],tg=m.nodes.filter(y=>y.id!==x.id&&!T[y.type].noIn&&!T[y.type].shared);
+    s.innerHTML=`<h2>${t.n}</h2><p class="what">${t.d}</p>${field(x,['name','Name','','text'])}${t.f.filter(f=>!f[5]||f[5](x)).map(f=>field(x,f)).join('')}
+    ${t.out.length?`<fieldset><legend>Connections</legend><div>${t.out.map((o,i)=>`<div class="f"><label for="i-to${i}">${o?o+' goes':'Goes'} to</label><div class="in"><select id="i-to${i}" data-to="${i}"><option value="">Not connected</option>${tg.map(y=>`<option value="${y.id}" ${x.to[i]===y.id?'selected':''}>${esc(y.name||'Unnamed')}</option>`).join('')}</select></div></div>`).join('')}</div></fieldset>`:''}
+    ${x.type==='station'?`<fieldset><legend><label class="chk"><input type="checkbox" data-t="bd" ${x.bd?'checked':''}>Breakdowns</label></legend><div>${x.bd?field(x,XF.up)+field(x,XF.repair):''}</div></fieldset>
+    <fieldset><legend><label class="chk"><input type="checkbox" data-t="co" ${x.co?'checked':''}>Changeovers</label></legend><div>${x.co?field(x,XF.every)+field(x,XF.change):''}</div></fieldset>`:''}
+    ${t.shared?'':`<details ${pyOpen?'open':''}><summary>Python (optional)</summary>${t.custom?'<div class="ev"><span>Made in Python</span><button class="link" data-doc="inspect">Open code</button></div>':`<p class="hint" style="margin-top:3px">Run your own code when:</p>${(EV[x.type]||EV._).map((e,i)=>`<div class="ev"><span>${e}</span><button class="link" data-ev="${i}">${x.code&&i===1?'Open code':'Add code'}</button></div>`).join('')}${x.code?'<div class="ev"><span></span><button class="link" data-nocode>Remove code</button></div>':''}`}</details>`}`;
+  }
+  if(locked())s.querySelectorAll('input,select,button').forEach(i=>i.disabled=true);
+}
+function drawErrors(p){
+  const all=(p.find(x=>x.id===sel)||{all:[]}).all;
+  $('side').querySelectorAll('.msg').forEach(e=>{
+    const f=e.id.slice(2),x=all.find(y=>y.f===f),i=$('i-'+f);
+    e.className='msg'+(x&&!x.need?' no':'');e.textContent=!x?'':x.need?(i&&i.tagName==='SELECT'?x.fix:'Needed'):x.fix.replace(/^"[^"]*": e/,'E');
+    if(i)i.setAttribute('aria-invalid',!!(x&&!x.need));
+  });
+}
+
+/* ---------- Frame ---------- */
+function drawRest(p){
+  const lock=locked(),c=which();
+  $('run').textContent=lock?(phase==='watching'?'Stop watching':'Stop run'):'Run simulation';
+  $('watch').disabled=lock;$('setBtn').disabled=lock;$('undo').disabled=lock||!hist.length;$('del').disabled=lock||!node(sel);
+  $('box').querySelectorAll('button').forEach(b=>b.disabled=lock);
+  document.querySelectorAll('[role=tab]').forEach(b=>{b.setAttribute('aria-selected',b.dataset.tab===tab);b.tabIndex=b.dataset.tab===tab?0:-1});
+  $('codeTab').hidden=!doc;
+  $('file').textContent=(shared?'Weld cell.model':usesCode()?'Sample line with Python':m.nodes.length?'Sample line':'New model')+' - Line simulator (working title)';
+  $('status').innerHTML=`<span>${pl(m.nodes.length,'element')}</span><span>${lock?(phase==='running'?'Running':'Watching'):!m.nodes.length?'Empty model':phase==='codefail'?'! Code mistake in Inspect, line 15':p.length?'! '+pl(p.length,'item')+' to finish':codeOff?'Python code is off':current()?'Results match the model':done?'Results out of date':'Ready to run'}</span><span>Run settings: ${esc(m.set.reps||'?')} repeats, ${esc(m.set.hours||'?')} h each, after ${esc(m.set.warm||'?')} h warm-up</span>`;
+  const cv=m.nodes.find(x=>x.type==='conveyor'),ids=p.map(x=>x.id),weld=node('a2'),a4=node('a4');
+  $('guide').textContent=
+   phase==='running'?'This shows the progress display only. Nothing is being calculated.':
+   phase==='watching'?'Watching is optional. The moving dots are an illustration.':
+   !m.nodes.length?'Empty model: try any element. The mockup can only show results for the sample models.':
+   phase==='codefail'&&tab==='code'?'Step 5: the mistake is marked on its line. Press the dashed "Mockup" button to see it corrected.':
+   phase==='codefail'?'Step 5: the application names the element and the line, and stays open. Press "Go to line 15".':
+   codeOff?'Step 6: code is off because the model came from another PC. Try running it, or look at its code.':
+   weld&&a4&&!cv&&ids.length===2?'Step 1: drag "Conveyor" from the toolbox into the gap between Weld and Weld OK?.':
+   weld&&cv&&weld.to[0]!==cv.id?'Step 1: connect it. Drag from the dot on the right of Weld onto the conveyor.':
+   cv&&a4&&cv.to[0]!=='a4'?'Step 1: now drag from the dot on the right of the conveyor onto Weld OK?.':
+   cv&&ids.length===1&&ids[0]===cv.id?'Step 1: select the conveyor and enter length 6, speed 0.2 and holds up to 12.':
+   p.length?'The model is not finished. Use the "Go to" buttons, or jump to another step.':
+   phase==='cannot'?'Results are stored for the two sample models only, so none are shown for your version.':
+   mistake&&m.nodes.some(x=>x.type==='inspect')?'Step 5: the Inspection station has a mistake in its code. Press "Run simulation".':
+   current()&&c==='A'?'Step 3: stored results for this model, built without Python. See "Result details", or go to step 4 for Python.':
+   current()?'Stored results for the model with Python. Change any value to see what happens to them.':
+   c==='A'?'Step 2: the model is complete, with no Python. Press "Run simulation", or "Watch" to see parts move.':
+   c==='B'?'Step 4: Weld has its own code, and Inspect is a custom element. See both under "Open", then run the model.':
+   'You have changed the sample model. Keep editing if you like, but the mockup cannot calculate new results.';
+}
+function refresh(side=true){
+  const a=document.activeElement,k=a&&a.dataset&&['node','port'].find(d=>a.dataset[d]),v=k&&a.dataset[k];
+  const pn=$('pane'),sl=pn.scrollLeft,sy=pn.scrollTop,same=pn.dataset.t===tab+doc,p=problems();
+  drawAnswer(p);tab==='model'?drawCanvas(p):tab==='res'?drawRes():drawCode();if(side)drawSide();drawErrors(p);drawRest(p);
+  pn.dataset.t=tab+doc;pn.scrollLeft=same?sl:0;pn.scrollTop=same?sy:0;
+  if(v){const e=document.querySelector(`[data-${k}="${v}"]`);e&&e.focus({preventScroll:true})}
+}
+const snap=()=>{hist.push(JSON.stringify(m));if(hist.length>50)hist.shift()};
+const edited=()=>{phase='edit';said=''};
+function select(id,f){sel=id;refresh();const i=f&&$('i-'+f);if(i){i.focus();i.select&&i.select()}}
+function openDoc(d){doc=d;tab='code';refresh()}
+
+/* ---------- Editing ---------- */
+function add(type,x,y){
+  const t=T[type];
+  if(t.onto){said=`Drop ${t.n} onto a station.`;refresh();return}
+  snap();edited();let k=1;while(m.nodes.some(n=>n.name===t.n+' '+k))k++;
+  if(x===undefined){const s=node(sel);x=s?s.x+W(s)+26:24;y=s?s.y:70;while(m.nodes.some(n=>Math.abs(n.x-x)<W(n)&&Math.abs(n.y-y)<110)){y+=120;if(y>300){y=70;x+=150}}}
+  const o=N('n'+(++seq),type,t.n+' '+k,Math.max(4,Math.round(x)),Math.max(26,Math.round(y)),t.out.map(()=>null),{});
+  t.f.forEach(f=>{o[f[0]]=f[3]==='sel'?f[4][0]:''});
+  m.nodes.push(o);tab='model';select(o.id);
+}
+function attach(id,k){const x=node(id);if(!x||x.type!=='station'){said=`Select a station first, or drag ${k==='bd'?'Breakdown':'Changeover'} onto one.`;refresh();return}
+  if(x[k]){said=`${x.name} already has ${k==='bd'?'breakdowns':'changeovers'}.`;select(id);return}
+  snap();edited();x[k]=true;select(id,k==='bd'?'up':'every')}
+function connect(a,i,b){const x=node(a),y=node(b);if(!x)return;
+  if(b&&(a===b||!y||T[y.type].noIn||T[y.type].shared)){said=a===b?'An element cannot connect to itself.':`${y?y.name:'That'} cannot be connected to.`;refresh();return}
+  snap();edited();x.to[i]=b||null;refresh()}
+function remove(){const x=node(sel);if(!x||locked())return;snap();edited();m.nodes=m.nodes.filter(n=>n!==x);m.nodes.forEach(n=>n.to=n.to.map(t=>t===x.id?null:t));sel=null;tab='model';refresh();const f=document.querySelector('.face');(f||document.querySelector('.tool')).focus()}
+function undo(){if(!hist.length||locked())return;m=JSON.parse(hist.pop());if(!node(sel)&&sel!=='set')sel=null;edited();refresh()}
+
+/* ---------- Run ---------- */
+function goFix(x){tab='model';select(x.id,x.all[0].f==='in'?'':x.all[0].f);if(x.all[0].f==='in'){const n=document.querySelector(`[data-node="${x.id}"]`);n&&n.focus()}}
+function canStart(){const p=problems();said='';
+  if(!m.nodes.length){document.querySelector('.tool').focus();return false}
+  if(p.length){if(p[0].id)goFix(p[0]);return false}
+  if(codeOff&&usesCode()){phase='blocked';refresh();return false}
+  return true}
+function start(){
+  if(!canStart())return;
+  const bad=mistake&&m.nodes.some(x=>x.type==='inspect'),c=which();
+  if(!bad&&!c){phase='cannot';refresh();return}
+  phase='running';rep=1;refresh();
+  if(bad){timer=setTimeout(()=>{phase='codefail';tab='model';sel=m.nodes.find(x=>x.type==='inspect').id;refresh()},900);return}
+  timer=setInterval(()=>{if(++rep>20){clearInterval(timer);phase='edit';done=c;tab='model';sel='a2';refresh();return}drawAnswer([])},150);
+}
+function stop(){clearInterval(timer);clearTimeout(timer);phase=phase==='watching'?'edit':'stopped';refresh()}
+function allow(){codeOff=false;phase='edit';refresh();$('run').focus()}
+function jump(k){
+  if(k==='shared'){$('warn').showModal();return}
+  clearInterval(timer);clearTimeout(timer);
+  m=k==='python'||k==='mistake'||k==='open'?B():A();phase='edit';done=null;tab='model';doc=null;hist=[];said='';rep=0;sel='a2';mistake=false;codeOff=false;shared=false;pyOpen=false;
+  if(k==='build'){m.nodes=m.nodes.filter(x=>x.id!=='a3');node('a2').to=[null];sel=null}
+  if(k==='result')done='A';
+  if(k==='python'){pyOpen=true;doc='weld';tab='code'}
+  if(k==='mistake'){mistake=true;sel='a4'}
+  if(k==='open')shared=codeOff=true;
+  if(k==='empty'){m.nodes=[];sel=null}
+  refresh();
+}
+
+/* ---------- Events ---------- */
+document.addEventListener('click',e=>{
+  const w=e.target.closest('[data-wire]');if(w&&!locked()){const[a,i]=w.dataset.wire.split(':');select(a,'to'+i);return}
+  const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.jump)jump(d.jump);
+  else if(d.warn){$('warn').close();if(d.warn!=='cancel'){jump('open');if(d.warn==='allow')allow()}}
+  else if(d.node){said='';select(d.node)}
+  else if(d.port){if(!locked()){const[a,i]=d.port.split(':');select(a,'to'+i)}}
+  else if(d.tool){if(eat){eat=false;return}const k=T[d.tool].onto;if(k)attach(sel,k);else add(d.tool)}
+  else if(d.tab){tab=d.tab;refresh()}
+  else if(d.fix)goFix(problems()[d.fix]);
+  else if(d.doc)openDoc(d.doc);
+  else if(d.ev!==undefined){const x=node(sel);if(x.id==='a2'&&d.ev==='1'){if(!x.code){snap();edited();x.code=true}openDoc('weld')}else{said='Mockup: sample code exists only for Weld, "A part starts".';tab='model';refresh()}}
+  else if('nocode' in d){snap();edited();node(sel).code=false;if(doc==='weld')doc=null;tab='model';refresh()}
+  else if('line' in d){openDoc('inspect');const l=document.querySelector('.src .why');l&&l.scrollIntoView({block:'center'});$('fixit').focus({preventScroll:true})}
+  else if('allow' in d)allow();
+  else if(b.id==='fixit'){mistake=false;phase='edit';refresh();$('run').focus()}
+});
+$('run').onclick=()=>locked()?stop():start();
+$('watch').onclick=()=>{if(!canStart())return;phase='watching';tab='model';refresh();$('run').focus()};
+$('setBtn').onclick=()=>select('set','hours');$('del').onclick=remove;$('undo').onclick=undo;
+$('pane').addEventListener('change',e=>{if(e.target.id==='docs'){openDoc(e.target.value);$('docs').focus()}});
+$('side').addEventListener('toggle',e=>{pyOpen=e.target.open},true);
+$('side').addEventListener('focusin',()=>{pend=JSON.stringify(m)});
+$('side').addEventListener('input',e=>{const f=e.target.dataset.f;if(!f||e.target.tagName==='SELECT')return;if(pend){hist.push(pend);pend=null}(sel==='set'?m.set:node(sel))[f]=e.target.value;edited();refresh(false)});
+$('side').addEventListener('change',e=>{const d=e.target.dataset,id=e.target.id;
+  if(d.to!==undefined){connect(sel,+d.to,e.target.value);$(id).focus()}
+  else if(d.t){snap();edited();const on=node(sel)[d.t]=e.target.checked;refresh();on?$(d.t==='bd'?'i-up':'i-every').focus():document.querySelector(`[data-t="${d.t}"]`).focus()}
+  else if(d.f&&e.target.tagName==='SELECT'){snap();node(sel)[d.f]=e.target.value;edited();refresh();$(id).focus()}});
+
+/* Dragging: from the toolbox, of an element, or from a connection point */
+let g=null,eat=false;
+const at=e=>{const r=$('canvas').getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
+const under=e=>{const n=document.elementFromPoint(e.clientX,e.clientY);return n&&n.closest?n.closest('.node'):null};
+document.addEventListener('pointerdown',e=>{
+  eat=false;if(e.button||locked())return;const b=e.target.closest('[data-tool],[data-node],[data-port]');if(!b)return;
+  g={b:b.dataset,sx:e.clientX,sy:e.clientY,on:false};if(g.b.node){const n=node(g.b.node);g.ox=n.x;g.oy=n.y}});
+document.addEventListener('pointermove',e=>{
+  if(!g)return;
+  if(!g.on){if(Math.hypot(e.clientX-g.sx,e.clientY-g.sy)<5)return;g.on=true;said='';document.body.classList.add('dragging');
+    if(g.b.tool){if(tab!=='model'){tab='model';refresh()}g.el=document.createElement('div');g.el.className='ghost';g.el.innerHTML=glyph(g.b.tool)+T[g.b.tool].n;document.body.append(g.el);
+      if(T[g.b.tool].onto)document.querySelectorAll('.t-station').forEach(n=>n.classList.add('can'))}
+    if(g.b.node)snap();
+    if(g.b.port){const a=g.b.port.split(':')[0];document.querySelectorAll('.node').forEach(n=>{const y=node(n.dataset.n);if(y.id!==a&&!T[y.type].noIn&&!T[y.type].shared)n.classList.add('can')})}}
+  if(g.el){g.el.style.left=e.clientX-30+'px';g.el.style.top=e.clientY-16+'px'}
+  if(g.b.node){const n=node(g.b.node);n.x=Math.max(4,g.ox+e.clientX-g.sx);n.y=Math.max(26,g.oy+e.clientY-g.sy);drawCanvas(problems())}
+  else{document.querySelectorAll('.over').forEach(n=>n.classList.remove('over'));const u=under(e);if(u&&u.classList.contains('can'))u.classList.add('over')}
+  if(g.b.port){const[a,i]=g.b.port.split(':'),n=node(a),p=at(e);$('temp').setAttribute('d',path(n.x+W(n)+5,n.y+portY(n,+i),p.x,p.y))}});
+const endDrag=()=>{document.body.classList.remove('dragging');if(g&&g.el)g.el.remove();g=null};
+document.addEventListener('pointerup',e=>{
+  if(!g)return;const d=g;if(!d.on){g=null;return}const u=under(e);endDrag();eat=true;setTimeout(()=>eat=false,0);
+  if(d.b.node){const n=node(d.b.node);n.x=Math.round(n.x);n.y=Math.round(n.y);select(d.b.node)}
+  else if(d.b.port){const[a,i]=d.b.port.split(':');if(u)connect(a,+i,u.dataset.n);else{said='Let go on an element to connect to it.';refresh()}}
+  else{const r=$('pane').getBoundingClientRect(),on=e.clientX>r.left&&e.clientX<r.right&&e.clientY>r.top&&e.clientY<r.bottom,k=T[d.b.tool].onto;
+    if(!on)refresh();else if(k&&u)attach(u.dataset.n,k);else{const p=at(e);add(d.b.tool,p.x-W({type:d.b.tool})/2,p.y-H/2)}}});
+document.addEventListener('pointercancel',()=>{if(g){endDrag();refresh()}});
+document.addEventListener('keydown',e=>{
+  const t=e.target,d=t.dataset||{},typing=/^(INPUT|SELECT)$/.test(t.tagName);
+  if($('warn').open)return;
+  if(e.key==='Escape'&&g){const was=g;endDrag();if(was.on&&was.b.node)undo();else refresh();return}
+  if(e.key==='Delete'&&d.node){sel=d.node;remove()}
+  if((e.ctrlKey||e.metaKey)&&e.key==='z'&&!typing){e.preventDefault();undo()}
+  const mv={ArrowLeft:[-16,0],ArrowRight:[16,0],ArrowUp:[0,-16],ArrowDown:[0,16]}[e.key];
+  if(mv&&d.node&&!locked()){e.preventDefault();snap();const n=node(d.node);n.x=Math.max(4,n.x+mv[0]);n.y=Math.max(26,n.y+mv[1]);refresh(false)}
+  if(mv&&mv[0]&&d.tab){const l=[...document.querySelectorAll('[role=tab]:not([hidden])')],n=l[(l.indexOf(t)+(mv[0]>0?1:l.length-1))%l.length];tab=n.dataset.tab;refresh();n.focus()}
+});
+jump('build');
+</script>
+</body>
+</html>

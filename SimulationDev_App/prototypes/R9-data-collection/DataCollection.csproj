@@ -1,0 +1,13 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/LineSimulator.Model/LineSimulator.Model.csproj" />
+    <Compile Include="../../tests/LineSimulator.Tests/AssignModels.cs" Link="AssignModels.cs" />
+  </ItemGroup>
+</Project>

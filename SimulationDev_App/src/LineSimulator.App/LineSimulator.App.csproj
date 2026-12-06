@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net11.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>LineSimulator</AssemblyName>
+    <RootNamespace>LineSimulator.App</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+  <ItemGroup>
+    <Content Include="../../samples/entity-path.model" Link="Samples/entity-path.model" CopyToOutputDirectory="PreserveNewest" />
+    <Page Include="../../design/visual-identity/Geometry.xaml" Link="AnimationAssets.xaml" />
+    <Content Include="../../samples/distribution-fit.model" Link="Samples/distribution-fit.model" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../samples/arrival-analysis.model" Link="Samples/arrival-analysis.model" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../samples/data-collection.model" Link="Samples/data-collection.model" CopyToOutputDirectory="PreserveNewest" />
+    <ProjectReference Include="..\LineSimulator.Model\LineSimulator.Model.csproj" />
+    <!-- Puts LineSimulator.Worker.exe next to the application. The application starts it as a separate process. -->
+    <ProjectReference Include="..\LineSimulator.Worker\LineSimulator.Worker.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,176 @@
+{
+  "format": "line-simulator-model",
+  "version": 1,
+  "simulation": {
+    "run": {
+      "declarations": "variable ReplayCount number = 0\nattribute ReplaySerial number\nattribute ReplayIndex number\nattribute Arrived number\nattribute Priority number\nattribute Service number\nattribute Wait number\nattribute Stay number\nattribute InitialTreatment number\nattribute DonorIndex number",
+      "hours": 672,
+      "warmup": 672,
+      "repeats": 30,
+      "seed": 2026
+    },
+    "elements": [
+      {
+        "id": "e1",
+        "type": "create",
+        "name": "Replay event supply",
+        "x": 30,
+        "y": 100,
+        "values": {
+          "arrivals": "always",
+          "interval": {
+            "value": null,
+            "unit": "s"
+          }
+        },
+        "to": [
+          "e2"
+        ]
+      },
+      {
+        "id": "e2",
+        "type": "assign",
+        "name": "Advance replay row",
+        "x": 212,
+        "y": 100,
+        "values": {
+          "lines": "ReplayCount = ReplayCount+1\nReplaySerial = ReplayCount\nReplayIndex = 1+MOD(ReplaySerial-1,301)"
+        },
+        "to": [
+          "e3"
+        ]
+      },
+      {
+        "id": "e3",
+        "type": "station",
+        "name": "Wait until scheduled arrival",
+        "x": 394,
+        "y": 100,
+        "values": {
+          "cycle": {
+            "value": "IF(ReplaySerial=1,1e-06,IF(ReplayIndex<151,IF(ReplayIndex<76,IF(ReplayIndex<38,IF(ReplayIndex<19,IF(ReplayIndex<10,IF(ReplayIndex<5,IF(ReplayIndex<3,IF(ReplayIndex<2,5340.000000999775,17339.999999),IF(ReplayIndex<4,60.0,5340.0)),IF(ReplayIndex<7,IF(ReplayIndex<6,5520.0,5520.0),IF(ReplayIndex<8,660.0,IF(ReplayIndex<9,2340.0,7620.0)))),IF(ReplayIndex<14,IF(ReplayIndex<12,IF(ReplayIndex<11,6780.0,12900.0),IF(ReplayIndex<13,120.0,7800.0)),IF(ReplayIndex<16,IF(ReplayIndex<15,5400.0,840.0),IF(ReplayIndex<17,11820.0,IF(ReplayIndex<18,11940.0,14700.0))))),IF(ReplayIndex<28,IF(ReplayIndex<23,IF(ReplayIndex<21,IF(ReplayIndex<20,7320.0,6240.0),IF(ReplayIndex<22,540.0,18180.0)),IF(ReplayIndex<25,IF(ReplayIndex<24,36420.0,13500.0),IF(ReplayIndex<26,1080.0,IF(ReplayIndex<27,4500.0,3060.0)))),IF(ReplayIndex<33,IF(ReplayIndex<30,IF(ReplayIndex<29,6300.0,2160.0),IF(ReplayIndex<31,21420.0,IF(ReplayIndex<32,5100.0,1320.0))),IF(ReplayIndex<35,IF(ReplayIndex<34,420.0,2820.0),IF(ReplayIndex<36,22380.0,IF(ReplayIndex<37,15240.0,2460.0)))))),IF(ReplayIndex<57,IF(ReplayIndex<47,IF(ReplayIndex<42,IF(ReplayIndex<40,IF(ReplayIndex<39,9480.0,5340.0),IF(ReplayIndex<41,16560.0,1320.0)),IF(ReplayIndex<44,IF(ReplayIndex<43,2040.0,420.0),IF(ReplayIndex<45,10980.0,IF(ReplayIndex<46,8340.0,22440.0)))),IF(ReplayIndex<52,IF(ReplayIndex<49,IF(ReplayIndex<48,10500.0,3720.0),IF(ReplayIndex<50,16200.0,IF(ReplayIndex<51,2400.0,20580.0))),IF(ReplayIndex<54,IF(ReplayIndex<53,9060.0,9840.0),IF(ReplayIndex<55,13740.0,IF(ReplayIndex<56,10560.0,8580.0))))),IF(ReplayIndex<66,IF(ReplayIndex<61,IF(ReplayIndex<59,IF(ReplayIndex<58,5820.0,8700.0),IF(ReplayIndex<60,1680.0,27360.0)),IF(ReplayIndex<63,IF(ReplayIndex<62,27420.0,240.0),IF(ReplayIndex<64,1560.0,IF(ReplayIndex<65,840.0,3720.0)))),IF(ReplayIndex<71,IF(ReplayIndex<68,IF(ReplayIndex<67,16320.0,15600.0),IF(ReplayIndex<69,6780.0,IF(ReplayIndex<70,21720.0,5820.0))),IF(ReplayIndex<73,IF(ReplayIndex<72,14520.0,6720.0),IF(ReplayIndex<74,2820.0,IF(ReplayIndex<75,480.0,5760.0))))))),IF(ReplayIndex<113,IF(ReplayIndex<94,IF(ReplayIndex<85,IF(ReplayIndex<80,IF(ReplayIndex<78,IF(ReplayIndex<77,5940.0,2640.0),IF(ReplayIndex<79,3660.0,10560.0)),IF(ReplayIndex<82,IF(ReplayIndex<81,8640.0,47940.0),IF(ReplayIndex<83,540.0,IF(ReplayIndex<84,8340.0,5340.0)))),IF(ReplayIndex<89,IF(ReplayIndex<87,IF(ReplayIndex<86,12300.0,12240.0),IF(ReplayIndex<88,22860.0,2460.0)),IF(ReplayIndex<91,IF(ReplayIndex<90,17580.0,1080.0),IF(ReplayIndex<92,23040.0,IF(ReplayIndex<93,5880.0,5760.0))))),IF(ReplayIndex<103,IF(ReplayIndex<98,IF(ReplayIndex<96,IF(ReplayIndex<95,3780.0,8220.0),IF(ReplayIndex<97,2100.0,3120.0)),IF(ReplayIndex<100,IF(ReplayIndex<99,5100.0,9780.0),IF(ReplayIndex<101,12900.0,IF(ReplayIndex<102,6180.0,4260.0)))),IF(ReplayIndex<108,IF(ReplayIndex<105,IF(ReplayIndex<104,6840.0,2640.0),IF(ReplayIndex<106,1e-06,IF(ReplayIndex<107,4439.999999,240.0))),IF(ReplayIndex<110,IF(ReplayIndex<109,8280.0,360.0),IF(ReplayIndex<111,3480.0,IF(ReplayIndex<112,720.0,3240.0)))))),IF(ReplayIndex<132,IF(ReplayIndex<122,IF(ReplayIndex<117,IF(ReplayIndex<115,IF(ReplayIndex<114,7380.0,22320.0),IF(ReplayIndex<116,3360.0,11460.0)),IF(ReplayIndex<119,IF(ReplayIndex<118,3420.0,17640.0),IF(ReplayIndex<120,3060.0,IF(ReplayIndex<121,7140.0,180.0)))),IF(ReplayIndex<127,IF(ReplayIndex<124,IF(ReplayIndex<123,2520.0,960.0),IF(ReplayIndex<125,8520.0,IF(ReplayIndex<126,1980.0,780.0))),IF(ReplayIndex<129,IF(ReplayIndex<128,60.0,7320.0),IF(ReplayIndex<130,6660.0,IF(ReplayIndex<131,3840.0,2760.0))))),IF(ReplayIndex<141,IF(ReplayIndex<136,IF(ReplayIndex<134,IF(ReplayIndex<133,16980.0,2880.0),IF(ReplayIndex<135,2160.0,9180.0)),IF(ReplayIndex<138,IF(ReplayIndex<137,61980.0,13620.0),IF(ReplayIndex<139,10860.0,IF(ReplayIndex<140,3480.0,840.0)))),IF(ReplayIndex<146,IF(ReplayIndex<143,IF(ReplayIndex<142,180.0,1980.0),IF(ReplayIndex<144,5580.0,IF(ReplayIndex<145,120.0,4020.0))),IF(ReplayIndex<148,IF(ReplayIndex<147,1680.0,3120.0),IF(ReplayIndex<149,2280.0,IF(ReplayIndex<150,10320.0,13980.0)))))))),IF(ReplayIndex<226,IF(ReplayIndex<188,IF(ReplayIndex<169,IF(ReplayIndex<160,IF(ReplayIndex<155,IF(ReplayIndex<153,IF(ReplayIndex<152,600.0,9240.0),IF(ReplayIndex<154,9240.0,2520.0)),IF(ReplayIndex<157,IF(ReplayIndex<156,9660.0,2100.0),IF(ReplayIndex<158,3360.0,IF(ReplayIndex<159,18660.0,1500.0)))),IF(ReplayIndex<164,IF(ReplayIndex<162,IF(ReplayIndex<161,420.0,900.0),IF(ReplayIndex<163,8040.0,960.0)),IF(ReplayIndex<166,IF(ReplayIndex<165,3000.0,6780.0),IF(ReplayIndex<167,7320.0,IF(ReplayIndex<168,780.0,7500.0))))),IF(ReplayIndex<178,IF(ReplayIndex<173,IF(ReplayIndex<171,IF(ReplayIndex<170,31020.0,8220.0),IF(ReplayIndex<172,2220.0,11820.0)),IF(ReplayIndex<175,IF(ReplayIndex<174,11160.0,3060.0),IF(ReplayIndex<176,4680.0,IF(ReplayIndex<177,27840.0,12240.0)))),IF(ReplayIndex<183,IF(ReplayIndex<180,IF(ReplayIndex<179,1920.0,9480.0),IF(ReplayIndex<181,5760.0,IF(ReplayIndex<182,6120.0,14880.0))),IF(ReplayIndex<185,IF(ReplayIndex<184,3540.0,5160.0),IF(ReplayIndex<186,42600.0,IF(ReplayIndex<187,1980.0,2820.0)))))),IF(ReplayIndex<207,IF(ReplayIndex<197,IF(ReplayIndex<192,IF(ReplayIndex<190,IF(ReplayIndex<189,3180.0,20460.0),IF(ReplayIndex<191,15540.0,420.0)),IF(ReplayIndex<194,IF(ReplayIndex<193,7560.0,10680.0),IF(ReplayIndex<195,25080.0,IF(ReplayIndex<196,12840.0,3180.0)))),IF(ReplayIndex<202,IF(ReplayIndex<199,IF(ReplayIndex<198,4200.0,4020.0),IF(ReplayIndex<200,2340.0,IF(ReplayIndex<201,21000.0,420.0))),IF(ReplayIndex<204,IF(ReplayIndex<203,1860.0,33060.0),IF(ReplayIndex<205,2160.0,IF(ReplayIndex<206,6420.0,15120.0))))),IF(ReplayIndex<216,IF(ReplayIndex<211,IF(ReplayIndex<209,IF(ReplayIndex<208,9300.0,840.0),IF(ReplayIndex<210,1560.0,30000.0)),IF(ReplayIndex<213,IF(ReplayIndex<212,3660.0,2160.0),IF(ReplayIndex<214,420.0,IF(ReplayIndex<215,13680.0,2220.0)))),IF(ReplayIndex<221,IF(ReplayIndex<218,IF(ReplayIndex<217,2100.0,4560.0),IF(ReplayIndex<219,2760.0,IF(ReplayIndex<220,1620.0,27720.0))),IF(ReplayIndex<223,IF(ReplayIndex<222,120.0,10740.0),IF(ReplayIndex<224,14040.0,IF(ReplayIndex<225,720.0,4320.0))))))),IF(ReplayIndex<264,IF(ReplayIndex<245,IF(ReplayIndex<235,IF(ReplayIndex<230,IF(ReplayIndex<228,IF(ReplayIndex<227,6300.0,1680.0),IF(ReplayIndex<229,840.0,5700.0)),IF(ReplayIndex<232,IF(ReplayIndex<231,5640.0,1080.0),IF(ReplayIndex<233,12480.0,IF(ReplayIndex<234,18000.0,2040.0)))),IF(ReplayIndex<240,IF(ReplayIndex<237,IF(ReplayIndex<236,5880.0,2760.0),IF(ReplayIndex<238,5820.0,IF(ReplayIndex<239,7800.0,4200.0))),IF(ReplayIndex<242,IF(ReplayIndex<241,20040.0,1680.0),IF(ReplayIndex<243,180.0,IF(ReplayIndex<244,8580.0,26160.0))))),IF(ReplayIndex<254,IF(ReplayIndex<249,IF(ReplayIndex<247,IF(ReplayIndex<246,6480.0,19380.0),IF(ReplayIndex<248,1080.0,900.0)),IF(ReplayIndex<251,IF(ReplayIndex<250,5940.0,20880.0),IF(ReplayIndex<252,7620.0,IF(ReplayIndex<253,1860.0,120.0)))),IF(ReplayIndex<259,IF(ReplayIndex<256,IF(ReplayIndex<255,14400.0,12420.0),IF(ReplayIndex<257,120.0,IF(ReplayIndex<258,34140.0,6480.0))),IF(ReplayIndex<261,IF(ReplayIndex<260,7380.0,22440.0),IF(ReplayIndex<262,5940.0,IF(ReplayIndex<263,6300.0,6060.0)))))),IF(ReplayIndex<283,IF(ReplayIndex<273,IF(ReplayIndex<268,IF(ReplayIndex<266,IF(ReplayIndex<265,2460.0,1020.0),IF(ReplayIndex<267,7860.0,11400.0)),IF(ReplayIndex<270,IF(ReplayIndex<269,20340.0,1620.0),IF(ReplayIndex<271,2220.0,IF(ReplayIndex<272,3240.0,4800.0)))),IF(ReplayIndex<278,IF(ReplayIndex<275,IF(ReplayIndex<274,420.0,14040.0),IF(ReplayIndex<276,960.0,IF(ReplayIndex<277,19200.0,1500.0))),IF(ReplayIndex<280,IF(ReplayIndex<279,6060.0,13440.0),IF(ReplayIndex<281,1320.0,IF(ReplayIndex<282,14700.0,420.0))))),IF(ReplayIndex<292,IF(ReplayIndex<287,IF(ReplayIndex<285,IF(ReplayIndex<284,13740.0,6480.0),IF(ReplayIndex<286,26100.0,60.0)),IF(ReplayIndex<289,IF(ReplayIndex<288,7800.0,1140.0),IF(ReplayIndex<290,16560.0,IF(ReplayIndex<291,27720.0,8460.0)))),IF(ReplayIndex<297,IF(ReplayIndex<294,IF(ReplayIndex<293,9540.0,5880.0),IF(ReplayIndex<295,1020.0,IF(ReplayIndex<296,1080.0,180.0))),IF(ReplayIndex<299,IF(ReplayIndex<298,2880.0,780.0),IF(ReplayIndex<300,8100.0,IF(ReplayIndex<301,4680.0,4440.0))))))))))",
+            "unit": "s"
+          },
+          "cycleVaries": "formula",
+          "breakdownEvery": {
+            "value": null,
+            "unit": "s"
+          },
+          "repair": {
+            "value": null,
+            "unit": "s"
+          },
+          "changeoverEvery": null,
+          "changeover": {
+            "value": null,
+            "unit": "s"
+          },
+          "changeoverVaries": "same"
+        },
+        "to": [
+          "e4"
+        ],
+        "breakdowns": false,
+        "changeovers": false
+      },
+      {
+        "id": "e4",
+        "type": "assign",
+        "name": "Record arrival and service draw",
+        "x": 576,
+        "y": 100,
+        "values": {
+          "lines": "Arrived = TimeNow\nPriority = IF(ReplayIndex<151,IF(ReplayIndex<76,IF(ReplayIndex<38,IF(ReplayIndex<19,IF(ReplayIndex<10,IF(ReplayIndex<5,IF(ReplayIndex<3,IF(ReplayIndex<2,3,1),IF(ReplayIndex<4,2,2)),IF(ReplayIndex<7,IF(ReplayIndex<6,3,1),IF(ReplayIndex<8,3,IF(ReplayIndex<9,1,2)))),IF(ReplayIndex<14,IF(ReplayIndex<12,IF(ReplayIndex<11,3,2),IF(ReplayIndex<13,2,2)),IF(ReplayIndex<16,IF(ReplayIndex<15,2,2),IF(ReplayIndex<17,1,IF(ReplayIndex<18,2,2))))),IF(ReplayIndex<28,IF(ReplayIndex<23,IF(ReplayIndex<21,IF(ReplayIndex<20,1,3),IF(ReplayIndex<22,2,2)),IF(ReplayIndex<25,IF(ReplayIndex<24,1,2),IF(ReplayIndex<26,2,IF(ReplayIndex<27,3,1)))),IF(ReplayIndex<33,IF(ReplayIndex<30,IF(ReplayIndex<29,3,2),IF(ReplayIndex<31,1,IF(ReplayIndex<32,2,2))),IF(ReplayIndex<35,IF(ReplayIndex<34,1,1),IF(ReplayIndex<36,3,IF(ReplayIndex<37,1,2)))))),IF(ReplayIndex<57,IF(ReplayIndex<47,IF(ReplayIndex<42,IF(ReplayIndex<40,IF(ReplayIndex<39,2,1),IF(ReplayIndex<41,2,1)),IF(ReplayIndex<44,IF(ReplayIndex<43,1,2),IF(ReplayIndex<45,2,IF(ReplayIndex<46,1,2)))),IF(ReplayIndex<52,IF(ReplayIndex<49,IF(ReplayIndex<48,3,3),IF(ReplayIndex<50,1,IF(ReplayIndex<51,2,3))),IF(ReplayIndex<54,IF(ReplayIndex<53,2,3),IF(ReplayIndex<55,1,IF(ReplayIndex<56,2,1))))),IF(ReplayIndex<66,IF(ReplayIndex<61,IF(ReplayIndex<59,IF(ReplayIndex<58,3,2),IF(ReplayIndex<60,2,2)),IF(ReplayIndex<63,IF(ReplayIndex<62,1,1),IF(ReplayIndex<64,1,IF(ReplayIndex<65,2,3)))),IF(ReplayIndex<71,IF(ReplayIndex<68,IF(ReplayIndex<67,1,2),IF(ReplayIndex<69,1,IF(ReplayIndex<70,2,2))),IF(ReplayIndex<73,IF(ReplayIndex<72,2,2),IF(ReplayIndex<74,1,IF(ReplayIndex<75,1,3))))))),IF(ReplayIndex<113,IF(ReplayIndex<94,IF(ReplayIndex<85,IF(ReplayIndex<80,IF(ReplayIndex<78,IF(ReplayIndex<77,3,3),IF(ReplayIndex<79,1,2)),IF(ReplayIndex<82,IF(ReplayIndex<81,2,2),IF(ReplayIndex<83,3,IF(ReplayIndex<84,1,1)))),IF(ReplayIndex<89,IF(ReplayIndex<87,IF(ReplayIndex<86,2,3),IF(ReplayIndex<88,1,3)),IF(ReplayIndex<91,IF(ReplayIndex<90,2,2),IF(ReplayIndex<92,3,IF(ReplayIndex<93,2,3))))),IF(ReplayIndex<103,IF(ReplayIndex<98,IF(ReplayIndex<96,IF(ReplayIndex<95,2,2),IF(ReplayIndex<97,2,1)),IF(ReplayIndex<100,IF(ReplayIndex<99,3,2),IF(ReplayIndex<101,3,IF(ReplayIndex<102,2,1)))),IF(ReplayIndex<108,IF(ReplayIndex<105,IF(ReplayIndex<104,3,3),IF(ReplayIndex<106,2,IF(ReplayIndex<107,3,2))),IF(ReplayIndex<110,IF(ReplayIndex<109,3,3),IF(ReplayIndex<111,3,IF(ReplayIndex<112,3,3)))))),IF(ReplayIndex<132,IF(ReplayIndex<122,IF(ReplayIndex<117,IF(ReplayIndex<115,IF(ReplayIndex<114,1,1),IF(ReplayIndex<116,1,2)),IF(ReplayIndex<119,IF(ReplayIndex<118,2,2),IF(ReplayIndex<120,1,IF(ReplayIndex<121,3,1)))),IF(ReplayIndex<127,IF(ReplayIndex<124,IF(ReplayIndex<123,3,2),IF(ReplayIndex<125,2,IF(ReplayIndex<126,2,1))),IF(ReplayIndex<129,IF(ReplayIndex<128,1,2),IF(ReplayIndex<130,2,IF(ReplayIndex<131,3,3))))),IF(ReplayIndex<141,IF(ReplayIndex<136,IF(ReplayIndex<134,IF(ReplayIndex<133,3,2),IF(ReplayIndex<135,2,2)),IF(ReplayIndex<138,IF(ReplayIndex<137,2,1),IF(ReplayIndex<139,2,IF(ReplayIndex<140,1,3)))),IF(ReplayIndex<146,IF(ReplayIndex<143,IF(ReplayIndex<142,1,2),IF(ReplayIndex<144,2,IF(ReplayIndex<145,1,1))),IF(ReplayIndex<148,IF(ReplayIndex<147,2,2),IF(ReplayIndex<149,2,IF(ReplayIndex<150,2,1)))))))),IF(ReplayIndex<226,IF(ReplayIndex<188,IF(ReplayIndex<169,IF(ReplayIndex<160,IF(ReplayIndex<155,IF(ReplayIndex<153,IF(ReplayIndex<152,2,2),IF(ReplayIndex<154,3,2)),IF(ReplayIndex<157,IF(ReplayIndex<156,2,2),IF(ReplayIndex<158,2,IF(ReplayIndex<159,3,2)))),IF(ReplayIndex<164,IF(ReplayIndex<162,IF(ReplayIndex<161,2,2),IF(ReplayIndex<163,2,2)),IF(ReplayIndex<166,IF(ReplayIndex<165,2,3),IF(ReplayIndex<167,2,IF(ReplayIndex<168,2,2))))),IF(ReplayIndex<178,IF(ReplayIndex<173,IF(ReplayIndex<171,IF(ReplayIndex<170,3,3),IF(ReplayIndex<172,3,3)),IF(ReplayIndex<175,IF(ReplayIndex<174,1,1),IF(ReplayIndex<176,2,IF(ReplayIndex<177,2,2)))),IF(ReplayIndex<183,IF(ReplayIndex<180,IF(ReplayIndex<179,2,3),IF(ReplayIndex<181,2,IF(ReplayIndex<182,3,2))),IF(ReplayIndex<185,IF(ReplayIndex<184,2,1),IF(ReplayIndex<186,1,IF(ReplayIndex<187,2,3)))))),IF(ReplayIndex<207,IF(ReplayIndex<197,IF(ReplayIndex<192,IF(ReplayIndex<190,IF(ReplayIndex<189,1,1),IF(ReplayIndex<191,3,1)),IF(ReplayIndex<194,IF(ReplayIndex<193,1,3),IF(ReplayIndex<195,2,IF(ReplayIndex<196,2,1)))),IF(ReplayIndex<202,IF(ReplayIndex<199,IF(ReplayIndex<198,3,1),IF(ReplayIndex<200,2,IF(ReplayIndex<201,2,3))),IF(ReplayIndex<204,IF(ReplayIndex<203,1,1),IF(ReplayIndex<205,1,IF(ReplayIndex<206,2,2))))),IF(ReplayIndex<216,IF(ReplayIndex<211,IF(ReplayIndex<209,IF(ReplayIndex<208,2,1),IF(ReplayIndex<210,2,1)),IF(ReplayIndex<213,IF(ReplayIndex<212,3,2),IF(ReplayIndex<214,3,IF(ReplayIndex<215,1,2)))),IF(ReplayIndex<221,IF(ReplayIndex<218,IF(ReplayIndex<217,1,2),IF(ReplayIndex<219,1,IF(ReplayIndex<220,3,3))),IF(ReplayIndex<223,IF(ReplayIndex<222,2,3),IF(ReplayIndex<224,1,IF(ReplayIndex<225,1,1))))))),IF(ReplayIndex<264,IF(ReplayIndex<245,IF(ReplayIndex<235,IF(ReplayIndex<230,IF(ReplayIndex<228,IF(ReplayIndex<227,1,2),IF(ReplayIndex<229,1,1)),IF(ReplayIndex<232,IF(ReplayIndex<231,2,1),IF(ReplayIndex<233,3,IF(ReplayIndex<234,2,2)))),IF(ReplayIndex<240,IF(ReplayIndex<237,IF(ReplayIndex<236,3,3),IF(ReplayIndex<238,1,IF(ReplayIndex<239,2,2))),IF(ReplayIndex<242,IF(ReplayIndex<241,2,2),IF(ReplayIndex<243,3,IF(ReplayIndex<244,3,3))))),IF(ReplayIndex<254,IF(ReplayIndex<249,IF(ReplayIndex<247,IF(ReplayIndex<246,2,1),IF(ReplayIndex<248,2,3)),IF(ReplayIndex<251,IF(ReplayIndex<250,3,1),IF(ReplayIndex<252,2,IF(ReplayIndex<253,1,3)))),IF(ReplayIndex<259,IF(ReplayIndex<256,IF(ReplayIndex<255,3,2),IF(ReplayIndex<257,2,IF(ReplayIndex<258,2,1))),IF(ReplayIndex<261,IF(ReplayIndex<260,2,3),IF(ReplayIndex<262,2,IF(ReplayIndex<263,1,3)))))),IF(ReplayIndex<283,IF(ReplayIndex<273,IF(ReplayIndex<268,IF(ReplayIndex<266,IF(ReplayIndex<265,3,3),IF(ReplayIndex<267,1,2)),IF(ReplayIndex<270,IF(ReplayIndex<269,2,3),IF(ReplayIndex<271,2,IF(ReplayIndex<272,2,3)))),IF(ReplayIndex<278,IF(ReplayIndex<275,IF(ReplayIndex<274,2,2),IF(ReplayIndex<276,1,IF(ReplayIndex<277,1,1))),IF(ReplayIndex<280,IF(ReplayIndex<279,2,2),IF(ReplayIndex<281,2,IF(ReplayIndex<282,1,2))))),IF(ReplayIndex<292,IF(ReplayIndex<287,IF(ReplayIndex<285,IF(ReplayIndex<284,2,2),IF(ReplayIndex<286,2,1)),IF(ReplayIndex<289,IF(ReplayIndex<288,1,2),IF(ReplayIndex<290,2,IF(ReplayIndex<291,2,2)))),IF(ReplayIndex<297,IF(ReplayIndex<294,IF(ReplayIndex<293,2,2),IF(ReplayIndex<295,1,IF(ReplayIndex<296,2,2))),IF(ReplayIndex<299,IF(ReplayIndex<298,3,1),IF(ReplayIndex<300,3,IF(ReplayIndex<301,2,2)))))))))\nDonorIndex = 1+MIN(118,ROUNDUP(UNIFORM(0,119),0)-1)\nStay = IF(ReplayIndex<151,IF(ReplayIndex<76,IF(ReplayIndex<38,IF(ReplayIndex<19,IF(ReplayIndex<10,IF(ReplayIndex<5,IF(ReplayIndex<3,IF(ReplayIndex<2,7,13.15),IF(ReplayIndex<4,4.92,28.11)),IF(ReplayIndex<7,IF(ReplayIndex<6,189.21,21.29),IF(ReplayIndex<8,20.66,IF(ReplayIndex<9,19.5,12.54)))),IF(ReplayIndex<14,IF(ReplayIndex<12,IF(ReplayIndex<11,7.95,10.65),IF(ReplayIndex<13,51.42,1)),IF(ReplayIndex<16,IF(ReplayIndex<15,30.24,9.74),IF(ReplayIndex<17,6.72,IF(ReplayIndex<18,61.34,9.62))))),IF(ReplayIndex<28,IF(ReplayIndex<23,IF(ReplayIndex<21,IF(ReplayIndex<20,3,24.61),IF(ReplayIndex<22,49.04,12.66)),IF(ReplayIndex<25,IF(ReplayIndex<24,0.38,33.6),IF(ReplayIndex<26,56,IF(ReplayIndex<27,11.2,62.33)))),IF(ReplayIndex<33,IF(ReplayIndex<30,IF(ReplayIndex<29,17.75,23.8),IF(ReplayIndex<31,11.67,IF(ReplayIndex<32,0.76,3.39))),IF(ReplayIndex<35,IF(ReplayIndex<34,30.74,4.86),IF(ReplayIndex<36,80.86,IF(ReplayIndex<37,10.07,14.71)))))),IF(ReplayIndex<57,IF(ReplayIndex<47,IF(ReplayIndex<42,IF(ReplayIndex<40,IF(ReplayIndex<39,0,2.59),IF(ReplayIndex<41,9.46,17.42)),IF(ReplayIndex<44,IF(ReplayIndex<43,14.8,0.88),IF(ReplayIndex<45,75.88,IF(ReplayIndex<46,50.84,19.81)))),IF(ReplayIndex<52,IF(ReplayIndex<49,IF(ReplayIndex<48,29.31,12.11),IF(ReplayIndex<50,2.9,IF(ReplayIndex<51,5.78,42.73))),IF(ReplayIndex<54,IF(ReplayIndex<53,20.7,3.05),IF(ReplayIndex<55,12.23,IF(ReplayIndex<56,15.7,87.38))))),IF(ReplayIndex<66,IF(ReplayIndex<61,IF(ReplayIndex<59,IF(ReplayIndex<58,15.27,3.61),IF(ReplayIndex<60,7.05,18.6)),IF(ReplayIndex<63,IF(ReplayIndex<62,11.05,11.64),IF(ReplayIndex<64,7.81,IF(ReplayIndex<65,130.11,2.6)))),IF(ReplayIndex<71,IF(ReplayIndex<68,IF(ReplayIndex<67,12.65,50.87),IF(ReplayIndex<69,19.09,IF(ReplayIndex<70,0,19.54))),IF(ReplayIndex<73,IF(ReplayIndex<72,17.51,0),IF(ReplayIndex<74,17.8,IF(ReplayIndex<75,58.14,26.37))))))),IF(ReplayIndex<113,IF(ReplayIndex<94,IF(ReplayIndex<85,IF(ReplayIndex<80,IF(ReplayIndex<78,IF(ReplayIndex<77,58.69,4.18),IF(ReplayIndex<79,14.75,0)),IF(ReplayIndex<82,IF(ReplayIndex<81,43.38,0.01),IF(ReplayIndex<83,68.1,IF(ReplayIndex<84,2.1,1.25)))),IF(ReplayIndex<89,IF(ReplayIndex<87,IF(ReplayIndex<86,10.01,0.33),IF(ReplayIndex<88,33.67,46.98)),IF(ReplayIndex<91,IF(ReplayIndex<90,1.65,41.41),IF(ReplayIndex<92,11.48,IF(ReplayIndex<93,0,3.16))))),IF(ReplayIndex<103,IF(ReplayIndex<98,IF(ReplayIndex<96,IF(ReplayIndex<95,34.91,31.12),IF(ReplayIndex<97,19.04,7.82)),IF(ReplayIndex<100,IF(ReplayIndex<99,73.62,28.81),IF(ReplayIndex<101,20.1,IF(ReplayIndex<102,35.35,8.5)))),IF(ReplayIndex<108,IF(ReplayIndex<105,IF(ReplayIndex<104,6.68,99.98),IF(ReplayIndex<106,0.24,IF(ReplayIndex<107,22.6,38.27))),IF(ReplayIndex<110,IF(ReplayIndex<109,7.92,56.15),IF(ReplayIndex<111,1.22,IF(ReplayIndex<112,15.49,37.8)))))),IF(ReplayIndex<132,IF(ReplayIndex<122,IF(ReplayIndex<117,IF(ReplayIndex<115,IF(ReplayIndex<114,25.2,62),IF(ReplayIndex<116,25.61,27.19)),IF(ReplayIndex<119,IF(ReplayIndex<118,17.25,4.56),IF(ReplayIndex<120,0.01,IF(ReplayIndex<121,10.92,10.56)))),IF(ReplayIndex<127,IF(ReplayIndex<124,IF(ReplayIndex<123,6.47,7.74),IF(ReplayIndex<125,22.13,IF(ReplayIndex<126,10.52,2.94))),IF(ReplayIndex<129,IF(ReplayIndex<128,1.55,2.38),IF(ReplayIndex<130,48.91,IF(ReplayIndex<131,3.48,24.94))))),IF(ReplayIndex<141,IF(ReplayIndex<136,IF(ReplayIndex<134,IF(ReplayIndex<133,48,131.17),IF(ReplayIndex<135,4.43,37.83)),IF(ReplayIndex<138,IF(ReplayIndex<137,0,7.92),IF(ReplayIndex<139,44.09,IF(ReplayIndex<140,19.85,3.38)))),IF(ReplayIndex<146,IF(ReplayIndex<143,IF(ReplayIndex<142,13.28,2.24),IF(ReplayIndex<144,0,IF(ReplayIndex<145,11.25,4.18))),IF(ReplayIndex<148,IF(ReplayIndex<147,0,71.78),IF(ReplayIndex<149,33.81,IF(ReplayIndex<150,12.56,8.54)))))))),IF(ReplayIndex<226,IF(ReplayIndex<188,IF(ReplayIndex<169,IF(ReplayIndex<160,IF(ReplayIndex<155,IF(ReplayIndex<153,IF(ReplayIndex<152,14.53,50.69),IF(ReplayIndex<154,41.64,0)),IF(ReplayIndex<157,IF(ReplayIndex<156,0,38.25),IF(ReplayIndex<158,31,IF(ReplayIndex<159,15.32,30)))),IF(ReplayIndex<164,IF(ReplayIndex<162,IF(ReplayIndex<161,13.92,8.56),IF(ReplayIndex<163,7.9,7.97)),IF(ReplayIndex<166,IF(ReplayIndex<165,9.51,4.69),IF(ReplayIndex<167,15.48,IF(ReplayIndex<168,2.98,0))))),IF(ReplayIndex<178,IF(ReplayIndex<173,IF(ReplayIndex<171,IF(ReplayIndex<170,14.63,43.37),IF(ReplayIndex<172,35.18,25.85)),IF(ReplayIndex<175,IF(ReplayIndex<174,13.79,44.5),IF(ReplayIndex<176,0,IF(ReplayIndex<177,0,68.46)))),IF(ReplayIndex<183,IF(ReplayIndex<180,IF(ReplayIndex<179,17.1,30.51),IF(ReplayIndex<181,17.3,IF(ReplayIndex<182,61.91,9.21))),IF(ReplayIndex<185,IF(ReplayIndex<184,5.27,3.15),IF(ReplayIndex<186,3.05,IF(ReplayIndex<187,8.16,25.12)))))),IF(ReplayIndex<207,IF(ReplayIndex<197,IF(ReplayIndex<192,IF(ReplayIndex<190,IF(ReplayIndex<189,72.04,85.29),IF(ReplayIndex<191,2.35,2.94)),IF(ReplayIndex<194,IF(ReplayIndex<193,21.16,4.77),IF(ReplayIndex<195,10.02,IF(ReplayIndex<196,0,14.67)))),IF(ReplayIndex<202,IF(ReplayIndex<199,IF(ReplayIndex<198,17.22,13.11),IF(ReplayIndex<200,44.4,IF(ReplayIndex<201,1.02,15.36))),IF(ReplayIndex<204,IF(ReplayIndex<203,33.34,8.78),IF(ReplayIndex<205,10.12,IF(ReplayIndex<206,27.36,23.53))))),IF(ReplayIndex<216,IF(ReplayIndex<211,IF(ReplayIndex<209,IF(ReplayIndex<208,21.61,3.82),IF(ReplayIndex<210,6.7,17.75)),IF(ReplayIndex<213,IF(ReplayIndex<212,39.65,14.96),IF(ReplayIndex<214,6.03,IF(ReplayIndex<215,4.83,29.04)))),IF(ReplayIndex<221,IF(ReplayIndex<218,IF(ReplayIndex<217,21.35,0),IF(ReplayIndex<219,47.29,IF(ReplayIndex<220,13.14,9.81))),IF(ReplayIndex<223,IF(ReplayIndex<222,0,7.83),IF(ReplayIndex<224,34.31,IF(ReplayIndex<225,19.53,2.61))))))),IF(ReplayIndex<264,IF(ReplayIndex<245,IF(ReplayIndex<235,IF(ReplayIndex<230,IF(ReplayIndex<228,IF(ReplayIndex<227,24.85,44.24),IF(ReplayIndex<229,14.15,170.3)),IF(ReplayIndex<232,IF(ReplayIndex<231,5.64,0.25),IF(ReplayIndex<233,10.21,IF(ReplayIndex<234,46.22,26.48)))),IF(ReplayIndex<240,IF(ReplayIndex<237,IF(ReplayIndex<236,27.76,11.38),IF(ReplayIndex<238,27.74,IF(ReplayIndex<239,7.81,15.84))),IF(ReplayIndex<242,IF(ReplayIndex<241,62.31,25.97),IF(ReplayIndex<243,0.02,IF(ReplayIndex<244,29.01,12.43))))),IF(ReplayIndex<254,IF(ReplayIndex<249,IF(ReplayIndex<247,IF(ReplayIndex<246,0.89,104.35),IF(ReplayIndex<248,3.23,21.26)),IF(ReplayIndex<251,IF(ReplayIndex<250,36.89,12.34),IF(ReplayIndex<252,0.02,IF(ReplayIndex<253,5.3,27.1)))),IF(ReplayIndex<259,IF(ReplayIndex<256,IF(ReplayIndex<255,12.54,0),IF(ReplayIndex<257,30.44,IF(ReplayIndex<258,1.98,3.4))),IF(ReplayIndex<261,IF(ReplayIndex<260,25.03,10.43),IF(ReplayIndex<262,40.55,IF(ReplayIndex<263,18.93,18.29)))))),IF(ReplayIndex<283,IF(ReplayIndex<273,IF(ReplayIndex<268,IF(ReplayIndex<266,IF(ReplayIndex<265,13.37,9.32),IF(ReplayIndex<267,2.49,21)),IF(ReplayIndex<270,IF(ReplayIndex<269,7.23,21.56),IF(ReplayIndex<271,8.59,IF(ReplayIndex<272,9.47,3.44)))),IF(ReplayIndex<278,IF(ReplayIndex<275,IF(ReplayIndex<274,0,16.74),IF(ReplayIndex<276,35.76,IF(ReplayIndex<277,25.17,34.22))),IF(ReplayIndex<280,IF(ReplayIndex<279,85.51,0),IF(ReplayIndex<281,17.81,IF(ReplayIndex<282,1.65,0))))),IF(ReplayIndex<292,IF(ReplayIndex<287,IF(ReplayIndex<285,IF(ReplayIndex<284,0,0),IF(ReplayIndex<286,25.66,11.37)),IF(ReplayIndex<289,IF(ReplayIndex<288,20.47,24.07),IF(ReplayIndex<290,8.14,IF(ReplayIndex<291,21.02,0.82)))),IF(ReplayIndex<297,IF(ReplayIndex<294,IF(ReplayIndex<293,37.51,0),IF(ReplayIndex<295,4.44,IF(ReplayIndex<296,2.49,14.91))),IF(ReplayIndex<299,IF(ReplayIndex<298,17.13,16.6),IF(ReplayIndex<300,51.88,IF(ReplayIndex<301,27.24,22.5)))))))))\nStay = IF(Stay<=0,IF(DonorIndex<60,IF(DonorIndex<30,IF(DonorIndex<15,IF(DonorIndex<8,IF(DonorIndex<4,IF(DonorIndex<2,4.92,IF(DonorIndex<3,28.11,12.54)),IF(DonorIndex<6,IF(DonorIndex<5,10.65,51.42),IF(DonorIndex<7,1,30.24))),IF(DonorIndex<11,IF(DonorIndex<9,9.74,IF(DonorIndex<10,61.34,9.62)),IF(DonorIndex<13,IF(DonorIndex<12,49.04,12.66),IF(DonorIndex<14,33.6,56)))),IF(DonorIndex<22,IF(DonorIndex<18,IF(DonorIndex<16,23.8,IF(DonorIndex<17,0.76,3.39)),IF(DonorIndex<20,IF(DonorIndex<19,14.71,9.46),IF(DonorIndex<21,0.88,75.88))),IF(DonorIndex<26,IF(DonorIndex<24,IF(DonorIndex<23,19.81,5.78),IF(DonorIndex<25,20.7,15.7)),IF(DonorIndex<28,IF(DonorIndex<27,3.61,7.05),IF(DonorIndex<29,18.6,130.11))))),IF(DonorIndex<45,IF(DonorIndex<37,IF(DonorIndex<33,IF(DonorIndex<31,50.87,IF(DonorIndex<32,19.54,17.51)),IF(DonorIndex<35,IF(DonorIndex<34,43.38,0.01),IF(DonorIndex<36,10.01,1.65))),IF(DonorIndex<41,IF(DonorIndex<39,IF(DonorIndex<38,41.41,34.91),IF(DonorIndex<40,31.12,19.04)),IF(DonorIndex<43,IF(DonorIndex<42,28.81,35.35),IF(DonorIndex<44,0.24,38.27)))),IF(DonorIndex<52,IF(DonorIndex<48,IF(DonorIndex<46,27.19,IF(DonorIndex<47,17.25,4.56)),IF(DonorIndex<50,IF(DonorIndex<49,7.74,22.13),IF(DonorIndex<51,10.52,2.38))),IF(DonorIndex<56,IF(DonorIndex<54,IF(DonorIndex<53,48.91,131.17),IF(DonorIndex<55,4.43,37.83)),IF(DonorIndex<58,IF(DonorIndex<57,44.09,2.24),IF(DonorIndex<59,71.78,33.81)))))),IF(DonorIndex<90,IF(DonorIndex<75,IF(DonorIndex<67,IF(DonorIndex<63,IF(DonorIndex<61,12.56,IF(DonorIndex<62,14.53,50.69)),IF(DonorIndex<65,IF(DonorIndex<64,38.25,31),IF(DonorIndex<66,30,13.92))),IF(DonorIndex<71,IF(DonorIndex<69,IF(DonorIndex<68,8.56,7.9),IF(DonorIndex<70,7.97,9.51)),IF(DonorIndex<73,IF(DonorIndex<72,15.48,2.98),IF(DonorIndex<74,68.46,17.1)))),IF(DonorIndex<82,IF(DonorIndex<78,IF(DonorIndex<76,17.3,IF(DonorIndex<77,9.21,5.27)),IF(DonorIndex<80,IF(DonorIndex<79,8.16,10.02),IF(DonorIndex<81,44.4,1.02))),IF(DonorIndex<86,IF(DonorIndex<84,IF(DonorIndex<83,27.36,23.53),IF(DonorIndex<85,21.61,6.7)),IF(DonorIndex<88,IF(DonorIndex<87,14.96,29.04),IF(DonorIndex<89,44.24,5.64))))),IF(DonorIndex<105,IF(DonorIndex<97,IF(DonorIndex<93,IF(DonorIndex<91,46.22,IF(DonorIndex<92,26.48,7.81)),IF(DonorIndex<95,IF(DonorIndex<94,15.84,62.31),IF(DonorIndex<96,25.97,0.89))),IF(DonorIndex<101,IF(DonorIndex<99,IF(DonorIndex<98,3.23,0.02),IF(DonorIndex<100,30.44,1.98)),IF(DonorIndex<103,IF(DonorIndex<102,25.03,40.55),IF(DonorIndex<104,21,7.23)))),IF(DonorIndex<112,IF(DonorIndex<108,IF(DonorIndex<106,8.59,IF(DonorIndex<107,9.47,16.74)),IF(DonorIndex<110,IF(DonorIndex<109,85.51,17.81),IF(DonorIndex<111,25.66,24.07))),IF(DonorIndex<116,IF(DonorIndex<114,IF(DonorIndex<113,8.14,21.02),IF(DonorIndex<115,0.82,37.51)),IF(DonorIndex<118,IF(DonorIndex<117,2.49,14.91),IF(DonorIndex<119,27.24,22.5))))))),Stay)\nInitialTreatment = IF(Priority=1,TRIANGULAR(0,0,3600),IF(Priority=2,MAX(1,NORMAL(1800,600)),0))\nService = IF(Priority=1 AND UNIFORM(0,1)<0.05,MAX(1,InitialTreatment),IF(Stay<24,MAX(1,InitialTreatment,Stay*3600),InitialTreatment+TRIANGULAR(1800,5400,14400)))"
+        },
+        "to": [
+          "e5"
+        ]
+      },
+      {
+        "id": "e5",
+        "type": "collection",
+        "name": "Queue arrivals",
+        "x": 758,
+        "y": 100,
+        "values": {
+          "csvFile": "beds-current-8-arrivals.csv",
+          "columns": "Priority",
+          "csvRepeats": "all",
+          "csvStyle": "standard"
+        },
+        "to": [
+          "e6"
+        ]
+      },
+      {
+        "id": "e6",
+        "type": "process",
+        "name": "ED bed occupancy",
+        "x": 940,
+        "y": 100,
+        "values": {
+          "resource": "e10",
+          "work": {
+            "value": "Service",
+            "unit": "s"
+          },
+          "workVaries": "formula"
+        },
+        "to": [
+          "e7"
+        ]
+      },
+      {
+        "id": "e7",
+        "type": "assign",
+        "name": "Calculate queue wait",
+        "x": 1122,
+        "y": 100,
+        "values": {
+          "lines": "Wait = MAX(0,TimeNow-Arrived-Service)"
+        },
+        "to": [
+          "e8"
+        ]
+      },
+      {
+        "id": "e8",
+        "type": "collection",
+        "name": "Completed service",
+        "x": 1304,
+        "y": 100,
+        "values": {
+          "csvFile": "beds-current-8-completed.csv",
+          "columns": "Arrived\nPriority\nService\nWait",
+          "csvRepeats": "all",
+          "csvStyle": "standard"
+        },
+        "to": [
+          "e9"
+        ]
+      },
+      {
+        "id": "e9",
+        "type": "dispose",
+        "name": "Leave this screen",
+        "x": 1486,
+        "y": 100,
+        "values": {
+          "countAs": "output"
+        },
+        "to": []
+      },
+      {
+        "id": "e10",
+        "type": "resource",
+        "name": "Staffed ED beds",
+        "x": 940,
+        "y": 280,
+        "values": {
+          "count": 8
+        },
+        "to": []
+      }
+    ]
+  }
+}

@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\LineSimulator.Engine\LineSimulator.Engine.csproj" />
+    <EmbeddedResource Include="Samples\five-station-line.model" LogicalName="five-station-line.model" />
+  </ItemGroup>
+</Project>

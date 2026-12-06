@@ -1,0 +1,188 @@
+using System.Globalization;
+using System.Windows;
+using System.Windows.Controls;
+using LineSimulator.Model;
+
+namespace LineSimulator.App;
+
+internal sealed class AnalysisFitPanel : StackPanel
+{
+    internal sealed record Target(Element Element)
+    {
+        public override string ToString() => Element.DisplayName + (Element.Type == "create" ? " · Create interarrival" : " · Process service");
+    }
+    private readonly Workspace workspace;
+    private readonly AnalysisPlot plot;
+    internal readonly ComboBox Families = new(), Targets = new(), Units = new();
+    internal readonly TextBox Parameters = new();
+    internal readonly Button Apply;
+    internal readonly TextBlock Status = Ui.Say("", 13);
+    private readonly TextBlock parameterLabel = Ui.Say("Parameters", 12), ranking = Ui.Say("", 13);
+    private List<AnalysisFit> fits = [];
+    private double[] sorted = [];
+    private AnalysisFit? selected;
+    private AnalysisFitSource? sourceFit;
+    private ModelDoc? targetDoc;
+    private bool resetting;
+
+    internal AnalysisFitPanel(Workspace workspace, AnalysisPlot plot)
+    {
+        this.workspace = workspace;
+        this.plot = plot;
+        Margin = new Thickness(0, 3, 0, 6);
+        Visibility = Visibility.Collapsed;
+        Children.Add(ranking);
+        plot.ToolTip = null;
+        ranking.ToolTip = "Ranked by maximum empirical CDF distance (KS), then histogram total variation (TV), including tails. Smaller is closer. Descriptive scores use the fitting sample.";
+        var row = new WrapPanel();
+        void Add(UIElement caption, Control control, double width)
+        {
+            control.MinWidth = width;
+            row.Children.Add(Ui.Stack(caption, control).With(new(0, 2, 10, 0)));
+        }
+        Add(Ui.Say("Fit family", 12), Families, 100);
+        Add(parameterLabel, Parameters, 134);
+        Add(Ui.Say("Recording unit", 12), Units, 70);
+        Add(Ui.Say("Model target", 12), Targets, 170);
+        Apply = Ui.Button("Apply", ApplySelected);
+        Apply.VerticalAlignment = VerticalAlignment.Bottom;
+        row.Children.Add(Apply);
+        Children.Add(row);
+        Children.Add(Status);
+        Units.ItemsSource = new[] { "s", "min", "h", "ms" };
+        Families.SelectionChanged += (_, _) => { if (!resetting) SelectFamily(); };
+        Parameters.TextChanged += (_, _) => { if (!resetting) PreviewEdit(); };
+        Units.SelectionChanged += (_, _) => { if (!resetting) UpdateAction(); };
+        Targets.SelectionChanged += (_, _) => { if (!resetting) UpdateAction(); };
+    }
+
+    internal void WorkspaceChanged()
+    {
+        if (!IsVisible) return;
+        if (!ReferenceEquals(workspace.Doc, targetDoc))
+        {
+            var before = (Targets.SelectedItem as Target)?.Element;
+            targetDoc = workspace.Doc;
+            var targets = targetDoc.Elements.Where(e => e.Type is "create" or "process").Select(e => new Target(e)).ToList();
+            Targets.ItemsSource = targets;
+            Targets.SelectedItem = targets.Find(t => ReferenceEquals(t.Element, before));
+        }
+        UpdateAction();
+    }
+
+    internal void Reset()
+    {
+        Visibility = Visibility.Collapsed;
+        plot.ToolTip = null;
+        plot.Fits = [];
+        plot.Fit = selected = null;
+        sorted = [];
+    }
+
+    internal void ShowFits(double[] sample, string unit, string? reason, AnalysisFitSource source)
+    {
+        Visibility = Visibility.Visible;
+        sourceFit = source;
+        plot.ToolTip = "Bars count observations. Each curve shows the expected count in an interval one histogram bin wide, centered at the horizontal coordinate. The selected fit has a solid line.";
+        sorted = sample;
+        resetting = true;
+        try
+        {
+            selected = plot.Fit = null;
+            plot.Fits = [];
+            fits = [];
+            Families.ItemsSource = null;
+            Parameters.Clear();
+            Targets.SelectedIndex = -1;
+            string? known = unit.Trim().ToLowerInvariant() switch
+            {
+                "s" or "sec" or "seconds" or "second" => "s",
+                "min" or "minutes" or "minute" => "min",
+                "h" or "hr" or "hours" or "hour" => "h",
+                "ms" or "milliseconds" or "millisecond" => "ms",
+                _ => null
+            };
+            Units.IsEnabled = unit == "unit unspecified";
+            Units.SelectedItem = known;
+            if (reason != null) throw new FormatException(reason);
+            if (known == null && !Units.IsEnabled) throw new FormatException($"‘{unit}’ is outside the supported time units.");
+            fits = AnalysisFit.Rank(sorted);
+            Families.ItemsSource = fits.Select(f => f.Family).ToList();
+            Families.SelectedIndex = 0;
+        }
+        catch (FormatException ex)
+        {
+            ranking.Text = ex.Message;
+            Apply.IsEnabled = false;
+            Status.Text = "";
+        }
+        finally { resetting = false; }
+        if (fits.Count > 0)
+        {
+            WorkspaceChanged();
+            SelectFamily();
+        }
+    }
+
+    private void SelectFamily()
+    {
+        var fit = fits.FirstOrDefault(f => f.Family == Families.SelectedItem as string);
+        if (fit == null) return;
+        parameterLabel.Text = $"Parameters ({fit.ParameterNames})";
+        Parameters.ToolTip = "Separate parameters with semicolons. Exponential uses the sample mean. Uniform uses the sample extrema. Triangular uses sample extrema and a mean-matched mode constrained to those bounds.";
+        resetting = true;
+        Parameters.Text = string.Join("; ", fit.Parameters.Select(v => v.ToString("R", CultureInfo.CurrentCulture)));
+        resetting = false;
+        PreviewEdit();
+    }
+
+    private void PreviewEdit()
+    {
+        if (Families.SelectedItem is not string family) return;
+        try
+        {
+            var p = Parameters.Text.Split(';').Select(t =>
+                double.TryParse(t.Trim(), NumberStyles.Float, CultureInfo.CurrentCulture, out var value) ? value :
+                throw new FormatException("Enter numbers separated by semicolons.")).ToArray();
+            selected = AnalysisFit.Score(sorted, family, p);
+            fits[fits.FindIndex(f => f.Family == family)] = selected;
+            ranking.Text = "Descriptive fit (lower is closer)   ·   " + string.Join("     ", fits.OrderBy(f => f.KS).ThenBy(f => f.BinError)
+                .Select((f, i) => $"{i+1}. {f.Family}  KS {f.KS:F3} / TV {f.BinError:F3}"));
+        }
+        catch (FormatException ex)
+        {
+            selected = null;
+            ranking.Text = ex.Message;
+        }
+        plot.Fit = selected;
+        plot.Fits = selected == null ? [] : fits;
+        plot.InvalidateVisual();
+        UpdateAction();
+    }
+
+    private void UpdateAction()
+    {
+        var target = Targets.SelectedItem as Target;
+        Apply.IsEnabled = selected != null && target != null && Units.SelectedItem != null &&
+            !workspace.Editor.Locked && ReferenceEquals(target.Element, workspace.Doc.Find(target.Element.Id));
+        if (selected == null) Status.Text = "";
+        else if (workspace.Editor.Locked) Status.Text = "Wait for the run to finish before applying.";
+        else if (Units.SelectedItem == null) Status.Text = "Choose the time unit used in the recording.";
+        else if (target == null) Status.Text = "Select a Create interarrival or Process service target to apply the selected fit.";
+        else Status.Text = $"{sourceFit!.Describe()} → {target}. {sourceFit.Warning(target.Element.Type)}";
+    }
+
+    private void ApplySelected()
+    {
+        if (selected == null || Targets.SelectedItem is not Target target || Units.SelectedItem is not string unit) return;
+        if (!ReferenceEquals(target.Element, workspace.Doc.Find(target.Element.Id)))
+        {
+            WorkspaceChanged();
+            Status.Text = "The target changed. Select the current model element.";
+            return;
+        }
+        double factor = unit switch { "min" => 60, "h" => 3600, "ms" => .001, _ => 1 };
+        var error = workspace.Editor.ApplyFit(target.Element.Id, selected.Family, selected.Parameters.Select(p => p * factor).ToArray());
+        Status.Text = error ?? $"Applied {selected.Family}: {sourceFit!.Describe()} → {target}. {sourceFit.Warning(target.Element.Type)} Use Edit → Undo to revert.";
+    }
+}

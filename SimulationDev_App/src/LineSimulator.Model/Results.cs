@@ -1,0 +1,59 @@
+namespace LineSimulator.Model;
+
+// What a run returns. It travels from the worker to the window as JSON, so everything here is plain data.
+// Elements are named by their Structure key. Output and gains are good parts per hour of production.
+
+public enum LimitKind { Station, Process, Resource, Arrivals }
+public enum ChangeKind { ShorterTime, ShorterRepair, ShorterChangeover, MoreArrivals }
+
+/// Something that could limit output, and what a 10% shorter time there gains.
+/// <param name="Key">The station, the process, or the resource that several processes share. "arrivals" for all random arrivals.</param>
+public sealed record Candidate(string Key, LimitKind Kind, Estimate Gain);
+
+/// <param name="TiesWithBest">Cannot be told apart from the change with the largest gain.</param>
+public sealed record Improvement(string Key, ChangeKind Kind, Estimate Gain, Estimate Output, bool TiesWithBest);
+
+/// Shares of the measured time, 0 to 1.
+public sealed record StationTime(string Key, double Working, double Down, double Changeover, double Waiting, double Blocked)
+{
+    public double Busy => Working + Down + Changeover;
+}
+
+public enum MeasureKind { ScrapPerHour, NotCountedPerHour, PartsInBuffer, WaitSeconds, ResourceInUse, PartsWaitingToEnter, ResourceSeizures }
+public sealed record Measure(MeasureKind Kind, string Key, Estimate Value);
+
+public sealed record RunResult
+{
+    public LineSimulator.Engine.AnimationTrace? AnimationTrace { get; init; }
+    public Dictionary<string,string> CsvErrors { get; init; } = [];
+    /// Actual measured acquisitions, in baseline replication order, keyed by resource.
+    public Dictionary<string,long[]> ResourceSeizures { get; init; } = [];
+    public required string Signature { get; init; }
+    public required Estimate Output { get; init; }
+    public required double LowestRun { get; init; }
+    public required double HighestRun { get; init; }
+    /// True if one candidate clearly gains more than every other.
+    public required bool IsClear { get; init; }
+    /// One key if clear. Otherwise those too close to tell apart, or none.
+    public required IReadOnlyList<string> Limiting { get; init; }
+    public required IReadOnlyList<Candidate> Candidates { get; init; }
+    /// Tests at the limiting elements, largest gain first.
+    public required IReadOnlyList<Improvement> Improvements { get; init; }
+    public required IReadOnlyList<StationTime> Stations { get; init; }
+    public required IReadOnlyList<Measure> Measures { get; init; }
+    /// Totals over the unchanged model's repeats, including warm-up.
+    public required long PartsIn { get; init; }
+    public required long PartsOut { get; init; }
+    public required long PartsInside { get; init; }
+}
+
+/// A run that could not give a result. The texts are for the user.
+public sealed record RunProblem(string Title, string Text, IReadOnlyList<string> Keys);
+
+/// <param name="Step">1: finding what limits output. 2: testing improvements.</param>
+public sealed record RunProgress(int Step, int Done, int Total);
+
+public sealed class RunProblemException(RunProblem problem) : Exception(problem.Title + ". " + problem.Text)
+{
+    public RunProblem Problem => problem;
+}

@@ -1,0 +1,427 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MOCKUP - R1 line workspace</title>
+<style>
+:root{
+  --ink:#1b252c; --muted:#4f5d66; --line:#b9c3c9; --control:#75838c; --face:#e9edef; --panel:#f7f9f9; --white:#fff;
+  --action:#0b5a86; --action-dark:#08435f; --action-soft:#e2eff6;
+  --limit:#f5b83d; --limit-edge:#8a5a00; --limit-soft:#fff5dc;
+  --error:#a3261c; --error-soft:#fdeeec;
+  --sim:#4b3f8f; --sim-soft:#f3f1fb;
+  --work:#2b7567; --down:#a3261c; --change:#356db0;
+  --display:Bahnschrift,"DIN Alternate","Segoe UI",sans-serif;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font:14px/1.4 "Segoe UI",system-ui,sans-serif;color:var(--ink);background:#59666e;display:flex;flex-direction:column;min-width:1120px}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+button:disabled{cursor:default}
+:focus-visible{outline:3px solid var(--action);outline-offset:2px}
+h1,h2,h3,p{margin:0}
+[hidden]{display:none!important}
+
+/* Mockup strip: outside the product */
+.strip{background:#20272b;color:#fff;padding:8px 14px;display:flex;gap:16px;align-items:center;flex:none;min-height:56px}
+.strip .tag{border:2px dashed #fff;padding:2px 8px;font-weight:700;white-space:nowrap}
+.strip p{flex:1}
+.jump{display:flex;gap:4px;align-items:center;white-space:nowrap}
+.jump button{background:transparent;color:#fff;border:1px solid #93a0a8;border-radius:3px;padding:3px 8px}
+.jump button:hover{background:#3b464d}
+.strip :focus-visible{outline-color:#fff}
+
+/* Application window */
+.win{flex:1;min-height:0;margin:10px;background:var(--face);border:1px solid #20272b;border-radius:7px;overflow:hidden;display:flex;flex-direction:column}
+.title{display:flex;align-items:center;height:32px;background:#fff;padding-left:12px;font-size:12px;flex:none}
+.title span:first-child{flex:1}
+.title i{width:44px;text-align:center;font-style:normal;color:var(--muted)}
+.menu{background:#fff;padding:0 8px 4px;font-size:13px;display:flex;flex:none;border-bottom:1px solid var(--line)}
+.menu span{padding:1px 8px}
+.tools{display:flex;gap:8px;align-items:center;padding:8px 14px;border-bottom:1px solid var(--line);flex:none}
+.tools .gap{flex:1}
+.btn{background:#fff;border:1px solid var(--control);border-radius:4px;padding:5px 12px;white-space:nowrap}
+.btn:hover:not(:disabled){background:var(--action-soft)}
+.btn:disabled{color:#68757d;background:var(--face);border-color:var(--line)}
+.btn.main{background:var(--action);border-color:var(--action);color:#fff;font-weight:600;padding:6px 20px}
+.btn.main:hover:not(:disabled){background:var(--action-dark)}
+.work{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 292px}
+.centre{overflow:auto;display:flex;flex-direction:column;min-width:0}
+.status{border-top:1px solid var(--line);padding:4px 14px;font-size:12px;display:flex;gap:24px;flex:none;background:var(--face)}
+
+/* Answer */
+.answer{padding:14px 18px;border-bottom:1px solid var(--line);background:#fff;min-height:118px;flex:none}
+.answer.is-sim{background:var(--sim-soft)}
+.answer.is-error{background:var(--error-soft)}
+.answer.is-old{background:var(--limit-soft)}
+.answer .q{color:var(--muted);display:flex;gap:10px;align-items:center}
+.answer h1{font:600 25px/1.2 var(--display);margin:2px 0 4px}
+.simtag{border:1px solid var(--sim);color:var(--sim);background:#fff;border-radius:3px;padding:0 6px;font-size:12px;font-weight:600;white-space:nowrap}
+.facts{display:grid;grid-template-columns:1.1fr 1fr 1.35fr;gap:26px}
+.facts>div+div{border-left:1px solid #c9c3e2;padding-left:22px}
+.num{font:600 25px/1.2 var(--display);font-variant-numeric:tabular-nums;margin:2px 0 4px;white-space:nowrap}
+.num small{font-size:15px;font-weight:400}
+.lab{color:var(--muted)}
+.problem{display:flex;align-items:center;gap:14px;margin-top:6px}
+.problem span{flex:0 1 auto}
+progress{width:min(440px,100%);height:14px;accent-color:var(--action);display:block;margin:8px 0}
+.row{display:flex;gap:12px;align-items:center;margin-top:8px}
+
+/* Line */
+.linebox{padding:10px 18px 14px;flex:none;border-bottom:1px solid var(--line)}
+.linebox h2,.lower h2,.side h2{font:600 16px/1.3 var(--display)}
+.scroll{overflow-x:auto;padding:4px}
+.flow{display:flex;align-items:flex-end;min-width:max-content}
+.end{width:52px;font-size:12px;color:var(--muted);align-self:flex-end;height:104px;display:flex;align-items:center}
+.end:last-child{text-align:right;justify-content:flex-end}
+.item{display:flex;align-items:flex-end}
+.item:before,.end:last-child:before{content:"";width:9px;height:2px;background:var(--control);margin-bottom:51px;flex:none}
+.end:last-child:before{margin:0}
+.cell{display:flex;flex-direction:column;align-items:center}
+.flag{height:24px;font-size:12px;font-weight:700;white-space:nowrap;display:flex;align-items:center}
+.flag b{padding:1px 7px;border-radius:3px 3px 0 0;align-self:flex-end}
+.flag .lim{background:var(--limit);color:var(--ink)}
+.flag .err{background:var(--error);color:#fff}
+.st,.bf{height:104px;background:#fff;border:1px solid var(--control);text-align:left;display:flex;flex-direction:column;padding:7px 9px}
+.st{width:100px;border-radius:4px}
+.bf{width:58px;height:74px;margin:15px 0;border-radius:4px;background:var(--panel);font-size:12px;text-align:center;align-items:center;justify-content:center;padding:4px;border-style:dashed}
+.st strong{font:600 16px/1.25 var(--display);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;width:100%}
+.st span,.bf span{display:block;white-space:nowrap}
+.st .sub{font-size:12px;color:var(--muted);line-height:1.3}
+.st.limit{border:3px solid var(--limit-edge);background:var(--limit-soft);padding:5px 7px}
+.st.bad,.bf.bad{border:2px solid var(--error);background:var(--error-soft)}
+.st[aria-pressed=true],.bf[aria-pressed=true]{box-shadow:0 0 0 3px var(--action)}
+.st:hover,.bf:hover{background:var(--action-soft)}
+.st .bar{display:flex;width:100%;height:12px;border:1px solid var(--ink);margin-top:auto;background:#fff;overflow:hidden;flex:none}
+.bar i{display:block;height:100%}
+.k-work{background:var(--work)}
+.k-down{background:repeating-linear-gradient(90deg,var(--down) 0 3px,#fff 3px 5px)}
+.k-change{background:repeating-linear-gradient(0deg,var(--change) 0 2px,#fff 2px 4px)}
+.k-wait{background:#fff}
+.k-block{background:repeating-linear-gradient(45deg,#59666e 0 2px,#fff 2px 6px)}
+.empty{padding:26px 0;display:flex;align-items:center;gap:16px}
+
+/* Lower area */
+.lower{padding:10px 18px 20px;flex:1 0 auto;background:var(--panel)}
+.tabs{display:flex;gap:4px;margin-bottom:10px;border-bottom:1px solid var(--line)}
+.tabs button{background:none;border:0;border-bottom:3px solid transparent;padding:4px 12px 5px}
+.tabs button[aria-selected=true]{border-color:var(--action);font-weight:600}
+table{border-collapse:collapse;width:100%;background:#fff;font-variant-numeric:tabular-nums}
+th,td{padding:5px 9px;border-bottom:1px solid #d9e0e3;text-align:right;vertical-align:bottom}
+th:first-child,td:first-child{text-align:left}
+th{font-weight:600;font-size:12px;color:var(--muted)}
+tbody th{font-size:14px;color:var(--ink)}
+tr.limit>*{background:var(--limit-soft)}
+tr.bad>*{background:var(--error-soft)}
+tr.sel>*{box-shadow:inset 0 2px var(--action),inset 0 -2px var(--action)}
+td .missing{color:var(--error);font-weight:700}
+.link{background:none;border:0;padding:0;color:var(--action);text-decoration:underline;font-weight:600}
+.res{display:grid;gap:18px}
+.res p{max-width:78ch;margin:3px 0 8px}
+.key{display:inline-block;width:16px;height:11px;border:1px solid var(--ink);margin-right:5px;vertical-align:-1px}
+.note{background:var(--limit-soft);border:1px solid var(--limit-edge);padding:6px 10px;border-radius:4px;margin-bottom:10px}
+
+/* Inspector */
+.side{border-left:1px solid var(--line);background:#fff;padding:12px 16px 20px;overflow:auto}
+fieldset{border:0;border-top:1px solid var(--line);padding:9px 0 0;margin:11px 0 0;min-width:0}
+legend{float:left;width:100%;font-weight:600;padding:0;margin-bottom:5px}
+legend+*{clear:both}
+.f{margin-top:7px}
+.f label{display:block}
+.f .in{display:flex;align-items:center;gap:7px;margin-top:2px}
+.f input[type=text]{width:84px;border:1px solid var(--control);border-radius:3px;padding:4px 7px;background:#fff}
+.f.name input[type=text]{width:100%}
+.f input[aria-invalid=true]{border:2px solid var(--error);background:var(--error-soft)}
+.f .msg{color:var(--error);font-weight:600;font-size:13px}
+.f .msg:empty{display:none}
+.chk{display:flex;gap:7px;align-items:center;font-weight:600}
+.chk input{width:16px;height:16px;margin:0}
+.hint{font-size:12px;color:var(--muted);margin-top:6px}
+input:disabled{color:#59666e;background:var(--face)!important}
+@media (max-height:760px){.win{margin:4px}.answer{padding-top:8px;padding-bottom:8px}}
+</style>
+</head>
+<body>
+<aside class="strip" aria-label="Mockup guide">
+  <span class="tag">MOCKUP - sample data</span>
+  <p id="guide" role="status"></p>
+  <div class="jump"><span>Jump to:</span>
+    <button data-jump="error">Model error</button><button data-jump="ready">Ready to run</button><button data-jump="result">Result</button><button data-jump="old">Out of date</button><button data-jump="empty">Empty line</button>
+  </div>
+</aside>
+
+<main class="win">
+  <div class="title" aria-hidden="true"><span>Sample line - Line simulator (working title)</span><i>&#8211;</i><i>&#9633;</i><i>&#215;</i></div>
+  <div class="menu" aria-hidden="true"><span>File</span><span>Edit</span><span>Run</span><span>Help</span></div>
+  <div class="tools" role="toolbar" aria-label="Model tools">
+    <button class="btn" id="addS">Add station</button>
+    <button class="btn" id="addB">Add buffer</button>
+    <button class="btn" id="del">Remove</button>
+    <button class="btn" id="undo">Undo remove</button>
+    <span class="gap"></span>
+    <button class="btn" id="setBtn">Run settings</button>
+    <button class="btn main" id="run">Run simulation</button>
+  </div>
+  <div class="work">
+    <div class="centre">
+      <section class="answer" id="answer" aria-label="Answer"></section>
+      <section class="linebox"><h2>Production line</h2><div class="scroll" id="flow"></div></section>
+      <section class="lower">
+        <div class="tabs" role="tablist"><button role="tab" id="tabI" aria-controls="lower">Inputs</button><button role="tab" id="tabR" aria-controls="lower">Result details</button></div>
+        <div id="lower" role="tabpanel"></div>
+      </section>
+    </div>
+    <section class="side" id="side" aria-label="Selected item"></section>
+  </div>
+  <footer class="status" id="status"></footer>
+</main>
+
+<script>
+/* MOCKUP ONLY. Nothing here simulates anything. The RESULT figures are stored and belong
+   only to the SAMPLE inputs. How they were produced is described in notes.md. */
+const S=(id,name,cycle,up,repair,every,change)=>({id,type:'station',name,cycle,bd:up!=='',up,repair,co:every!=='',every,change});
+const B=(id,name,cap)=>({id,type:'buffer',name,cap});
+const SAMPLE=()=>({items:[
+  S('s1','Cut','45','240','8','',''),B('b1','Buffer 1','10'),
+  S('s2','Drill','48','300','10','',''),B('b2','Buffer 2','10'),
+  S('s3','Weld','50','120','12','100','15'),B('b3','Buffer 3','10'),
+  S('s4','Paint','54','400','10','',''),B('b4','Buffer 4','10'),
+  S('s5','Pack','40','200','5','','')],
+  set:{hours:'80',warm:'8',reps:'20'}});
+const RESULT={
+  stations:[
+    {id:'s1',n:'Cut',  work:68.3,down:2.3,change:0,   wait:0,   block:29.4,g:'+0.1',r:'0.0 to 0.1'},
+    {id:'s2',n:'Drill',work:72.9,down:2.2,change:0,   wait:0.7, block:24.2,g:'+0.1',r:'0.0 to 0.2'},
+    {id:'s3',n:'Weld', work:75.9,down:7.8,change:13.7,wait:1.1, block:1.5, g:'+2.2',r:'2.0 to 2.4'},
+    {id:'s4',n:'Paint',work:82.0,down:2.2,change:0,   wait:15.6,block:0.2, g:'+0.4',r:'0.3 to 0.5'},
+    {id:'s5',n:'Pack', work:60.8,down:1.5,change:0,   wait:37.7,block:0,   g:'0.0',r:'0.0 to 0.0'}],
+  fixes:[
+    ['Changeover takes half as long','15 min to 7.5 min','+4.0','3.8 to 4.2','58.7','58.2 to 59.2'],
+    ['Repair takes half as long','12 min to 6 min','+2.2','2.1 to 2.4','56.9','56.6 to 57.3'],
+    ['Cycle time 10% shorter','50 s to 45 s','+2.2','2.0 to 2.4','56.9','56.5 to 57.3']]};
+const KEYS=[['work','Working'],['down','Broken down'],['change','Changeover'],['wait','Waiting for parts'],['block','Blocked, next buffer full']];
+
+let m,sel,phase,hasResult,tab,rep,timer,removed,seq=0;   // phase: edit | running | stopped | cannot
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const item=id=>m.items.find(x=>x.id===id);
+const num=v=>v.trim()===''?NaN:Number(v);
+
+/* Only values that affect a run count, so turning a section off ignores its old numbers. */
+const sig=x=>JSON.stringify([x.items.map(i=>i.type==='buffer'?['b',num(i.cap)]:['s',i.name,num(i.cycle),i.bd&&[num(i.up),num(i.repair)],i.co&&[num(i.every),num(i.change)]]),Object.values(x.set).map(num)]);
+const isSample=()=>sig(m)===sig(SAMPLE());
+
+const FIELDS={
+  cycle:['Cycle time','s per part','has no cycle time','Enter the seconds needed for one part.'],
+  up:['Breaks down every','min of running, on average','has no time between breakdowns','Enter the average minutes of running between breakdowns.'],
+  repair:['Repair takes','min, on average','has no repair time','Enter the average repair time in minutes.'],
+  every:['Changeover every','parts','has no changeover interval','Enter how many parts are made between changeovers.',1],
+  change:['Changeover takes','min','has no changeover time','Enter the changeover time in minutes.'],
+  cap:['Holds up to','parts','has no capacity','Enter how many parts fit in this buffer.',1],
+  hours:['Simulated time, each repeat','h of production','have no simulated time','Enter the hours to simulate.'],
+  warm:['Warm-up, not counted','h','have no warm-up time','Enter the warm-up hours, or 0 for none.',0,1],
+  reps:['Repeats','runs','have no number of repeats','Enter at least 2 repeats, so a range can be shown.',1]};
+function check(id,owner,f,v){
+  const d=FIELDS[f],n=num(v);
+  if(v.trim()==='')return{id,f,text:`${owner} ${d[2]}.`,fix:d[3]};
+  if(!isFinite(n)||n<0||(n===0&&!d[5])||(d[4]&&!Number.isInteger(n))||(f==='reps'&&n<2))
+    return{id,f,text:`${owner}: "${v}" does not work for "${d[0].toLowerCase()}".`,fix:f==='reps'?d[3]:d[4]?'Enter a whole number, 1 or more.':d[5]?'Enter 0 or more.':'Enter a number above 0.'};
+}
+function problems(){
+  const p=[],add=x=>x&&p.push(x);
+  m.items.forEach((x,i)=>{
+    const o=x.name.trim()||(x.type==='station'?'Unnamed station':'Unnamed buffer');
+    if(!x.name.trim())add({id:x.id,f:'name',text:`A ${x.type} has no name.`,fix:'Enter a name.'});
+    if(x.type==='buffer'){
+      add(check(x.id,o,'cap',x.cap));
+      const a=m.items[i-1],b=m.items[i+1];
+      if(!a||!b)add({id:x.id,f:'place',text:`${o} is at the ${a?'end':'start'} of the line.`,fix:'Remove it, or add a station '+(a?'after it.':'before it.')});
+      else if(b.type==='buffer')add({id:x.id,f:'place',text:`${o} is directly followed by ${b.name||'another buffer'}.`,fix:'Remove one of them, or add a station between them.'});
+    }else{
+      add(check(x.id,o,'cycle',x.cycle));
+      if(x.bd){add(check(x.id,o,'up',x.up));add(check(x.id,o,'repair',x.repair))}
+      if(x.co){add(check(x.id,o,'every',x.every));add(check(x.id,o,'change',x.change))}
+    }});
+  for(const f in m.set)add(check('set','Run settings',f,m.set[f]));
+  return p;
+}
+
+const flowOrEmpty=()=>m.items.length>0;
+const current=()=>hasResult&&isSample()&&phase!=='running';
+
+function drawAnswer(p){
+  const a=$('answer'),q='<div class="q">Which station limits the line?</div>';
+  let c='',h;
+  if(phase==='running'){
+    h=q+`<h1>Simulating the line</h1><progress max="20" value="${rep}" aria-label="Simulation progress"></progress><div>Repeat ${rep} of 20. Inputs are locked until the run ends.</div>`;
+  }else if(!flowOrEmpty()){
+    h=q+'<h1>Add the stations on your line to find out</h1><div>Start with the first station that parts go through.</div>';
+  }else if(p.length){
+    c='is-error';
+    h=`<div class="q">Cannot run yet</div><h1>${p.length===1?'1 problem':p.length+' problems'} to fix</h1>`+
+      p.slice(0,3).map((x,i)=>`<div class="problem"><span><b>${esc(x.text)}</b> ${esc(x.fix)}</span><button class="btn" data-fix="${i}">Go to ${x.id==='set'?'run settings':esc(item(x.id).name||'item')}</button></div>`).join('')+
+      (p.length>3?`<div class="problem">And ${p.length-3} more.</div>`:'');
+  }else if(phase==='cannot'){
+    c='is-old';
+    h='<div class="q">Mockup limit</div><h1>This mockup cannot simulate your changes</h1><div>It only holds stored results for the sample line. The real software would calculate a new answer here.</div><div class="row"><button class="btn" data-restore>Restore sample values</button></div>';
+  }else if(phase==='stopped'){
+    h=q+`<h1>Run stopped</h1><div>Stopped during repeat ${rep} of 20. Nothing from this run was kept.${hasResult?' The earlier results are still in "Result details".':''}</div>`;
+  }else if(current()){
+    c='is-sim';
+    h=`<div class="facts"><div><div class="q">Which station limits the line?</div><h1>Weld limits the line</h1><div>It is working, broken down or in changeover 97.4% of the time. It rarely waits for another station.</div></div>
+      <div><div class="q">Line output <span class="simtag">Simulated</span></div><div class="num">54.7 <small>parts/h</small></div><div>Likely average: 54.3 to 55.1</div></div>
+      <div><div class="q">Best gain tested at Weld <span class="simtag">Simulated</span></div><div class="num">+4.0 <small>parts/h (+7%)</small></div><div>Likely gain: 3.8 to 4.2, if changeovers take 7.5 min instead of 15 min</div></div></div>`;
+  }else if(hasResult){
+    c='is-old';
+    h='<div class="q">Which station limits the line?</div><h1>Results are out of date</h1><div>The line has changed since the last run. Run the simulation again for a new answer.</div><div>Before the change: Weld limited the line, at 54.7 parts/h (54.3 to 55.1) <span class="simtag">Simulated</span></div>';
+  }else h=q+'<h1>Run the simulation to find out</h1><div>The line has no problems and is ready to run.</div>';
+  a.className='answer '+c;a.innerHTML=h;
+}
+
+const bar=r=>`<span class="bar" aria-hidden="true">${KEYS.map(([k])=>r[k]?`<i class="k-${k}" style="width:${r[k]}%"></i>`:'').join('')}</span>`;
+function drawFlow(p){
+  const keep=document.activeElement&&document.activeElement.dataset.item;
+  if(!flowOrEmpty()){$('flow').innerHTML='<div class="empty"><span>No stations yet.</span><button class="btn main" data-first>Add first station</button></div>';return}
+  $('flow').innerHTML='<div class="flow"><div class="end">Parts always available</div>'+m.items.map(x=>{
+    const bad=p.some(e=>e.id===x.id),r=current()&&RESULT.stations.find(s=>s.id===x.id),lim=r&&x.id==='s3',pr=`data-item="${x.id}" aria-pressed="${sel===x.id}"`;
+    const flag=`<div class="flag">${bad?`<b class="err">! ${x.type==='station'?'Needs fixing':'Fix'}</b>`:lim?'<b class="lim">Limits the line</b>':''}</div>`;
+    const body=x.type==='buffer'
+      ?`<button class="bf ${bad?'bad':''}" ${pr}><span>${esc(x.name.slice(0,9)||'?')}</span><span><b>${esc(x.cap.slice(0,5)||'?')}</b> parts</span></button>`
+      :`<button class="st ${bad?'bad':lim?'limit':''}" ${pr}><strong>${esc(x.name||'?')}</strong><span>${esc(x.cycle.slice(0,6)||'?')} s per part</span><span class="sub">${x.bd?'Breakdowns':'&nbsp;'}</span><span class="sub">${x.co?'Changeovers':'&nbsp;'}</span>${r?bar(r):''}</button>`;
+    return `<div class="item"><div class="cell">${flag}${body}</div></div>`}).join('')+'<div class="end">Finished parts</div></div>';
+  if(keep){const b=document.querySelector(`[data-item="${keep}"]`);b&&b.focus()}
+}
+
+function drawLower(p){
+  $('tabI').setAttribute('aria-selected',tab==='in');$('tabR').setAttribute('aria-selected',tab==='res');
+  if(tab==='in'){
+    const v=(x,f,on=true)=>!on?'None':p.some(e=>e.id===x.id&&e.f===f)?`<span class="missing">! ${esc(x[f]||'Missing')}</span>`:esc(x[f]);
+    const cls=x=>(p.some(e=>e.id===x.id)?'bad ':'')+(sel===x.id?'sel':'');
+    $('lower').innerHTML=!flowOrEmpty()?'<p>Inputs appear here when the line has a station.</p>':`<table><thead><tr><th>In line order</th><th>Cycle time<br>s per part</th><th>Breaks down every<br>min of running, average</th><th>Repair takes<br>min, average</th><th>Changeover every<br>parts</th><th>Changeover takes<br>min</th><th>Buffer holds<br>parts</th></tr></thead><tbody>${m.items.map(x=>`<tr class="${cls(x)}"><td><button class="link" data-row="${x.id}">${esc(x.name||'Unnamed')}</button></td>${x.type==='buffer'?`<td></td><td></td><td></td><td></td><td></td><td>${v(x,'cap')}</td>`:`<td>${v(x,'cycle')}</td><td>${v(x,'up',x.bd)}</td><td>${v(x,'repair',x.bd)}</td><td>${v(x,'every',x.co)}</td><td>${v(x,'change',x.co)}</td><td></td>`}</tr>`).join('')}</tbody></table>`;
+    return;
+  }
+  if(phase==='running'){$('lower').innerHTML='<p>Results appear here when the run ends.</p>';return}
+  if(!hasResult){$('lower').innerHTML='<p>No results yet. Run the simulation to see them here.</p>';return}
+  $('lower').innerHTML=(current()?'':'<div class="note"><b>Out of date.</b> These results are from before the line was changed.</div>')+`<div class="res">
+  <section><h2>What would improving Weld gain? <span class="simtag">Simulated, sample data</span></h2>
+    <p>Each change was tested on its own. They may not cost the same, so compare each gain with what it would take.</p>
+    <table><thead><tr><th>Change at Weld</th><th>From, to</th><th>Gain<br>parts/h</th><th>Likely gain<br>parts/h</th><th>New line output<br>parts/h</th><th>Likely average<br>parts/h</th></tr></thead><tbody>${RESULT.fixes.map(f=>`<tr><th>${f[0]}</th><td>${f[1]}</td><td><b>${f[2]}</b></td><td>${f[3]}</td><td>${f[4]}</td><td>${f[5]}</td></tr>`).join('')}</tbody></table></section>
+  <section><h2>Why Weld? <span class="simtag">Simulated, sample data</span></h2>
+    <p>Paint has the longest cycle time, but Weld loses more time to breakdowns and changeovers. Stations before Weld are often blocked and stations after it often wait. Speeding up any other station by 10% gains 0.4 parts/h or less.</p>
+    <table><thead><tr><th>Station</th>${KEYS.map(([k,l])=>`<th><i class="key k-${k}"></i>${l}<br>% of time</th>`).join('')}<th>Gain if cycle time<br>10% shorter, parts/h</th></tr></thead><tbody>${RESULT.stations.map(r=>`<tr class="${r.id==='s3'?'limit':''}"><th>${r.n}${r.id==='s3'?' (limits the line)':''}</th>${KEYS.map(([k])=>`<td>${r[k].toFixed(1)}</td>`).join('')}<td><b>${r.g}</b> (${r.r})</td></tr>`).join('')}</tbody></table></section>
+  <section><h2>How sure is this?</h2><p>The line was simulated 20 times, 80 h of production each, after an 8 h warm-up. "Likely" ranges are 95% confidence ranges for the average. A single 80 h run can differ more: these 20 runs gave between 53.1 and 56.4 parts/h.</p></section></div>`;
+}
+
+function field(o,id,f){
+  const d=FIELDS[f];
+  return `<div class="f"><label for="i-${f}">${d[0]}</label><div class="in"><input type="text" inputmode="decimal" id="i-${f}" data-f="${f}" maxlength="8" value="${esc(o[f])}" aria-describedby="u-${f} e-${f}"><span id="u-${f}">${d[1]}</span></div><div class="msg" id="e-${f}"></div></div>`;
+}
+function drawSide(){
+  const s=$('side'),x=item(sel);
+  if(sel==='set')s.innerHTML='<h2>Run settings</h2>'+['hours','warm','reps'].map(f=>field(m.set,'set',f)).join('')+'<p class="hint">The warm-up lets the empty line fill with parts before counting starts. Repeats show how much results vary.</p>';
+  else if(!x)s.innerHTML='<h2>Nothing selected</h2><p>Select a station or buffer to see and change its values.</p>';
+  else{
+    const name=`<div class="f name"><label for="i-name">Name</label><div class="in"><input type="text" id="i-name" data-f="name" maxlength="24" value="${esc(x.name)}" aria-describedby="e-name"></div><div class="msg" id="e-name"></div></div>`;
+    s.innerHTML=x.type==='buffer'
+      ?`<h2>Buffer</h2>${name}${field(x,x.id,'cap')}<div class="f"><div class="msg" id="e-place"></div></div><p class="hint">When this buffer is full, the station before it has to stop.</p>`
+      :`<h2>Station</h2>${name}${field(x,x.id,'cycle')}
+        <fieldset><legend><label class="chk"><input type="checkbox" data-t="bd" ${x.bd?'checked':''}>Has breakdowns</label></legend><div>${x.bd?field(x,x.id,'up')+field(x,x.id,'repair'):''}</div></fieldset>
+        <fieldset><legend><label class="chk"><input type="checkbox" data-t="co" ${x.co?'checked':''}>Has changeovers</label></legend><div>${x.co?field(x,x.id,'every')+field(x,x.id,'change'):''}</div></fieldset>`;
+  }
+  if(phase==='running')s.querySelectorAll('input').forEach(i=>i.disabled=true);
+}
+function drawErrors(p){
+  $('side').querySelectorAll('.msg').forEach(e=>{
+    const f=e.id.slice(2),x=p.find(y=>y.id===sel&&y.f===f);
+    e.textContent=x?(f==='place'?x.text+' ':'')+x.fix:'';
+    const i=$('i-'+f);if(i)i.setAttribute('aria-invalid',!!x);
+  });
+}
+function drawRest(p){
+  const run=phase==='running',x=item(sel),i=m.items.indexOf(x),next=m.items[i+1];
+  $('run').textContent=run?'Stop run':'Run simulation';
+  $('addS').disabled=run;$('setBtn').disabled=run;
+  $('addB').disabled=run||!x||x.type==='buffer'||!next||next.type==='buffer';
+  $('addB').title='Adds a buffer after the selected station. There must be another station after it and no buffer there already.';
+  $('del').disabled=run||!x;$('undo').disabled=run||!removed;
+  const n=t=>m.items.filter(y=>y.type===t).length,pl=(c,w)=>`${c} ${w}${c===1?'':'s'}`;
+  $('status').innerHTML=`<span>${pl(n('station'),'station')}, ${pl(n('buffer'),'buffer')}</span><span>${run?'Running':!flowOrEmpty()?'Empty line':p.length?'! '+pl(p.length,'problem')+' to fix':current()?'Results match the line':hasResult?'Results out of date':'Ready to run'}</span><span>Run settings: ${esc(m.set.reps||'?')} repeats, ${esc(m.set.hours||'?')} h each, after ${esc(m.set.warm||'?')} h warm-up</span>`;
+  const only=p.length===1&&p[0].id==='s4'&&p[0].f==='cycle';
+  $('guide').textContent=
+    run?'Run: this shows the progress display only. Nothing is being calculated.':
+    !flowOrEmpty()?'Empty line: add a station to try building. The mockup can only show results for the sample line.':
+    only?'Step 1, Build: Paint is missing its cycle time. Press "Go to Paint" and enter 54.':
+    p.length?'The line has a problem. Use the "Go to" button to find it, or jump to another state.':
+    phase==='cannot'?'Results are stored for the sample values only, so nothing is shown for your version.':
+    current()?'Step 3, Result: stored results for the inputs shown. Try changing a value to see what happens to them.':
+    isSample()?'Step 2, Run: press "Run simulation".':
+    'You have changed the sample line. You can keep editing, but the mockup cannot calculate new results.';
+}
+function refresh(side=true){
+  const p=problems();
+  drawAnswer(p);drawFlow(p);drawLower(p);if(side)drawSide();drawErrors(p);drawRest(p);
+}
+function select(id,f){sel=id;refresh();const i=f&&$('i-'+f);if(i){i.focus();i.select()}}
+function edited(){phase='edit'}
+function goFix(x){tab='in';select(x.id,x.f);if(x.f==='place')$('del').focus()}
+
+function start(){
+  const p=problems();
+  if(!flowOrEmpty()){$('addS').focus();return}
+  if(p.length){goFix(p[0]);return}
+  if(!isSample()){phase='cannot';refresh();return}
+  phase='running';rep=1;refresh();
+  timer=setInterval(()=>{
+    if(++rep>20){clearInterval(timer);phase='edit';hasResult=true;tab='res';sel='s3';refresh();return}
+    drawAnswer([]);
+  },170);
+}
+function add(type){
+  const i=m.items.indexOf(item(sel)),at=i<0?m.items.length:i+1,id='n'+(++seq);
+  let k=1;const base=type==='station'?'Station ':'Buffer ';
+  if(type==='station')k=m.items.filter(x=>x.type==='station').length+1;
+  while(m.items.some(x=>x.name===base+k))k++;
+  m.items.splice(at,0,type==='station'?S(id,base+k,'','','','',''):B(id,base+k,''));
+  removed=null;edited();tab='in';select(id,type==='station'?'cycle':'cap');
+}
+function remove(){
+  const i=m.items.indexOf(item(sel));if(i<0||phase==='running')return;
+  removed={x:m.items[i],i};m.items.splice(i,1);
+  sel=(m.items[i]||m.items[i-1]||{}).id||null;edited();refresh();
+  const n=document.querySelector(`[data-item="${sel}"]`);n?n.focus():$('addS').focus();
+}
+function jump(k){
+  clearInterval(timer);m=SAMPLE();phase='edit';hasResult=false;tab='in';removed=null;rep=0;sel='s1';
+  if(k==='error')item('s4').cycle='';
+  if(k==='result'){hasResult=true;tab='res';sel='s3'}
+  if(k==='old'){hasResult=true;sel='s3';item('s3').change='10'}
+  if(k==='empty'){m.items=[];sel=null}
+  refresh();document.querySelector('.centre').scrollTop=0;
+}
+
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.jump)jump(d.jump);
+  else if(d.item)select(d.item);
+  else if(d.row){select(d.row);const r=document.querySelector(`[data-row="${d.row}"]`);r&&r.focus()}
+  else if(d.fix)goFix(problems()[d.fix]);
+  else if('first' in d)add('station');
+  else if('restore' in d){const h=hasResult;jump('ready');hasResult=h;refresh();$('run').focus()}
+});
+$('run').onclick=()=>{if(phase==='running'){clearInterval(timer);phase='stopped';refresh()}else start()};
+$('addS').onclick=()=>add('station');$('addB').onclick=()=>add('buffer');$('del').onclick=remove;
+$('undo').onclick=()=>{if(!removed)return;m.items.splice(removed.i,0,removed.x);sel=removed.x.id;removed=null;edited();refresh()};
+$('setBtn').onclick=()=>select('set','hours');
+$('tabI').onclick=()=>{tab='in';refresh()};$('tabR').onclick=()=>{tab='res';refresh()};
+$('side').addEventListener('input',e=>{const f=e.target.dataset.f;if(!f)return;(sel==='set'?m.set:item(sel))[f]=e.target.value;edited();refresh(false)});
+$('side').addEventListener('change',e=>{const t=e.target.dataset.t;if(!t)return;const on=item(sel)[t]=e.target.checked;edited();refresh();on?$(t==='bd'?'i-up':'i-every').focus():document.querySelector(`[data-t="${t}"]`).focus()});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Delete'&&e.target.dataset&&e.target.dataset.item){sel=e.target.dataset.item;remove()}
+  if((e.key==='ArrowLeft'||e.key==='ArrowRight')&&e.target.role==='tab'){tab=tab==='in'?'res':'in';refresh();$(tab==='in'?'tabI':'tabR').focus()}
+});
+jump('error');
+</script>
+</body>
+</html>

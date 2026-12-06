@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <PublishedDir Condition="'$(PublishedDir)' == ''">$(MSBuildThisFileDirectory)bin/published</PublishedDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="LineSimulator" HintPath="$(PublishedDir)/LineSimulator.dll" />
+    <Reference Include="LineSimulator.Model" HintPath="$(PublishedDir)/LineSimulator.Model.dll" />
+    <Reference Include="LineSimulator.Engine" HintPath="$(PublishedDir)/LineSimulator.Engine.dll" />
+  </ItemGroup>
+</Project>

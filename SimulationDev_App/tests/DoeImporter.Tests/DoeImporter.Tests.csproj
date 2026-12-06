@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- A plain console program: it runs every test and returns 1 if any fails. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\LineSimulator.App\LineSimulator.App.csproj" />
+    <ProjectReference Include="..\..\src\LineSimulator.Worker\LineSimulator.Worker.csproj" />
+  </ItemGroup>
+</Project>
