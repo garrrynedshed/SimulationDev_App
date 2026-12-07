@@ -136,8 +136,9 @@ public enum StationState { Waiting, Working, Down, Changeover, Blocked }
 
 /// <param name="MeanWorkingSecondsToBreakdown">0 means it never breaks down.</param>
 /// <param name="ChangeoverEveryParts">0 means no changeovers.</param>
+/// <param name="Allocation">Which of a part's times its cycle time adds to, as Arena's allocation.</param>
 public sealed record StationData(Duration Cycle, double MeanWorkingSecondsToBreakdown = 0, Duration Repair = default,
-    int ChangeoverEveryParts = 0, Duration Changeover = default);
+    int ChangeoverEveryParts = 0, Duration Changeover = default, TimeAllocation Allocation = TimeAllocation.ValueAdded);
 
 /// One machine, one part at a time. Breakdowns use up working time only, and the interrupted part continues after
 /// the repair. A changeover starts once the Nth part has left.
@@ -191,7 +192,7 @@ public sealed class Station(Simulation sim, string key, StationData data, Func<P
         {
             case StationState.Working:
                 long worked = Sim.Now - workStarted;
-                held!.Working += worked;
+                held!.AddTime(data.Allocation, worked);
                 workLeft -= worked;
                 if (workingTimeToBreakdown != long.MaxValue) workingTimeToBreakdown -= worked;
                 if (workLeft > 0)

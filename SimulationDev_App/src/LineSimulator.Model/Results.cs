@@ -39,9 +39,20 @@ public sealed record RecordedStatistic(string Name, bool IsCounter, Estimate? Va
 /// <param name="WorkInProcess">Parts in the model at any moment, on average.</param>
 /// <param name="TotalSeconds">Average time in the model of the parts that left, from when they were made, in each repeat in which
 /// any left. Null if none left. Working, waiting and blocked are parts of it; the rest is travel and other delays.</param>
+/// <param name="WorkingSeconds">Value added and non-value added, as Arena allocates the time of each Process and Station.</param>
 /// <param name="MinimumSeconds">The shortest time in the model of any part that left, in any repeat.</param>
 public sealed record EntityStatistic(string? Type, Estimate In, Estimate Out, Estimate WorkInProcess, Estimate? TotalSeconds,
-    Estimate? WorkingSeconds, Estimate? WaitingSeconds, Estimate? BlockedSeconds, double? MinimumSeconds, double? MaximumSeconds);
+    Estimate? WorkingSeconds, Estimate? WaitingSeconds, Estimate? BlockedSeconds, double? MinimumSeconds, double? MaximumSeconds)
+{
+    /// The working time allocated as value added, Arena's VA time.
+    public Estimate? ValueAddedSeconds { get; init; }
+    /// The working time allocated as non-value added, Arena's NVA time.
+    public Estimate? NonValueAddedSeconds { get; init; }
+    /// Travel, and time allocated as transfer.
+    public Estimate? TransferSeconds { get; init; }
+    /// The rest of the time in the model: allocated as other, and delays such as waiting to enter at a Create or in a batch.
+    public Estimate? OtherSeconds { get; init; }
+}
 public sealed record HourlyResource(string Key, int Hour, double ObservedHours, double BusyUnitHours, double StaffedUnitHours);
 public sealed record HourlyWait(string Key, int Hour, long Count, double TotalWaitSeconds);
 public sealed record CompletedVisits(string Key, long Count, double WaitSeconds, double StaySeconds,

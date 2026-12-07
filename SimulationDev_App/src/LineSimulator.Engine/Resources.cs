@@ -249,7 +249,7 @@ public enum SetRule
 /// <param name="LastInFirstOut">Among parts of equal priority, the one that came last goes first.</param>
 public sealed record ProcessOptions(int Units = 1, IReadOnlyList<ResourceDemand>? Additional = null, Func<Part,double>? Priority = null,
     bool CanInterrupt = false, bool Interruptible = false, Action<Part>? FirstStart = null, bool Keep = false, bool LastInFirstOut = false,
-    SetRule Rule = SetRule.Cyclic);
+    SetRule Rule = SetRule.Cyclic, TimeAllocation Allocation = TimeAllocation.ValueAdded);
 
 /// A timed activity acquires its resource requirements together, and releases them on departure.
 public sealed class Process : Element
@@ -364,7 +364,7 @@ public sealed class Process : Element
         Sim.Listener?.WorkStarted(part, this, Sim.Now);
         Sim.MovementTrace?.Record(part, Sim.Now, AnimationMovementKind.WorkStarted, Key, member.Key);
         long delay = job.Remaining ?? formulaTime?.Invoke(part) ?? rng.NextMicroseconds(time);
-        part.Working += delay;
+        part.AddTime(options.Allocation, delay);
         job.Due = Sim.Now+delay;
         job.Ticket = new(job);
         Sim.Schedule(delay, this, job.Ticket);
@@ -373,7 +373,7 @@ public sealed class Process : Element
     private void Suspend(Job job)
     {
         job.Remaining = job.Due-Sim.Now;
-        job.Part.Working -= job.Remaining.Value;
+        job.Part.AddTime(options.Allocation, -job.Remaining.Value);
         job.Part.HeldResource = null;
         job.Ticket = null;
         job.QueuedAt = Sim.Now;
@@ -410,13 +410,16 @@ public sealed class Delay : Element
     private readonly Duration time;
     private readonly Func<Part, long>? formulaTime;
     private readonly ResourceDemand[] giveBack;
+    private readonly TimeAllocation allocation;
     public override long Inside => working.Count;
     protected internal override bool HasRoom => true;
 
     /// <param name="giveBack">Units that each part holds and gives back when it leaves. Empty for Delay alone.</param>
-    public Delay(Simulation sim, string key, Duration time, Func<Part, long>? formulaTime = null, IReadOnlyList<ResourceDemand>? giveBack = null)
+    public Delay(Simulation sim, string key, Duration time, Func<Part, long>? formulaTime = null, IReadOnlyList<ResourceDemand>? giveBack = null,
+        TimeAllocation allocation = TimeAllocation.ValueAdded)
         : base(sim, key)
     {
+        this.allocation = allocation;
         this.giveBack = [.. giveBack ?? []];
         if (this.giveBack.Any(d => !d.ValidFor(sim)) || this.giveBack.Select(d => d.Resource).Distinct().Count() != this.giveBack.Length)
             throw new ArgumentException("Each resource given back must be named once and have the units requested.");
@@ -430,7 +433,7 @@ public sealed class Delay : Element
                 throw new FormatException($"{Key}: part {part.Id} cannot give back {demand.Units} units of {demand.Resource.Key}; it does not hold them.");
         working.Add(part);
         long delay = formulaTime?.Invoke(part) ?? rng.NextMicroseconds(time);
-        part.Working += delay;
+        part.AddTime(allocation, delay);
         Sim.Schedule(delay, this, part);
     }
 

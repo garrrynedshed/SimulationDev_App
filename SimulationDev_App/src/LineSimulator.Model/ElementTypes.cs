@@ -128,7 +128,8 @@ public static class ElementTypes
                     { MissingValue = Value.Blank, Shown = ProcessActions.Seizes },
                 Time("work", "Work takes", "min", "per part", e => !SavedDistributions.IsActive(e)),
                 Varying("workVaries", "That time is", "The same for every part"),
-                Distribution("Service distribution")]
+                Distribution("Service distribution"),
+                TimeAllocations.Definition()]
         },
         new(Seize, "Seize", "Flow", "Reserves units of a resource until this part reaches its Release block.",
             "M3 10h6m4 0h4M7 6l4 4-4 4M12 6h4v8h-4")
@@ -239,6 +240,7 @@ public static class ElementTypes
                 Time("cycle", "Cycle time", "s", "per part", e => !SavedDistributions.IsActive(e)),
                 Varying("cycleVaries", "That time is", "The same for every part"),
                 Distribution("Cycle time distribution"),
+                TimeAllocations.Definition(),
                 Time("breakdownEvery", "Breaks down every", "min", "of running, average", e => e.Breakdowns),
                 Time("repair", "Repair takes", "min", "on average", e => e.Breakdowns),
                 new("changeoverEvery", "Changeover every", FieldKind.Whole, "parts") { Shown = e => e.Changeovers },

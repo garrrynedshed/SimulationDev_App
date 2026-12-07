@@ -139,22 +139,23 @@ public sealed class Words
     // Arena's entity statistics, in two tables as Arena reports them: how many, and where the time went.
     public static readonly string[] EntityCountHeaders = ["Parts", "In\nper repeat", "Out\nper repeat", "In the model\nat any moment",
         "Time in the model\nmin", "Shortest\nmin", "Longest\nmin"];
-    public static readonly string[] EntityTimeHeaders = ["Parts", "Working\nmin", "Waiting\nmin", "Blocked\nmin", "Other\nmin", "Total\nmin"];
+    public static readonly string[] EntityTimeHeaders = ["Parts", "Value added\nmin", "Non-value added\nmin", "Waiting\nmin", "Transfer\nmin",
+        "Blocked\nmin", "Other\nmin", "Total\nmin"];
     public const string EntityDefinition = "After the warm-up, by entity type. Time in the model runs from when a part was made to when it left at a Dispose. "
-        + "Working, waiting (for a resource or in a buffer) and blocked (finished, with no room ahead) are parts of it; other is the rest, such as travel. "
-        + "A part counts under the entity type it has at that moment. Times are averages over the repeats.";
+        + "Work counts as value added unless its Process or Station allocates it otherwise; travel counts as transfer; waiting is for a resource or in a buffer; "
+        + "blocked is finished, with no room ahead; other is the rest. A part counts under the entity type it has at that moment. "
+        + "Figures are averages over the repeats, with the half width of their 95% confidence interval after ±.";
     private static string EntityName(EntityStatistic e) => e.Type == null ? "All parts" : e.Type == "" ? "No entity type" : e.Type;
     private static string Amount(double? value, int places = 2) => value is double v ? Rounded(v, Math.Abs(v) >= 100 ? 1 : places) : "-";
+    /// The average, and with several repeats the half width of its confidence interval, as Arena reports them.
+    private static string Amount(Estimate? e, double scale = 1, int places = 2) => e is not { } x ? "-"
+        : x.HasInterval ? $"{Amount(x.Mean / scale, places)} ± {Amount((x.High - x.Low) / 2 / scale, places)}" : Amount(x.Mean / scale, places);
 
-    public static string[] DescribeCounts(EntityStatistic e) => [EntityName(e), Amount(e.In.Mean, 1), Amount(e.Out.Mean, 1), Amount(e.WorkInProcess.Mean),
-        Amount(e.TotalSeconds?.Mean / 60), Amount(e.MinimumSeconds / 60), Amount(e.MaximumSeconds / 60)];
+    public static string[] DescribeCounts(EntityStatistic e) => [EntityName(e), Amount(e.In, places: 1), Amount(e.Out, places: 1), Amount(e.WorkInProcess),
+        Amount(e.TotalSeconds, 60), Amount(e.MinimumSeconds / 60), Amount(e.MaximumSeconds / 60)];
 
-    public static string[] DescribeTimes(EntityStatistic e)
-    {
-        double? other = e is { TotalSeconds: { } t, WorkingSeconds: { } w, WaitingSeconds: { } q, BlockedSeconds: { } b } ? Math.Max(0, t.Mean - w.Mean - q.Mean - b.Mean) : null;
-        return [EntityName(e), Amount(e.WorkingSeconds?.Mean / 60), Amount(e.WaitingSeconds?.Mean / 60), Amount(e.BlockedSeconds?.Mean / 60), Amount(other / 60),
-            Amount(e.TotalSeconds?.Mean / 60)];
-    }
+    public static string[] DescribeTimes(EntityStatistic e) => [EntityName(e), Amount(e.ValueAddedSeconds, 60), Amount(e.NonValueAddedSeconds, 60),
+        Amount(e.WaitingSeconds, 60), Amount(e.TransferSeconds, 60), Amount(e.BlockedSeconds, 60), Amount(e.OtherSeconds, 60), Amount(e.TotalSeconds, 60)];
 
     public string[] Describe(RecordedStatistic s)
     {

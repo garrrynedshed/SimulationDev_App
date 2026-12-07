@@ -53,8 +53,24 @@ public sealed class Part
     internal long EnteredAt, Mark, ReadyAt;
     public long LineEntry { get; internal set; }
     public long Waiting { get; internal set; }
+    /// Time worked on: value added and non-value added.
     public long Working { get; internal set; }
     public long BlockedTime { get; internal set; }
+    /// The part of Working allocated as non-value added, as Arena's NVA time.
+    public long NonValueAdded { get; internal set; }
+    /// Travel, and work allocated as transfer, as Arena's transfer time.
+    public long Transfer { get; internal set; }
+    /// Adds the time of a delay to the part's times, as Arena allocates it. Other adds to none of them.
+    internal void AddTime(TimeAllocation allocation, long microseconds)
+    {
+        switch (allocation)
+        {
+            case TimeAllocation.ValueAdded: Working += microseconds; break;
+            case TimeAllocation.NonValueAdded: Working += microseconds; NonValueAdded += microseconds; break;
+            case TimeAllocation.Transfer: Transfer += microseconds; break;
+            case TimeAllocation.Wait: Waiting += microseconds; break;
+        }
+    }
     private Dictionary<string, object>? attributes;
     public object? Attribute(string name) => attributes?.GetValueOrDefault(name);
     public void SetAttribute(string name, object value) => (attributes ??= new())[name] = value;
@@ -70,7 +86,7 @@ public sealed class Part
     internal Part Clone(long id) => new()
     {
         Id = id, SerialNumber = SerialNumber, CreateKey = CreateKey, CreatedAt = CreatedAt, EntityType = EntityType,
-        LineEntry = LineEntry, Waiting = Waiting, Working = Working, BlockedTime = BlockedTime,
+        LineEntry = LineEntry, Waiting = Waiting, Working = Working, BlockedTime = BlockedTime, NonValueAdded = NonValueAdded, Transfer = Transfer,
         attributes = attributes == null ? null : new(attributes)
     };
 
@@ -113,6 +129,9 @@ public sealed class Part
     /// Set while the part is ready to leave but the next element has no room.
     public Element? WaitingFor { get; internal set; }
 }
+
+/// Arena's allocation of a delay: which of a part's times it adds to, for entity statistics.
+public enum TimeAllocation { ValueAdded, NonValueAdded, Transfer, Wait, Other }
 
 public sealed class Tally
 {
@@ -196,6 +215,10 @@ public sealed class EntityTypeStatistics(Simulation sim)
     public Observations WaitingSeconds { get; } = new();
     /// Spent finished but unable to move on, because the next element had no room.
     public Observations BlockedSeconds { get; } = new();
+    /// The part of the working time allocated as non-value added.
+    public Observations NonValueAddedSeconds { get; } = new();
+    /// Travel, and work allocated as transfer.
+    public Observations TransferSeconds { get; } = new();
 }
 
 /// Arena's entity statistics, for all parts and by entity type. A part counts under the type it has at that moment:
@@ -236,6 +259,8 @@ public sealed class EntityStatistics(Simulation sim)
             s.WorkingSeconds.Add(part.Working / 1e6);
             s.WaitingSeconds.Add(part.Waiting / 1e6);
             s.BlockedSeconds.Add(part.BlockedTime / 1e6);
+            s.NonValueAddedSeconds.Add(part.NonValueAdded / 1e6);
+            s.TransferSeconds.Add(part.Transfer / 1e6);
         }
     }
 

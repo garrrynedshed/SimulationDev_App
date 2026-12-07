@@ -60,7 +60,7 @@ public static class Experiment
                 ProcessActions.Of(e) == ProcessActions.SeizeDelay, LastInFirstOut(), e.Choice(ProcessActions.SetRule) switch
                 {
                     ProcessActions.Preferred => SetRule.Preferred, ProcessActions.Random => SetRule.Random, _ => SetRule.Cyclic
-                });
+                }, TimeAllocations.Of(e));
             CreateOptions CreateUse() => new(e.Choice(CreateArrivals.EntityType).Trim(),
                 e.Choice("arrivals") == T.Always ? null : formulas.PerArrival(e, key), formulas.MaxArrivals(e, key));
             nodes[e.Id] = e.Type switch
@@ -82,9 +82,10 @@ public static class Experiment
                     CreateArrivals.Gaps(sim, key, CreateArrivals.PerHourByMinute(e), clockStart, Factor("interval")), CreateUse()),
                 T.Create => new Create(sim, key, e.Choice("arrivals") == T.Always ? null : Duration.Random(Seconds("interval")), e.Choice("firstArrival") == "zero",
                     null, CreateUse()),
-                T.Process when ProcessActions.Of(e) == ProcessActions.Delay => new Delay(sim, key, Time("work", "workVaries"), FormulaTime("work")),
+                T.Process when ProcessActions.Of(e) == ProcessActions.Delay => new Delay(sim, key, Time("work", "workVaries"), FormulaTime("work"),
+                    allocation: TimeAllocations.Of(e)),
                 T.Process when ProcessActions.Of(e) == ProcessActions.DelayRelease => new Delay(sim, key, Time("work", "workVaries"), FormulaTime("work"),
-                    [new(resources[e["resource"].Text], ResourceFields.Units(e)), .. Additional()]),
+                    [new(resources[e["resource"].Text], ResourceFields.Units(e)), .. Additional()], TimeAllocations.Of(e)),
                 T.Process when e.Cyclic => new Process(sim,key,e.MemberIds.Select(id => resources[id]).ToArray(),Time("work","workVaries"),FormulaTime("work"),ProcessUse()),
                 T.Process => new Process(sim, key, resources[e["resource"].Text], Time("work", "workVaries"),FormulaTime("work"),ProcessUse()),
                 T.Seize => new Seize(sim,key,new(resources[e.Choice("resource")],ResourceFields.Units(e)),Priority(),LastInFirstOut()),
@@ -104,7 +105,8 @@ public static class Experiment
                 T.Buffer => new PartBuffer(sim, key, (int)e.Number("holds")),
                 T.Station => new Station(sim, key, new(Time("cycle", "cycleVaries"),
                     e.Breakdowns ? Seconds("breakdownEvery") : 0, e.Breakdowns ? Duration.Random(Seconds("repair")) : default,
-                    e.Changeovers ? (int)e.Number("changeoverEvery") : 0, e.Changeovers ? Time("changeover", "changeoverVaries") : default),FormulaTime("cycle")),
+                    e.Changeovers ? (int)e.Number("changeoverEvery") : 0, e.Changeovers ? Time("changeover", "changeoverVaries") : default,
+                    TimeAllocations.Of(e)),FormulaTime("cycle")),
                 _ => throw new InvalidOperationException($"No engine element for {e.Type}.")
             };
         }
@@ -265,7 +267,11 @@ public static class Experiment
             Estimate? Mean(Func<EntityFigures, double?> value) => left.Count == 0 ? null : Estimate.Of([.. left.Select(f => value(f)!.Value)]);
             return new(type, Estimate.Of([.. all.Select(f => (double)(f?.In ?? 0))]), Estimate.Of([.. all.Select(f => (double)(f?.Out ?? 0))]),
                 Estimate.Of([.. all.Select(f => f?.WorkInProcess ?? 0)]), Mean(f => f.Total.Mean), Mean(f => f.Working), Mean(f => f.Waiting), Mean(f => f.Blocked),
-                left.Count == 0 ? null : left.Min(f => f.Total.Minimum), left.Count == 0 ? null : left.Max(f => f.Total.Maximum));
+                left.Count == 0 ? null : left.Min(f => f.Total.Minimum), left.Count == 0 ? null : left.Max(f => f.Total.Maximum))
+            {
+                ValueAddedSeconds = Mean(f => f.Working - f.NonValueAdded), NonValueAddedSeconds = Mean(f => f.NonValueAdded), TransferSeconds = Mean(f => f.Transfer),
+                OtherSeconds = Mean(f => Math.Max(0, f.Total.Mean!.Value - f.Working!.Value - f.Waiting!.Value - f.Transfer!.Value - f.Blocked!.Value))
+            };
         }
         return [Of(null, r => r.AllParts), .. types.Any(t => t != "") ? types.Select(t => Of(t, r => r.EntityTypes.GetValueOrDefault(t))) : []];
     }
@@ -297,10 +303,11 @@ public static class Experiment
     }
 
     /// One repeat's entity statistics for one type, or for all parts, without the simulation.
-    private sealed record EntityFigures(long In, long Out, double WorkInProcess, Observations Total, double? Working, double? Waiting, double? Blocked)
+    private sealed record EntityFigures(long In, long Out, double WorkInProcess, Observations Total, double? Working, double? Waiting, double? Blocked,
+        double? NonValueAdded, double? Transfer)
     {
         public static EntityFigures Of(EntityTypeStatistics s) => new(s.In, s.Out, s.WorkInProcess.Mean, s.TotalSeconds,
-            s.WorkingSeconds.Mean, s.WaitingSeconds.Mean, s.BlockedSeconds.Mean);
+            s.WorkingSeconds.Mean, s.WaitingSeconds.Mean, s.BlockedSeconds.Mean, s.NonValueAddedSeconds.Mean, s.TransferSeconds.Mean);
     }
 
     /// What one repeat of the unchanged model showed.

@@ -101,7 +101,7 @@ internal static class WordSimulationReport
                                 [2160, 1200, 1200, 1200, 1200, 1200, 1200]));
                             body.Add(Paragraph(""));
                             body.Add(Table(scenario.Result.Entities.Select(Words.DescribeTimes).Prepend([.. Words.EntityTimeHeaders.Select(h => h.Replace('\n', ' '))]),
-                                [2160, 1440, 1440, 1440, 1440, 1440]));
+                                [1660, 1100, 1100, 1100, 1100, 1100, 1100, 1100]));
                         }
                     }
                     if (figures.Count > 0)
