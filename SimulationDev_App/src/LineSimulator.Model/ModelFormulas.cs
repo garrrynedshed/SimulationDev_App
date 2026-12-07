@@ -32,7 +32,8 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
             Parse(expression, null).Read;
     private static readonly Regex DottedOperator = new(@"\.(?:EQ|NE|LT|GT|LE|GE|AND|OR)\.", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private Expr Parse(string source, Func<double>? draw) =>
-        new Formula<Part>(source, name => Resolve(name, draw), draw, Utilization, Reference, (name, index) => Indexed(name, index, draw)).Parse();
+        new Formula<Part>(source, name => Resolve(name, draw), draw, Utilization, Reference, (name, index) => Indexed(name, index, draw),
+            (function, name) => SetBlock.Parse(SetBlock.Find(doc, function, name))).Parse();
 
     /// NQ, NR, MR and STATE read an element; NC, TAVG and TNUM read a statistic named by a Record element, and DAVG a
     /// time-persistent one named by a Statistic element.

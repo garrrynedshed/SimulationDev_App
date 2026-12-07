@@ -88,6 +88,7 @@ public static class Checker
             if (e.Type == ElementTypes.Statistic) StatisticBlock.Check(doc, e, formulas, faults);
             if (e.Type == ElementTypes.Failure) FailureBlock.Check(e, formulas, faults);
             if (e.Type == ElementTypes.StateSet) StateSetBlock.Check(e, faults);
+            if (e.Type == ElementTypes.Set) SetBlock.Check(doc, e, faults);
             if (e.Type is ElementTypes.Seize or ElementTypes.Process) StateSetBlock.CheckState(doc, e, faults);
             if (e.Type == ElementTypes.ReadWrite) ReadWriteBlock.Check(e, formulas, csvDirectory, faults);
             if (TransferBlocks.Uses(e)) TransferBlocks.Check(doc, e, formulas, faults);

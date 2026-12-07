@@ -47,7 +47,7 @@ public static class Experiment
             foreach (var resource in resources.Values)
                 hourly.Resources.Add(resource.Key, resource.MeasureByClockHour(clockStart));
         foreach (var element in structure.InOrder.Where(e => e.Type is not (T.Resource or T.Statistic or T.Failure or T.Sequence or T.Transporter or T.Conveyor
-                     or T.StateSet)))
+                     or T.StateSet or T.Set)))
         {
             var e = SavedDistributions.EffectiveElement(doc, element);
             string key = structure.KeyOf(e.Id);

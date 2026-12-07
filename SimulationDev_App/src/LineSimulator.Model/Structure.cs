@@ -89,6 +89,10 @@ public sealed class Structure
         foreach (var sequence in doc.Elements.Where(e => e.Type == ElementTypes.Sequence)
                      .OrderBy(e => Walk(e, []), StringComparer.Ordinal).ThenBy(e => e.Name.Trim(), StringComparer.OrdinalIgnoreCase))
             signature.Append(Walk(sequence, order)).Append("name:").Append(sequence.Name.Trim().ToUpperInvariant());
+        // Formulas name sets, and read their members by place.
+        foreach (var set in doc.Elements.Where(e => e.Type == ElementTypes.Set)
+                     .OrderBy(e => Walk(e, []), StringComparer.Ordinal).ThenBy(e => e.Name.Trim(), StringComparer.OrdinalIgnoreCase))
+            signature.Append(Walk(set, order)).Append("name:").Append(set.Name.Trim().ToUpperInvariant());
         // Locations that only a formula sends parts to.
         foreach (var location in doc.Elements.Where(e => ElementTypes.IsPlace(e.Type) && !order.Contains(e))
                      .OrderBy(e => Walk(e, []), StringComparer.Ordinal))

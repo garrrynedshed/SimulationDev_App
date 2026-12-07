@@ -23,6 +23,7 @@ internal sealed class Formula<T>
     private readonly Func<string,Expr?,Expr>? utilization;
     private readonly Func<string,string,Expr>? reference;
     private readonly Func<string,Expr[],Expr?>? indexed;
+    private readonly Func<string,string,string[]>? sets;
     private int index;
     private const string Dotted = "(?i:EQ|NE|LT|GT|LE|GE|AND|OR)";
     private static readonly Regex Lex = new($"""\G(?:\s+|"(?:[^"]|"")*"|\.{Dotted}\.|(?:[0-9]+(?:\.(?!{Dotted}\.)[0-9]*)?|\.[0-9]+)(?:[Ee][+-]?[0-9]+)?|[A-Za-z_][A-Za-z_0-9.]*|\*\*|==|&&|\|\||<=|>=|<>|!=|[=<>+*/(),-])""");
@@ -34,19 +35,23 @@ internal sealed class Formula<T>
     internal static readonly HashSet<string> RandomFunctions = ["PICK", "EXPONENTIAL", "UNIFORM", "NORMAL", "TRIANGULAR",
         "EXPO", "UNIF", "NORM", "TRIA", "ERLA", "GAMM", "BETA", "LOGN", "WEIB", "POIS", "DISC", "CONT", "JOHN"];
     /// Every function name, so that an array or expression cannot take one: Name(1) would mean two things.
-    internal static readonly HashSet<string> FunctionNames = new([.. RandomFunctions, .. ReferenceFunctions, "RESOURCEUTILIZATION", "COALESCE", "IF",
+    /// Arena's functions that read a set by place.
+    internal static readonly string[] SetFunctions = ["MEMBER", "NUMMEMBERS", "MEMIDX"];
+    internal static readonly HashSet<string> FunctionNames = new([.. RandomFunctions, .. ReferenceFunctions, .. SetFunctions, "RESOURCEUTILIZATION", "COALESCE", "IF",
         "MIN", "MAX", "MN", "MX", "MOD", "AMOD", "ROUND", "ROUNDUP", "ABS", "SQRT", "EP", "EXP", "LN", "LOG", "AINT", "ANINT",
         "SIN", "COS", "TAN", "ASIN", "ACOS", "ATAN", "HSIN", "HCOS", "HTAN"], StringComparer.OrdinalIgnoreCase);
 
     /// <param name="indexed">Reads one value of an array, such as Demand(2), or null when the name is not an array.</param>
+    /// <param name="sets">The members of the set a function names, given the function and the set's name.</param>
     public Formula(string source, Func<string, Expr> resolve, Func<double>? draw, Func<string,Expr?,Expr>? utilization = null,
-        Func<string,string,Expr>? reference = null, Func<string,Expr[],Expr?>? indexed = null)
+        Func<string,string,Expr>? reference = null, Func<string,Expr[],Expr?>? indexed = null, Func<string,string,string[]>? sets = null)
     {
         this.resolve = resolve;
         this.draw = draw;
         this.utilization = utilization;
         this.reference = reference;
         this.indexed = indexed;
+        this.sets = sets;
         var words = new List<string>();
         int end = 0;
         foreach (Match m in Lex.Matches(source))
@@ -147,6 +152,7 @@ internal sealed class Formula<T>
             Expect(")");
             return utilization(resource, hour);
         }
+        if (sets != null && SetFunctions.Contains(token.ToUpperInvariant())) return SetFunction(token.ToUpperInvariant());
         if (reference != null && ReferenceFunctions.Contains(token.ToUpperInvariant()))
         {
             if (Peek is "" or ")" || !(Peek.StartsWith('"') || char.IsLetter(Peek[0]) || Peek[0] == '_'))
@@ -161,6 +167,54 @@ internal sealed class Formula<T>
             while (true) { args.Add(Expression(1)); if (Peek != ",") break; index++; }
         Expect(")");
         return indexed?.Invoke(token, [.. args]) ?? Function(token.ToUpperInvariant(), [.. args]);
+    }
+    /// Arena's MEMBER(Set, place), NUMMEMBERS(Set) and MEMIDX(Set, name). A member is a name, so MEMBER gives text where
+    /// Arena gives a number; MEMIDX gives 0 for a name that is not in the set.
+    private Expr SetFunction(string function)
+    {
+        if (Peek is "" or ")" || !(Peek.StartsWith('"') || char.IsLetter(Peek[0]) || Peek[0] == '_'))
+            throw new FormatException($"{function} expects the name of a Set, such as "
+                + function switch { "MEMBER" => "MEMBER(Cells, 2).", "NUMMEMBERS" => "NUMMEMBERS(Cells).", _ => "MEMIDX(Cells, Entity.Station)." });
+        string name = Peek.StartsWith('"') ? Peek[1..^1].Replace("\"\"", "\"") : Peek;
+        index++;
+        string[] members = sets!(function, name);
+        if (function == "NUMMEMBERS")
+        {
+            Expect(")");
+            return new(false, _ => (double)members.Length) { Constant = members.Length };
+        }
+        Expect(",");
+        if (function == "MEMBER")
+        {
+            var place = Expression(1);
+            Numeric(place);
+            Expect(")");
+            string Member(double value)
+            {
+                double n = Math.Truncate(value);
+                return n >= 1 && n <= members.Length ? members[(int)n - 1]
+                    : throw new FormatException($"MEMBER({name}, {n.ToString(CultureInfo.InvariantCulture)}): {name} has "
+                        + (members.Length switch { 0 => "no members.", 1 => "1 member.", var count => $"members 1 to {count}." }));
+            }
+            // A place written as a number is checked now, so the problem shows before the run.
+            if (place.Constant is double constant) Member(constant);
+            return new(true, c => Member(place.Number(c)));
+        }
+        int start = index;
+        Expr member;
+        try { member = Expression(1); }
+        catch (FormatException) when (start + 1 < tokens.Length && tokens[start] is [var first, ..] && (char.IsLetter(first) || first == '_')
+            && tokens[start + 1] == ")" && members.Contains(tokens[start], StringComparer.OrdinalIgnoreCase))
+        {
+            throw new FormatException($"MEMIDX({name}, {tokens[start]}): write the member's name in quotes, as \"{tokens[start]}\".");
+        }
+        if (!member.Text) throw new FormatException($"MEMIDX({name}, ...) expects a name, as text, such as Entity.Station or \"Lathe\".");
+        Expect(")");
+        return new(false, c =>
+        {
+            string text = member.String(c).Trim();
+            return (double)(Array.FindIndex(members, m => m.Equals(text, StringComparison.OrdinalIgnoreCase)) + 1);
+        });
     }
     private static void Numeric(params Expr[] values)
     {

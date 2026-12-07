@@ -35,7 +35,7 @@ In the application:
 | Queue | "Queue order" on each Process and Seize | First in first out, last in first out, or by a priority formula. Parts waiting for one resource at several elements share its queue, in priority order. |
 | Resource | Resource | Capacity is "How many". Based on Schedule is "Daily staffing shifts". A resource's failures are Failure elements. StateSet Name is "State set". |
 | Schedule | On the element that uses it | Arrival rates by time of day on a Create, and staffing shifts on a Resource. |
-| Set | A set of resources on a Process | Its members are listed in order on the Process. Each member has one unit. |
+| Set | A set of resources on a Process, or a Set | Type Resource is a set of resources on a Process: its members are listed in order on the Process, and each has one unit. Type Entity Type is a Set of names, such as the entity types an Assign gives with MEMBER. Types Counter, Tally and Entity Picture are not offered. |
 | Attribute, Variable | "Model names" in Run settings | One per line, such as `attribute Weight number` or `variable Count number = 0`. Text values are declared with `text`. Rows, or rows and columns, after the name make an array: `variable Demand(3) number = 10, 20, 30`, or `variable Rates(2, 3) number = 1, 2, 3; 4, 5, 6` with a semicolon after each row. One starting value can stand for all of them. Formulas read `Demand(2)` and `Rates(1, 3)`, counting from 1; a fraction is cut off. Each repeat starts again from the starting values, as Arena's Clear Option System does. |
 
 ## Advanced Process
@@ -60,6 +60,7 @@ In the application:
 |---|---|---|
 | Storage | The storage named on a Store | A storage exists when a Store names it. |
 | StateSet | StateSet | Its states, one per line. AutoState is written after the name, such as `Waiting = Idle`, to name one of the states every resource has: Idle, Busy, Inactive or Failed. A Resource names the set it uses. STATE gives a state of its own, which a Seize or Process puts the resource in, as its place in the set, counting from 1; idle, busy, inactive and failed keep -1 to -4, under the set's names. A frequency of STATE lists the set's states in its order, then those it does not name. The resource stays in the state while any part holds it, until the last part to take it names another; it is idle again when all its units are free. |
+| Advanced Set | Set | Set Type Other is a Set whose members are "Names": any names, one per line. A Set whose members are "Locations" lists Locations or Enters, and a Route, a Transport, a Convey or a Leave can send each part to one of them by formula, such as `MEMBER(Cells, Which)` for an attribute Which. Arena makes such a set with a Station or an Enter of Station Type Set. Set Types Queue and Storage are not offered. |
 | Expression | `expression` in "Model names", in Run settings | Such as `expression Work = TRIA(5, 8, 12)`, or an array such as `expression TypeTime(3) = 10, EXPO(4), 5`, which formulas read as `TypeTime(2)`. An expression is worked out each time it is used, with the random numbers of the element that uses it: naming it gives the same run as writing its formula in place. An expression can use others, but not itself. It is a number or text, as its formula is. |
 
 ## Advanced Transfer
@@ -158,6 +159,7 @@ Every scenario uses the run settings' repeats and seed, so each repeat draws the
 | Variables | TNOW, NREP, MREP, TFIN, J, and the resource states IDLE_RES, BUSY_RES, INACTIVE_RES and FAILED_RES. |
 | Entity attributes | Entity.SerialNumber, Entity.CreateTime, Entity.WaitTime, Entity.Type, Entity.Sequence, Entity.Jobstep and Entity.Station. |
 | Functions that name an element | NQ, NR, MR, NC, NE, NT, MT, NEC, NEA, LEC, TAVG, TNUM, DAVG and STATE, and NSTO, which names a storage. Arena's `NQ(Inspect.Queue)` also works, as `NQ(Inspect)`. STATE gives a state of the resource's state set as its place in the set. |
+| Set functions | MEMBER, NUMMEMBERS and MEMIDX, which name a Set. `MEMBER(Cells, 2)` gives the name of the second member, where Arena gives a number. A place is cut to a whole number, as for arrays, and a place outside the set stops the run. `MEMIDX(Cells, Entity.Station)` takes a name as text, such as Entity.Station or `"Lathe"`, and gives 0 for a name that is not in the set. |
 
 The application adds IF(condition, then, else), COALESCE, ROUND, ROUNDUP, PICK and ResourceUtilization. It also has the part values PartNumber, LineEntry, ElapsedInLine, WaitingTime, WorkingTime and BlockedTime, Clock.Hour and Clock.Shift, and element values such as `Paint.Count` and `Staff.Busy`.
 
@@ -165,14 +167,14 @@ A formula with a name or function the application does not know is refused befor
 
 ## Not in the application yet
 
-- **Advanced Process:** the Advanced Set data module; storage sets, and storages named by an attribute or an expression; a StateSet state tied to a failure, a resource's Initial State, and setting a state with an Assign.
-- **Advanced Transfer:** Allocate, Move, Halt and Activate; guided transporters, and units that start at different locations; Entity.CurrentStation and Entity.PlannedStation; station sets; and Activity Areas. Travel covers a timed move between elements in the meantime.
+- **Advanced Process:** queue and storage sets, and storages named by an attribute or an expression; a StateSet state tied to a failure, a resource's Initial State, and setting a state with an Assign.
+- **Advanced Transfer:** Allocate, Move, Halt and Activate; guided transporters, and units that start at different locations; Entity.CurrentStation and Entity.PlannedStation; one Station or Enter that stands for each station of a set; and Activity Areas. Travel covers a timed move between elements in the meantime.
 - **Module options:**
   - Process: the Specific Member, Largest Remaining Capacity and Smallest Number Busy selection rules.
   - Separate: Percent Cost to Duplicates, and Take Specific Representative Values.
   - Record: Entity Statistics, and Record into Set.
   - ReadWrite: Write to File, Excel and Access files, the keyboard and the screen.
   - Assign: Entity Picture.
-- **Data:** sets other than resource sets, costs, entity pictures, and a variable's Clear Option and Report Statistics. A Statistic collects a variable's average over time.
+- **Data:** counter, tally and entity picture sets, costs, entity pictures, and a variable's Clear Option and Report Statistics. A Statistic collects a variable's average over time.
 - **Analysis:** the Input Analyzer's Johnson fit, and a choice of the number of intervals. The Output Analyzer's data files, batch means, plots, and its variance tests on screen. A number of repeats for each scenario, and the Process Analyzer's charts.
 - **Expressions:** the stream argument, and Arena's other variables and functions, such as EntitiesWIP, the conveyor variables ICS and CLA, and the module counters such as `Process 1.NumberIn`.

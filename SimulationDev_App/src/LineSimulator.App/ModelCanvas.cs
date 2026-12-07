@@ -410,6 +410,7 @@ public sealed class ModelCanvas : FrameworkElement
             ElementTypes.Statistic => StatisticBlock.Summary(e),
             ElementTypes.Failure => FailureBlock.Summary(e),
             ElementTypes.StateSet => StateSetBlock.Summary(e),
+            ElementTypes.Set => SetBlock.Summary(e),
             ElementTypes.ReadWrite => ReadWriteBlock.Summary(e),
             ElementTypes.Record => e.Choice("recordType") switch { "count" => "Count", "interval" => "Time interval", "between" => "Time between", _ => "Expression" },
             _ => Show("holds", "parts")

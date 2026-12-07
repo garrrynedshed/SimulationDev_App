@@ -46,7 +46,7 @@ public static class ElementTypes
         Location = "location", Route = "route", PickStation = "pickStation", Sequence = "sequence", Enter = "enter", Leave = "leave",
         Transporter = "transporter", Request = "request", Transport = "transport", Free = "free",
         Conveyor = "conveyor", Access = "access", Convey = "convey", Exit = "exit", StartConveyor = "startConveyor", StopConveyor = "stopConveyor",
-        Store = "store", Unstore = "unstore", AdjustVariable = "adjustVariable", StateSet = "stateSet";
+        Store = "store", Unstore = "unstore", AdjustVariable = "adjustVariable", StateSet = "stateSet", Set = "set";
     public const string Same = "same", Random = "random", Always = "always", Output = "output", Scrap = "scrap", Neither = "neither";
 
     public static readonly IReadOnlyDictionary<string, double> SecondsPerUnit =
@@ -274,6 +274,7 @@ public static class ElementTypes
         },
         FailureBlock.Type,
         StateSetBlock.Type,
+        SetBlock.Type,
         new(Station, "Station", "Production", "A machine that works on one part at a time. It stops when the next element is full.",
             "M2 17.5h16M4.5 17V7h11v10M8 7V3h4v4M8 11.5h4")
         {
