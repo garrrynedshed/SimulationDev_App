@@ -291,6 +291,60 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
         };
     }
 
+    /// Arena's Create by expression: the time to the next arrival, in seconds, worked out again before each arrival.
+    public Func<long> ArrivalGap(Element create, string key, double factor)
+    {
+        var interval = create["interval"];
+        if (interval.Unit is not ("s" or "")) throw new FormatException("Enter the time between arrivals as a formula in seconds.");
+        var gap = Numeric($"{create.DisplayName}, time between arrivals", interval.Show(CultureInfo.InvariantCulture), key);
+        var none = new Part();
+        int zeros = 0;
+        return () =>
+        {
+            double seconds = gap(none) * factor;
+            if (!(seconds >= 0)) throw new FormatException($"{create.DisplayName}: the time between arrivals came out as {seconds} s. It must be 0 s or more.");
+            if (seconds >= (long.MaxValue - sim.Now) / 1e6) throw new FormatException($"{create.DisplayName}: the time between arrivals, {seconds} s, is beyond the simulation clock.");
+            long delay = Simulation.ToMicroseconds(seconds);
+            // Parts would otherwise keep arriving without time passing.
+            if (delay > 0) zeros = 0;
+            else if (++zeros == ZeroGapsInARow)
+                throw new FormatException($"{create.DisplayName}: the time between arrivals came out as 0 s {ZeroGapsInARow:N0} times in a row, so time would never pass.");
+            return delay;
+        };
+    }
+    private const int ZeroGapsInARow = 10_000;
+
+    /// Arena's "Entities per Arrival", worked out at each arrival. A fraction is cut off. Null for one part each time.
+    public Func<int>? PerArrival(Element create, string key)
+    {
+        if (create[CreateArrivals.PerArrival].IsBlank) return null;
+        var count = Numeric($"{create.DisplayName}, parts per arrival", create[CreateArrivals.PerArrival].Show(CultureInfo.InvariantCulture),
+            key + "/" + CreateArrivals.PerArrival);
+        var none = new Part();
+        return () =>
+        {
+            double n = Math.Truncate(count(none));
+            return n is >= 0 and <= 1_000_000 ? (int)n
+                : throw new FormatException($"{create.DisplayName}: the number of parts per arrival must be from 0 to 1,000,000, not {n}.");
+        };
+    }
+
+    /// Arena's "Max Arrivals", worked out before each arrival, so that a variable can end the arrivals. A fraction is cut
+    /// off. Null for no limit.
+    public Func<long>? MaxArrivals(Element create, string key)
+    {
+        if (CreateArrivals.Unlimited(create)) return null;
+        var most = Numeric($"{create.DisplayName}, most arrivals", create[CreateArrivals.Max].Show(CultureInfo.InvariantCulture),
+            key + "/" + CreateArrivals.Max);
+        var none = new Part();
+        return () =>
+        {
+            double n = Math.Truncate(most(none));
+            return n >= long.MaxValue ? long.MaxValue : n >= 0 ? (long)n
+                : throw new FormatException($"{create.DisplayName}: the most arrivals must be 0 or more, not {n}.");
+        };
+    }
+
     public Action<Part>? ServiceStart(Element element)
     {
         string name = element.Choice("startTimeAttribute").Trim();

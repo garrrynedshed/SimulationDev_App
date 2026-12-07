@@ -222,16 +222,29 @@ public sealed class PropertiesPanel : ScrollViewer
             return;
         }
         bool arrivalDistribution = f.Key == "interval" && workspace.Doc.Find(id)?.Choice("arrivals") == "distribution";
-        bool formula = arrivalDistribution || workspace.Doc.Find(id)?.Choice(f.Key+"Varies") == "formula";
+        bool arrivalFormula = f.Key == "interval" && workspace.Doc.Find(id)?.Choice("arrivals") == CreateArrivals.Formula;
+        bool formula = arrivalDistribution || arrivalFormula || workspace.Doc.Find(id)?.Choice(f.Key+"Varies") == "formula";
         if (f.Kind == FieldKind.Script || formula)
         {
             var script = TextField(f.Key, value.Show(CultureInfo.InvariantCulture), 218, 32000,
                 t => workspace.Editor.SetValue(id,f.Key,new(null,t,formula ? "s" : "")));
-            script.AcceptsReturn = !formula && f.Key is not ("csvFile" or "scheduleClockStart");
+            script.AcceptsReturn = !formula && f.Key is not ("csvFile" or "scheduleClockStart" or "statistic" or "value" or "expression" or "since"
+                or "copies" or "batchBy" or "batchEntityType" or CreateArrivals.PerArrival or CreateArrivals.Max or CreateArrivals.EntityType);
             script.MinHeight = script.AcceptsReturn ? 80 : 28;
             script.TextWrapping = TextWrapping.Wrap;
-            AddInput(panel,f.Key,arrivalDistribution ? "Interarrival distribution (s)" : formula ? f.Label+" formula (s)" : f.Label,script);
+            AddInput(panel,f.Key,arrivalDistribution ? "Interarrival distribution (s)" : arrivalFormula ? "Time between arrivals, formula (s)"
+                : formula ? f.Label+" formula (s)" : f.Label,script);
             if (arrivalDistribution) return;
+            if (f.Key == CreateArrivals.ScheduleField)
+            {
+                panel.Children.Add(Ui.Say("One period per line, for example 08:00-12:00 30 for 30 arrivals an hour, or 22:00-06:00 5. Periods that overlap add up, and there are no arrivals outside them. Every day is the same, starting from the clock time in Run settings.",12,Ui.Muted));
+                return;
+            }
+            if (f.Key is CreateArrivals.EntityType or "batchEntityType")
+            {
+                panel.Children.Add(Ui.Say("Plain text, such as Rush. Formulas read it as Entity.Type.",12,Ui.Muted));
+                return;
+            }
             if (f.Key == "staffingSchedule")
             {
                 panel.Children.Add(Ui.Say("One shift per line, for example 07:00-15:00 3 or 23:00-07:00 2. Overlaps add to always-available units. Work already underway keeps its units until it finishes.",12,Ui.Muted));

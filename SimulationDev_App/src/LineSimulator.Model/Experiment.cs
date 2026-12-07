@@ -50,6 +50,8 @@ public static class Experiment
             ProcessOptions ProcessUse() => new(e.Cyclic ? 1 : ResourceFields.Units(e),
                 [.. ResourceFields.AdditionalRequests(e).Select(r => new ResourceDemand(resources[r.Id], r.Units))],
                 Priority(),e.Choice("preemption") == "interrupt",e.Choice("interruptible") == "yes",formulas.ServiceStart(e));
+            CreateOptions CreateUse() => new(e.Choice(CreateArrivals.EntityType).Trim(),
+                e.Choice("arrivals") == T.Always ? null : formulas.PerArrival(e, key), formulas.MaxArrivals(e, key));
             nodes[e.Id] = e.Type switch
             {
                 CollectionBlock.Key => new Assign(sim, key, (recording?.Observe(e, sim, formulas) + hourly?.Observe(e,key,sim,formulas,clockStart)) ?? (_ => { })),
@@ -62,8 +64,13 @@ public static class Experiment
                 T.Separate when e.Choice("separateType") == "split" => new Separate(sim, key, e.Choice("memberValues") == "take"),
                 T.Separate => new Separate(sim, key, formulas.Copies(e, key)),
                 T.Create when e.Choice("arrivals") == "distribution" => new Create(sim,key,null,e.Choice("firstArrival") == "zero",
-                    TimeFit.ParseArrival(e["interval"],Factor("interval")).ArrivalClock(sim,key,e.DisplayName,Factor("interval"))),
-                T.Create => new Create(sim, key, e.Choice("arrivals") == T.Always ? null : Duration.Random(Seconds("interval")), e.Choice("firstArrival") == "zero"),
+                    TimeFit.ParseArrival(e["interval"],Factor("interval")).ArrivalClock(sim,key,e.DisplayName,Factor("interval")),CreateUse()),
+                T.Create when e.Choice("arrivals") == CreateArrivals.Formula => new Create(sim, key, null, e.Choice("firstArrival") == "zero",
+                    formulas.ArrivalGap(e, key, Factor("interval")), CreateUse()),
+                T.Create when e.Choice("arrivals") == CreateArrivals.Schedule => new Create(sim, key, null, false,
+                    CreateArrivals.Gaps(sim, key, CreateArrivals.PerHourByMinute(e), clockStart, Factor("interval")), CreateUse()),
+                T.Create => new Create(sim, key, e.Choice("arrivals") == T.Always ? null : Duration.Random(Seconds("interval")), e.Choice("firstArrival") == "zero",
+                    null, CreateUse()),
                 T.Process when e.Cyclic => new Process(sim,key,e.MemberIds.Select(id => resources[id]).ToArray(),Time("work","workVaries"),FormulaTime("work"),ProcessUse()),
                 T.Process => new Process(sim, key, resources[e["resource"].Text], Time("work", "workVaries"),FormulaTime("work"),ProcessUse()),
                 T.Seize => new Seize(sim,key,new(resources[e.Choice("resource")],ResourceFields.Units(e)),Priority()),

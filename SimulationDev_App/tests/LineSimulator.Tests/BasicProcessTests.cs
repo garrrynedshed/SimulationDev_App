@@ -15,6 +15,15 @@ internal static class BasicProcessTests
         Record();
         Check.Title("Basic Process: Batch and Separate");
         BatchAndSeparate();
+        Check.Title("Basic Process: Create options");
+        CreateOptions();
+    }
+
+    /// Notes each part as it is made.
+    private sealed class Arrivals : ISimulationListener
+    {
+        public readonly List<(long Microseconds, string Type)> Made = [];
+        public void PartCreated(Part part, Element at, long microseconds) => Made.Add((microseconds, part.EntityType));
     }
 
     private static string Output(ModelTests.Builder b, string name) => b.Add("dispose", name, ("countAs", "output", ""));
@@ -330,5 +339,161 @@ internal static class BasicProcessTests
         b.Line(create, seize, batch, Output(b, "Done"));
         problem = Check.Throws<RunProblemException>(() => Experiment.Run(b.Doc(1, 0, 1)));
         Check.That("A part cannot end in a batch while holding a resource", problem?.Message.Contains("still holding a resource") == true, problem?.Message ?? "no problem");
+    }
+
+    private static bool Near(string what, double expected, double actual, double tolerance) =>
+        Check.That(what, Math.Abs(actual - expected) <= tolerance, $"expected {expected} +/-{tolerance}; actual {actual}");
+
+    private static void CreateOptions()
+    {
+        // Entity type and parts per arrival: an arrival every minute, three parts each.
+        var b = new ModelTests.Builder();
+        string create = b.Add("create", "Orders", ("arrivals", "distribution", ""), ("interval", 60, "s"));
+        b.Editor.SetValue(create, CreateArrivals.EntityType, Value.Choice("Rush"));
+        b.Editor.SetValue(create, CreateArrivals.PerArrival, Value.Choice("3"));
+        b.Line(create, Output(b, "Done"));
+        b.Editor.SetValue(Editor.SettingsId, "declarations", Value.Choice("variable Limit number = 7"));
+        var doc = b.Doc(1, 0, 1);
+        Ready(doc, "Model with an entity type and parts per arrival is ready");
+        var reopened = ModelFile.Read(ModelFile.Write(doc));
+        Check.That("Create options survive saving and opening", reopened.Find(create)!.Choice(CreateArrivals.PerArrival) == "3"
+            && reopened.Find(create)!.Choice(CreateArrivals.EntityType) == "Rush" && new Structure(reopened).Signature == new Structure(doc).Signature);
+        var made = new Arrivals();
+        var sim = Experiment.Build(doc, 0, made);
+        sim.Run(0, 3600);
+        var source = (Create)sim[new Structure(doc).KeyOf(create)];
+        Check.That("Three parts come at each arrival", source.Arrivals == 60 && sim.Created == 180, $"{source.Arrivals} arrivals, {sim.Created} parts");
+        Check.That("Its parts take the Create's entity type", made.Made.Count == 180 && made.Made.All(m => m.Type == "Rush"));
+
+        foreach (var (most, parts) in new[] { ("25", 75L), ("Limit", 21L), ("Infinite", 180L), ("0", 0L) })
+        {
+            b.Editor.SetValue(create, CreateArrivals.Max, Value.Choice(most));
+            doc = b.Doc(1, 0, 1);
+            sim = Experiment.Build(doc, 0);
+            sim.Run(0, 3600);
+            Check.That($"Stop after {most} arrivals", Checker.Check(doc).Count == 0 && sim.Created == parts, $"{sim.Created} parts");
+        }
+        b.Editor.SetValue(create, CreateArrivals.Max, Value.Choice("-1"));
+        var problem = Check.Throws<RunProblemException>(() => Experiment.Run(b.Doc(1, 0, 1)));
+        Check.That("A negative limit stops the run with a clear message", problem?.Message.Contains("the most arrivals must be 0 or more") == true, problem?.Message ?? "no problem");
+        b.Editor.SetValue(create, CreateArrivals.Max, Value.Blank);
+
+        b.Editor.SetValue(create, CreateArrivals.PerArrival, Value.Choice("DISC(0.5, 1, 1.0, 2)"));
+        sim = Experiment.Build(b.Doc(100, 0, 1), 0);
+        sim.Run(0, 100 * 3600);
+        Near("Parts per arrival is a formula, worked out at each arrival: 1 or 2 parts, 1.5 on average", 9000, sim.Created, 200);
+        b.Editor.SetValue(create, CreateArrivals.PerArrival, Value.Choice("Lots"));
+        Check.That("An unknown name in parts per arrival is refused", Checker.Check(b.Editor.Doc).Any(p => p.Faults.Any(f => f.Field == CreateArrivals.PerArrival)));
+        b.Editor.SetValue(create, CreateArrivals.PerArrival, Value.Choice("-2"));
+        problem = Check.Throws<RunProblemException>(() => Experiment.Run(b.Doc(1, 0, 1)));
+        Check.That("A negative number of parts stops the run", problem?.Message.Contains("must be from 0 to 1,000,000") == true, problem?.Message ?? "no problem");
+        b.Editor.SetValue(create, CreateArrivals.EntityType, Value.Choice("\"Rush\""));
+        Check.That("An entity type in quotes is refused", Checker.Check(b.Editor.Doc).Any(p => p.Faults.Any(f => f.Field == CreateArrivals.EntityType && f.Fix.Contains("without quotes"))));
+
+        b = new ModelTests.Builder();
+        create = b.Add("create", "In", ("arrivals", "random", ""), ("interval", 1, "min"));
+        b.Line(create, Output(b, "Out"));
+        string text = ModelFile.Write(b.Doc(1, 0, 1));
+        Check.That("A Create that does not use the options saves without them", new[] { CreateArrivals.PerArrival, CreateArrivals.Max,
+            CreateArrivals.EntityType, CreateArrivals.ScheduleField }.All(key => !text.Contains($"\"{key}\"")));
+
+        // An always-available Create with a limit makes that many parts, even with nothing to hold them back.
+        b = new ModelTests.Builder();
+        create = b.Add("create", "Jobs");
+        string pool = b.Add("resource", "Fitter", ("count", 1, ""));
+        string fit = b.Add("process", "Fit", ("resource", pool, ""), ("work", 1, "min"));
+        b.Line(create, fit, Output(b, "Fitted"));
+        Check.That("Without a limit, an endless supply of parts is refused", Checker.Check(b.Editor.Doc).Any(p => p.Faults.Any(f => f.Field == "arrivals")));
+        b.Editor.SetValue(create, CreateArrivals.Max, Value.Choice("30"));
+        doc = b.Doc(1, 0, 1);
+        Ready(doc, "With a limit of 30, the jobs may all come at once");
+        sim = Experiment.Build(doc, 0);
+        sim.Run(0, 3600);
+        Check.That("Thirty jobs wait at the start and are done within the hour", sim.Created == 30 && sim.Disposed == 30, $"{sim.Created} made, {sim.Disposed} done");
+
+        // Arrivals by formula, worked out again before each arrival.
+        b = new ModelTests.Builder();
+        create = b.Add("create", "Calls", ("arrivals", CreateArrivals.Formula, ""));
+        b.Editor.SetValue(create, "interval", new Value(null, "IF(TNOW < 3600, 60, 600)", "s"));
+        b.Line(create, Output(b, "Answered"));
+        doc = b.Doc(2, 0, 1);
+        Ready(doc, "Model with arrivals by formula is ready");
+        sim = Experiment.Build(doc, 0);
+        sim.Run(0, 7200);
+        Check.Same("The formula is worked out before each arrival: 60 calls in the first hour, 6 in the second", 66L, sim.Created);
+        b.Editor.SetValue(create, "interval", new Value(null, "UNIF(30, 90)", "s"));
+        sim = Experiment.Build(b.Doc(1000, 0, 1), 0);
+        sim.Run(0, 1000 * 3600);
+        Near("UNIF(30, 90) between arrivals gives one a minute", 60_000, sim.Created, 400);
+        b.Editor.SetValue(create, "interval", new Value(5, "", "min"));
+        Check.That("A formula must be in seconds", Checker.Check(b.Editor.Doc).Any(p => p.Faults.Any(f => f.Field == "interval" && f.Fix.Contains("in seconds"))));
+        b.Editor.SetValue(create, "interval", Value.Blank with { Unit = "s" });
+        Check.That("A blank formula is asked for", Checker.Check(b.Editor.Doc).Any(p => p.Faults.Any(f => f.Field == "interval" && f.Missing)));
+        foreach (var (formula, says) in new[] { ("-5", "must be 0 s or more"), ("0", "times in a row") })
+        {
+            b.Editor.SetValue(create, "interval", new Value(null, formula, "s"));
+            problem = Check.Throws<RunProblemException>(() => Experiment.Run(b.Doc(1, 0, 1)));
+            Check.That($"A time between arrivals of {formula} s stops the run", problem?.Message.Contains(says) == true, problem?.Message ?? "no problem");
+        }
+
+        // Arrivals by schedule: at random, 60 an hour in the morning and 30 in the afternoon, every day.
+        b = new ModelTests.Builder();
+        create = b.Add("create", "Visitors", ("arrivals", CreateArrivals.Schedule, ""));
+        b.Editor.SetValue(create, CreateArrivals.ScheduleField, Value.Choice("08:00-12:00 60\n13:00-17:00 30"));
+        b.Line(create, Output(b, "Seen"));
+        doc = b.Doc(240, 0, 1);
+        Ready(doc, "Model with arrivals by schedule is ready");
+        Check.That("A schedule hides the time between arrivals and the first arrival", !doc.Find(create)!.ShownFields.Any(f => f.Key is "interval" or "firstArrival"));
+        made = new Arrivals();
+        sim = Experiment.Build(doc, 0, made);
+        sim.Run(0, 240 * 3600);
+        static double Hour(long microseconds, double start = 0) => (microseconds / 3.6e9 + start) % 24;
+        int morning = made.Made.Count(m => Hour(m.Microseconds) is >= 8 and < 12), afternoon = made.Made.Count(m => Hour(m.Microseconds) is >= 13 and < 17);
+        Check.That("No one arrives outside the periods", morning + afternoon == made.Made.Count, $"{made.Made.Count - morning - afternoon} outside");
+        Near("60 an hour in the morning, over ten days", 2400, morning, 200);
+        Near("30 an hour in the afternoon", 1200, afternoon, 140);
+
+        b.Editor.SetValue(Editor.SettingsId, "scheduleClockStart", Value.Choice("06:00"));
+        made = new Arrivals();
+        sim = Experiment.Build(b.Doc(240, 0, 1), 0, made);
+        sim.Run(0, 240 * 3600);
+        Check.That("The schedule follows the clock time at which the run starts: nobody before 08:00, two hours in",
+            made.Made.Count > 0 && made.Made[0].Microseconds >= 7_200_000_000 && made.Made.All(m => Hour(m.Microseconds, 6) is >= 8 and < 12 or >= 13 and < 17));
+        b.Editor.SetValue(Editor.SettingsId, "scheduleClockStart", Value.Blank);
+
+        b.Editor.SetValue(create, CreateArrivals.ScheduleField, Value.Choice("22:00-02:00 10"));
+        made = new Arrivals();
+        sim = Experiment.Build(b.Doc(240, 0, 1), 0, made);
+        sim.Run(0, 240 * 3600);
+        Check.That("A period may cross midnight", made.Made.All(m => Hour(m.Microseconds) is >= 22 or < 2));
+        Near("10 an hour for four hours a night", 400, made.Made.Count, 80);
+
+        b.Editor.SetValue(create, CreateArrivals.ScheduleField, Value.Choice("00:00-24:00 60"));
+        made = new Arrivals();
+        sim = Experiment.Build(b.Doc(100, 0, 1), 0, made);
+        sim.Run(0, 100 * 3600);
+        var gaps = made.Made.Zip(made.Made.Skip(1), (a, c) => (c.Microseconds - a.Microseconds) / 1e6).ToList();
+        double mean = gaps.Average(), spread = Math.Sqrt(gaps.Sum(g => (g - mean) * (g - mean)) / (gaps.Count - 1));
+        Check.That("A steady rate gives exponential gaps: mean and standard deviation both 60 s", Math.Abs(mean - 60) < 3 && Math.Abs(spread - 60) < 4,
+            $"mean {mean:0.0} s, standard deviation {spread:0.0} s");
+
+        foreach (var (lines, says) in new[] { ("8-12 60", "Line 1"), ("08:00-12:00 lots", "Line 1"), ("08:00-12:00 20\n09:00-09:00 5", "Line 2"),
+            ("08:00-12:00 0", "at least one period"), ("25:00-26:00 5", "HH:mm"), ("08:00-12:00 2000000", "at most 1,000,000") })
+        {
+            b.Editor.SetValue(create, CreateArrivals.ScheduleField, Value.Choice(lines));
+            Check.That($"Schedule \"{lines.Replace('\n', ',')}\" is refused",
+                Checker.Check(b.Editor.Doc).Any(p => p.Faults.Any(f => f.Field == CreateArrivals.ScheduleField && f.Fix.Contains(says))));
+        }
+        b.Editor.SetValue(create, CreateArrivals.ScheduleField, Value.Blank);
+        Check.That("A blank schedule is asked for", Checker.Check(b.Editor.Doc).Any(p => p.Faults.Any(f => f.Field == CreateArrivals.ScheduleField && f.Missing)));
+
+        // Faster arrivals are tested as a way to raise output, as for other random arrivals.
+        b = new ModelTests.Builder();
+        create = b.Add("create", "Orders", ("arrivals", CreateArrivals.Schedule, ""));
+        b.Editor.SetValue(create, CreateArrivals.ScheduleField, Value.Choice("00:00-24:00 30"));
+        pool = b.Add("resource", "Packer", ("count", 1, ""));
+        b.Line(create, b.Add("process", "Pack", ("resource", pool, ""), ("work", 1, "min")), Output(b, "Packed"));
+        var result = Experiment.Run(b.Doc(200, 0, 5));
+        Check.That("Arrivals by schedule can limit output", result.IsClear && result.Limiting.Single() == Experiment.Arrivals, string.Join(", ", result.Limiting));
     }
 }

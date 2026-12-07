@@ -68,10 +68,22 @@ public static class ElementTypes
             Fields = [
                 new("arrivals", "Parts arrive", FieldKind.Choice) { Options = [new(Always, "Always available"),
                     new(Random, "At random times", "Many short gaps and a few long ones (exponential)."), new("distribution","Specified distribution","Enter a constant, EXPONENTIAL(mean), UNIFORM(min,max) or TRIANGULAR(min,mode,max), in seconds."),
-                    new(SavedDistributions.Mode,"Saved distribution")] },
-                new("firstArrival","First arrival",FieldKind.Choice) { Options = [new("interval","After the first interval"),new("zero","At time zero")], Shown = e => e.Choice("arrivals") != Always },
-                Time("interval", "One part every", "min", "on average", e => e.Choice("arrivals") != Always && !SavedDistributions.IsActive(e)),
-                Distribution("Interarrival distribution")]
+                    new(SavedDistributions.Mode,"Saved distribution"),
+                    new(CreateArrivals.Formula, "Formula (seconds)", "Worked out again before each arrival, such as NORM(60, 10) or 30 + EXPO(20)."),
+                    new(CreateArrivals.Schedule, "By schedule", "At random times, with a rate per hour that changes with the time of day.")] },
+                new("firstArrival","First arrival",FieldKind.Choice) { Options = [new("interval","After the first interval"),new("zero","At time zero")],
+                    Shown = e => e.Choice("arrivals") is not (Always or CreateArrivals.Schedule) },
+                Time("interval", "One part every", "min", "on average",
+                    e => e.Choice("arrivals") is not (Always or CreateArrivals.Schedule) && !SavedDistributions.IsActive(e)),
+                Distribution("Interarrival distribution"),
+                new(CreateArrivals.ScheduleField, "Arrivals per hour, by time of day (one period per line)", FieldKind.Script)
+                    { MissingValue = Value.Blank, OmitWhenDefault = true, Shown = e => e.Choice("arrivals") == CreateArrivals.Schedule },
+                new(CreateArrivals.PerArrival, "Parts per arrival (formula; blank: 1)", FieldKind.Script)
+                    { MissingValue = Value.Blank, OmitWhenDefault = true, Shown = e => e.Choice("arrivals") != Always },
+                new(CreateArrivals.Max, "Stop after this many arrivals (formula; blank: no limit)", FieldKind.Script)
+                    { MissingValue = Value.Blank, OmitWhenDefault = true },
+                new(CreateArrivals.EntityType, "Entity type of its parts (blank: none)", FieldKind.Script)
+                    { MissingValue = Value.Blank, OmitWhenDefault = true }]
         },
         new(Process, "Process", "Flow", "Work done by a shared resource. Parts wait in a queue until it is free. The resource stays with a finished part that cannot move on.",
             "M10 3a7 7 0 1 0 .01 0M10 6v4l3 2")

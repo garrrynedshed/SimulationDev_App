@@ -376,7 +376,13 @@ public sealed class ModelCanvas : FrameworkElement
         string Show(string key, string after) => e[key].Number is { } n ? $"{Value.ShowNumber(n, CultureInfo.CurrentCulture)} {after}" : "";
         return e.Type switch
         {
-            ElementTypes.Create => e.Choice("arrivals") == ElementTypes.Always ? "Unlimited" : Show("interval", e["interval"].Unit),
+            ElementTypes.Create => e.Choice("arrivals") switch
+            {
+                ElementTypes.Always => CreateArrivals.Unlimited(e) ? "Unlimited" : $"{e.Choice(CreateArrivals.Max).Trim()} parts",
+                CreateArrivals.Schedule => "By schedule",
+                CreateArrivals.Formula => e["interval"].Show(CultureInfo.CurrentCulture) is { Length: > 0 and <= 16 } formula ? formula : "Formula",
+                _ => Show("interval", e["interval"].Unit)
+            },
             ElementTypes.Process => Show("work", e["work"].Unit + " per part"),
             ElementTypes.Decide when e.Choice("decideMode") == "formula" => "Condition",
             ElementTypes.Decide when e.Choice("decideMode") == "ncondition" => $"{e.To.Length - 1} conditions",

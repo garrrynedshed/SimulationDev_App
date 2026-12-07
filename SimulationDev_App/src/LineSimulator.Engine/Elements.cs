@@ -72,23 +72,43 @@ public class PartBuffer(Simulation sim, string key, int places) : Element(sim, k
     }
 }
 
+/// Arena's Create options.
+/// <param name="EntityType">Entity.Type of the parts made here.</param>
+/// <param name="PerArrival">How many parts come at each arrival, worked out each time. Null for one.</param>
+/// <param name="MaxArrivals">No arrival comes once this many have, worked out before each one, so that a variable can end
+/// them. Null for no limit.</param>
+public sealed record CreateOptions(string EntityType = "", Func<int>? PerArrival = null, Func<long>? MaxArrivals = null);
+
 /// Parts enter the model here. Parts that cannot move on yet wait here, without limit.
 /// <param name="interval">Time between parts, or null if the next part is always available.</param>
-public sealed class Create(Simulation sim, string key, Duration? interval, bool firstAtZero = false, Func<long>? drawInterval = null) : PartBuffer(sim, key, int.MaxValue)
+public sealed class Create(Simulation sim, string key, Duration? interval, bool firstAtZero = false, Func<long>? drawInterval = null,
+    CreateOptions? options = null) : PartBuffer(sim, key, int.MaxValue)
 {
     private readonly RandomStream rng = sim.Stream(key);
+    private readonly CreateOptions options = options ?? new();
     private bool AlwaysAvailable => interval == null && drawInterval == null;
+    private bool MayArrive => options.MaxArrivals is not { } most || Arrivals < most();
+    /// Arrivals so far. Each brings PerArrival parts; for an always-available Create, each is one part.
+    public long Arrivals { get; private set; }
     protected internal override void Start()
     {
-        if (AlwaysAvailable || firstAtZero) MakePart();
+        if ((AlwaysAvailable || firstAtZero) && MayArrive) Arrival();
         if (!AlwaysAvailable) ScheduleNext();
     }
-    protected internal override void Timer(object? _) { MakePart(); ScheduleNext(); }
-    private void ScheduleNext() => Sim.Schedule(drawInterval?.Invoke() ?? rng.NextMicroseconds(interval!.Value), this, null);
+    protected internal override void Timer(object? _) { Arrival(); ScheduleNext(); }
+    private void ScheduleNext()
+    {
+        if (MayArrive) Sim.Schedule(drawInterval?.Invoke() ?? rng.NextMicroseconds(interval!.Value), this, null);
+    }
+    private void Arrival()
+    {
+        Arrivals++;
+        for (int parts = options.PerArrival?.Invoke() ?? 1; parts > 0; parts--) MakePart(options.EntityType);
+    }
     protected override void Departed(Part part)
     {
         base.Departed(part);
-        if (AlwaysAvailable) MakePart();
+        if (AlwaysAvailable && MayArrive) Arrival();
     }
 }
 

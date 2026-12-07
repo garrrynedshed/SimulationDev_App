@@ -94,10 +94,12 @@ public sealed class Structure
             string formula = e.Type == ElementTypes.Assign ? e.Choice("lines")
                 : e.Type == ElementTypes.Decide && e.Choice("decideMode") == "formula" ? e.Choice("condition")
                 : e.Type == ElementTypes.Decide && e.Choice("decideMode") == DecideBranches.Condition ? e.Choice("conditions")
+                : e.Type == ElementTypes.Create && e.Choice("arrivals") == CreateArrivals.Formula ? e.Choice("interval")
                 : e.Choice("cycleVaries") == "formula" ? e.Choice("cycle")
                 : e.Choice("workVaries") == "formula" ? e.Choice("work") : "";
             formula += "\n" + e.Choice("priority");
-            foreach (string field in new[] { "value", "expression", "since", "copies", "batchBy" }) formula += "\n" + e.Choice(field);
+            foreach (string field in new[] { "value", "expression", "since", "copies", "batchBy", CreateArrivals.PerArrival, CreateArrivals.Max })
+                formula += "\n" + e.Choice(field);
             foreach (System.Text.RegularExpressions.Match reference in System.Text.RegularExpressions.Regex.Matches(formula, @"\b([a-zA-Z_][a-zA-Z0-9_]*)\.(?:state|count|busy|capacity)\b",System.Text.RegularExpressions.RegexOptions.IgnoreCase))
             {
                 string name = reference.Groups[1].Value;

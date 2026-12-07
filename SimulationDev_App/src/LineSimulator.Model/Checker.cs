@@ -88,6 +88,22 @@ public static class Checker
                         else SavedDistributions.Resolve(doc, e);
                     }
                     else if (f.Key == "interval" && e.Choice("arrivals") == "distribution") TimeFit.ParseArrival(e["interval"],1);
+                    else if (f.Key == "interval" && e.Choice("arrivals") == CreateArrivals.Formula)
+                    {
+                        if (e[f.Key].IsBlank) faults.Add(new(f.Key, "Enter the time between arrivals, as a formula in seconds.", true));
+                        else formulas?.ArrivalGap(e, e.Id, 1);
+                    }
+                    else if (f.Key == CreateArrivals.ScheduleField)
+                    {
+                        if (e[f.Key].IsBlank) faults.Add(new(f.Key, "Enter the arrivals per hour for each period of the day, such as 08:00-17:00 20.", true));
+                        else CreateArrivals.PerHourByMinute(e);
+                    }
+                    else if (f.Key == CreateArrivals.PerArrival) formulas?.PerArrival(e, e.Id);
+                    else if (f.Key == CreateArrivals.Max) formulas?.MaxArrivals(e, e.Id);
+                    else if (f.Key is CreateArrivals.EntityType or "batchEntityType")
+                    {
+                        if (e.Choice(f.Key).Contains('"')) faults.Add(new(f.Key, "Enter the type as plain text, without quotes, such as Rush.", false));
+                    }
                     else if (f.Key == "lines") formulas?.Assign(e,e.Id);
                     else if (f.Key == "condition" || f.Key == "priority" && !e[f.Key].IsBlank) formulas?.Numeric(e, e.Id, f.Key);
                     else if (f.Key == "chances") DecideBranches.Chances(e);
@@ -124,7 +140,8 @@ public static class Checker
                 if (!entered.Contains(e.Id)) faults.Add(new("in", "Connect an element to it.", true));
                 else if (hasCreate && !reached.Contains(e.Id)) faults.Add(new("in", "No parts can reach it. Connect it to the rest of the model.", true));
             }
-            if (faults.Count == 0 && e.Type == ElementTypes.Create && e.Choice("arrivals") == ElementTypes.Always && NothingHoldsBack(doc, e))
+            // A limit on arrivals keeps the supply of parts finite.
+            if (faults.Count == 0 && e.Type == ElementTypes.Create && e.Choice("arrivals") == ElementTypes.Always && CreateArrivals.Unlimited(e) && NothingHoldsBack(doc, e))
                 faults.Add(new("arrivals", "No station limits how fast these parts enter. Put a Station first, or choose \"At random times\".", false));
             if (faults.Count > 0) problems.Add(new(e.Id, e.DisplayName, faults));
         }
