@@ -38,7 +38,7 @@ public static class Experiment
         if (hourly != null)
             foreach (var resource in resources.Values)
                 hourly.Resources.Add(resource.Key, resource.MeasureByClockHour(clockStart));
-        foreach (var element in structure.InOrder.Where(e => e.Type != T.Resource))
+        foreach (var element in structure.InOrder.Where(e => e.Type is not (T.Resource or T.Statistic)))
         {
             var e = SavedDistributions.EffectiveElement(doc, element);
             string key = structure.KeyOf(e.Id);
@@ -119,6 +119,7 @@ public static class Experiment
         }
         foreach (var e in structure.InOrder)
             for (int i = 0; i < e.To.Length; i++) nodes[e.Id].To(nodes[e.To[i]!], i);
+        foreach (var e in structure.InOrder.Where(e => e.Type == T.Statistic)) StatisticBlock.Build(sim, e, structure.KeyOf(e.Id), formulas);
         sim.StopWhen = formulas.StopWhen();
         return sim;
     }
@@ -259,6 +260,16 @@ public static class Experiment
             var seen = runs.Select(r => r.Tallies[name]).Where(t => t.Count > 0).ToList();
             return new RecordedStatistic(name, false, seen.Count == 0 ? null : Estimate.Of([.. seen.Select(t => t.Mean!.Value)]),
                 seen.Count == 0 ? null : seen.Min(t => t.Minimum), seen.Count == 0 ? null : seen.Max(t => t.Maximum), seen.Sum(t => t.Count), seen.Count);
+        }),
+        // Time-persistent: the average over the measured time in each repeat, and the extremes it held in any.
+        .. runs[0].Levels.Keys.Order(StringComparer.OrdinalIgnoreCase).Select(name => new RecordedStatistic(name, false,
+            Estimate.Of([.. runs.Select(r => r.Levels[name].Mean)]), runs.Min(r => r.Levels[name].Minimum), runs.Max(r => r.Levels[name].Maximum), 0, runs.Length)
+            { Kind = StatisticKind.TimePersistent }),
+        // Output: the value at the end of each repeat.
+        .. runs[0].Outputs.Keys.Order(StringComparer.OrdinalIgnoreCase).Select(name =>
+        {
+            var values = runs.Select(r => r.Outputs[name]).ToList();
+            return new RecordedStatistic(name, false, Estimate.Of(values), values.Min(), values.Max(), 0, runs.Length) { Kind = StatisticKind.Output };
         })
     ];
 
@@ -327,6 +338,8 @@ public static class Experiment
         public readonly List<(MeasureKind Kind, string Key, double? Value)> Measures = [];
         public readonly Dictionary<string, double> Counters;
         public readonly Dictionary<string, Observations> Tallies;
+        public readonly Dictionary<string, (double Mean, double Minimum, double Maximum)> Levels;
+        public readonly Dictionary<string, double> Outputs;
         /// After the warm-up, up to the end of the run: less than the run setting if it ended early.
         public readonly double MeasuredHours;
         public readonly bool EndedEarly;
@@ -343,6 +356,8 @@ public static class Experiment
             EntityTypes = sim.Entities.Types.ToDictionary(t => t.Key, t => EntityFigures.Of(t.Value));
             Counters = sim.Statistics.Counters.ToDictionary(StringComparer.OrdinalIgnoreCase);
             Tallies = sim.Statistics.Tallies.ToDictionary(StringComparer.OrdinalIgnoreCase);
+            Levels = sim.Statistics.Levels.ToDictionary(l => l.Key, l => (l.Value.Mean, l.Value.Minimum, l.Value.Maximum), StringComparer.OrdinalIgnoreCase);
+            Outputs = sim.Statistics.Outputs.ToDictionary(StringComparer.OrdinalIgnoreCase);
             foreach (var node in sim.Nodes)
                 switch (node)
                 {

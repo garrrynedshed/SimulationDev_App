@@ -447,8 +447,9 @@ public sealed partial class SimulationView : UserControl
         }
         if (r.Statistics.Count > 0)
         {
-            Section("Recorded statistics", "What the Record elements collected after the warm-up. A counter shows its count per repeat; a tally, the average of the values recorded in each repeat.");
-            page.Children.Add(Table(["Counter or tally", "Average", "Likely average", "Minimum", "Maximum", "Observations"], r.Statistics.Select(s => (false, w.Describe(s)))));
+            Section("Recorded statistics", "What the Record and Statistic elements collected after the warm-up. A counter shows its count per repeat; a tally, the average of the values recorded in each repeat; "
+                + "a time-persistent statistic, the average of its value over the time measured; an output, its value at the end of each repeat.");
+            page.Children.Add(Table(["Statistic", "Average", "Likely average", "Minimum", "Maximum", "Observations"], r.Statistics.Select(s => (false, w.Describe(s)))));
         }
         if (r.Entities.Count > 0)
         {

@@ -19,6 +19,8 @@ internal static class AdvancedProcessTests
         Match();
         Check.Title("Advanced Process: Pickup and Dropoff");
         PickupAndDropoff();
+        Check.Title("Advanced Process: Statistic");
+        Statistics();
     }
 
     /// Parts every so many seconds, the first after one interval.
@@ -335,5 +337,83 @@ internal static class AdvancedProcessTests
         // 9 boxes for the first truck, 10 for each later one, and the last truck is on the way with 10.
         Check.That("Asking for more than there are takes them all", Out(sim, b.Editor.Doc, delivered) == 49 && Node<Hold>(sim, b.Editor.Doc, dock).Queued == 1
             && sim.Stored == 10, $"{Out(sim, b.Editor.Doc, delivered)} delivered, {Node<Hold>(sim, b.Editor.Doc, dock).Queued} at the dock, {sim.Stored} on the way");
+    }
+
+    private static void Statistics()
+    {
+        // As in HoldAndSignal: parts every minute wait in a Hold for a signal every 10 minutes.
+        var b = new ModelTests.Builder();
+        string parts = Every(b, "Parts", 60), clock = Every(b, "Clock", 600);
+        string hold = b.Add("hold", "Wait", (AdvancedBlocks.WaitFor, "1", ""));
+        b.Line(parts, hold, Output(b, "Out"));
+        b.Line(clock, b.Add("signal", "Go", (AdvancedBlocks.SignalValue, "1", "")), Neither(b, "Ticks"));
+        string waiting = b.Add("statistic", "Waiting");
+        Check.That("A new Statistic collects an average over time, and asks for the formula",
+            b.Editor.Doc.Find(waiting)!.Choice(StatisticBlock.Kind) == StatisticBlock.OverTime && Faulted(b.Editor.Doc, waiting, StatisticBlock.Formula, missing: true));
+        b.Editor.SetValue(waiting, StatisticBlock.Formula, Value.Choice("NQ(Wait)"));
+        string average = b.Add("statistic", "Average", (StatisticBlock.Kind, StatisticBlock.AtEnd, ""), (StatisticBlock.Formula, "DAVG(Waiting)", ""));
+        string left = b.Add("statistic", "Left", (StatisticBlock.Kind, StatisticBlock.AtEnd, ""), (StatisticBlock.Formula, "NQ(Wait) + TNOW / 3600", ""));
+        var doc = b.Doc(1, 0, 1);
+        Ready(doc, "Statistic model is ready, with nothing connected to the statistics");
+        Check.That("Formulas can name DAVG of an average over time, and only of one",
+            ModelFormulas.Names(doc).Contains("DAVG(Waiting)") && !ModelFormulas.Names(doc).Any(n => n.StartsWith("DAVG(Left", StringComparison.Ordinal)));
+        var reopened = ModelFile.Read(ModelFile.Write(doc));
+        Check.That("Statistics survive saving and opening", reopened.Find(average)!.Choice(StatisticBlock.Kind) == StatisticBlock.AtEnd
+            && reopened.Find(average)!.Choice(StatisticBlock.Formula) == "DAVG(Waiting)" && new Structure(reopened).Signature == new Structure(doc).Signature);
+
+        var sim = Hour(doc);
+        var level = sim.Statistics.LevelOf("Waiting")!;
+        // None wait for the first minute; later, up to 10 wait just before each signal after the first.
+        Check.That("An average over time: 19,200 part-seconds in an hour, from 0 to 10 parts",
+            Math.Abs(level.Mean - 19200.0 / 3600) < 1e-9 && level.Minimum == 0 && level.Maximum == 10, $"{level.Mean}, {level.Minimum} to {level.Maximum}");
+        Check.That("It agrees with the Hold's own figure", Math.Abs(level.Mean - Node<Hold>(sim, doc, hold).PartsWaiting.Mean) < 1e-9);
+        Check.That("Outputs are worked out at the end: DAVG reads the average, and one part waits at 1 h",
+            Math.Abs(sim.Statistics.Outputs["Average"] - 19200.0 / 3600) < 1e-9 && sim.Statistics.Outputs["Left"] == 2,
+            $"{sim.Statistics.Outputs.GetValueOrDefault("Average")}, {sim.Statistics.Outputs.GetValueOrDefault("Left")}");
+        sim = Experiment.Build(doc, 0);
+        sim.Run(600, 3000);
+        level = sim.Statistics.LevelOf("Waiting")!;
+        // A value held for no time does not count: at 10 min the signal empties the Hold and the part due then comes in.
+        Check.That("After a 10-minute warm-up: 16,500 part-seconds in 50 minutes, from 1 to 10 parts",
+            Math.Abs(level.Mean - 5.5) < 1e-9 && level.Minimum == 1 && level.Maximum == 10, $"{level.Mean}, {level.Minimum} to {level.Maximum}");
+
+        var twice = b.Doc(1, 0, 2);
+        var result = Experiment.Run(twice);
+        var over = result.Statistics.SingleOrDefault(s => s.Name == "Waiting");
+        var end = result.Statistics.SingleOrDefault(s => s.Name == "Left");
+        Check.That("The report has the average over time, with the smallest and largest values",
+            over is { Kind: StatisticKind.TimePersistent, Minimum: 0, Maximum: 10, Repeats: 2 } && Math.Abs(over.Value!.Mean - 19200.0 / 3600) < 1e-9, $"{over}");
+        Check.That("And the value at the end of each repeat", end is { Kind: StatisticKind.Output, Minimum: 2, Maximum: 2, Repeats: 2 } && end.Value!.Mean == 2, $"{end}");
+        var sent = WorkerMessage.FromLine(new WorkerMessage(Result: result).ToLine()).Result!;
+        Check.That("The kinds survive the trip from the worker", sent.Statistics.Select(s => s.Kind).SequenceEqual(result.Statistics.Select(s => s.Kind)));
+        var rows = ResultsWorkbook.Sheets(twice, result).Single(s => s.Name == "Recorded statistics").Rows;
+        Check.That("The workbook names each kind, and counts observations only for tallies",
+            rows.Any(r => r[0] as string == "Waiting" && r[1] as string == "Time-persistent" && r[6] == null)
+            && rows.Any(r => r[0] as string == "Left" && r[1] as string == "Output" && r[6] == null));
+
+        string record = b.Add("record", "Count parts", ("recordType", RecordBlock.Count, ""), ("statistic", "left", ""));
+        Check.That("A Record that collects a statistic of the same name is refused", Faulted(b.Editor.Doc, left, "name", missing: false));
+        b.Editor.Remove(record);
+        b.Editor.SetValue(average, StatisticBlock.Formula, Value.Choice("DAVG(Left)"));
+        Check.That("DAVG reads only an average over time", Faulted(b.Editor.Doc, average, StatisticBlock.Formula, missing: false));
+        b.Editor.SetValue(average, StatisticBlock.Formula, Value.Choice("DAVG(Nothing)"));
+        Check.That("Or a statistic that does not exist", Faulted(b.Editor.Doc, average, StatisticBlock.Formula, missing: false));
+        b.Editor.SetValue(average, StatisticBlock.Formula, Value.Choice("DAVG(Waiting)"));
+        string before = new Structure(b.Doc(1, 0, 1)).Signature;
+        b.Editor.Rename(left, "Remaining");
+        Check.That("Renaming a statistic changes the results' signature, since the results go by its name", new Structure(b.Doc(1, 0, 1)).Signature != before);
+        b.Editor.Rename(left, "Left");
+        b.Editor.SetValue(left, StatisticBlock.Formula, Value.Choice("NQ(Wait)"));
+        Check.That("So does changing its formula", new Structure(b.Doc(1, 0, 1)).Signature != before);
+        b.Editor.SetValue(left, StatisticBlock.Formula, Value.Choice("NQ(Wait) + TNOW / 3600"));
+        Check.That("Putting both back gives the same signature", new Structure(b.Doc(1, 0, 1)).Signature == before);
+
+        // As in Arena, during the warm-up DAVG counts from the start. The run stops at 20 min, inside a warm-up of an hour.
+        b.Editor.SetValue(Editor.SettingsId, ElementTypes.StopWhen, Value.Choice("TNOW >= 1200"));
+        sim = Experiment.Build(b.Doc(1, 0, 1), 0);
+        sim.Run(3600, 3600);
+        Check.That("During the warm-up the average counts from the start: 6,000 part-seconds in 20 minutes",
+            sim.Seconds == 1200 && Math.Abs(sim.Statistics.LevelOf("Waiting")!.Mean - 5) < 1e-9 && Math.Abs(sim.Statistics.Outputs["Average"] - 5) < 1e-9,
+            $"{sim.Seconds} s, {sim.Statistics.LevelOf("Waiting")!.Mean}, DAVG {sim.Statistics.Outputs.GetValueOrDefault("Average")}");
     }
 }

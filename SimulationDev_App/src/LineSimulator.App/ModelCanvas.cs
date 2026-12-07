@@ -402,6 +402,7 @@ public sealed class ModelCanvas : FrameworkElement
             ElementTypes.Batch => Show("batchSize", e.Choice("batchType") == "permanent" ? "per batch, permanent" : "per batch"),
             ElementTypes.Separate => e.Choice("separateType") == "split" ? "Split batches" : e["copies"].IsBlank ? "1 copy" : "Copies",
             _ when AdvancedBlocks.Uses(e) => AdvancedBlocks.Summary(e),
+            ElementTypes.Statistic => StatisticBlock.Summary(e),
             ElementTypes.Record => e.Choice("recordType") switch { "count" => "Count", "interval" => "Time interval", "between" => "Time between", _ => "Expression" },
             _ => Show("holds", "parts")
         };

@@ -17,10 +17,17 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
     private static readonly Regex DottedOperator = new(@"\.(?:EQ|NE|LT|GT|LE|GE|AND|OR)\.", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private Expr Parse(string source, Func<double>? draw) => new Formula<Part>(source, Resolve, draw, Utilization, Reference).Parse();
 
-    /// NQ, NR and MR read an element; NC, TAVG and TNUM read a statistic named by a Record element.
+    /// NQ, NR and MR read an element; NC, TAVG and TNUM read a statistic named by a Record element, and DAVG a
+    /// time-persistent one named by a Statistic element.
     private Expr Reference(string function, string target)
     {
         string name = Regex.Replace(target.Trim(), @"\.Queue$", "", RegexOptions.IgnoreCase);
+        if (function == "DAVG")
+        {
+            if (!StatisticBlock.OverTimeNamed(doc, name))
+                throw new FormatException($"DAVG({target}): no Statistic element collects an average over time named '{name}'.");
+            return new(false, _ => sim.Statistics.LevelOf(name)?.Mean ?? 0d);
+        }
         if (function is "NC" or "TAVG" or "TNUM")
         {
             bool counter = function == "NC";
@@ -80,6 +87,8 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
     public static IEnumerable<string> Names(ModelDoc doc) => Declarations(doc).Keys.Concat(Builtins).Concat(EntityNames)
         .Concat(doc.Elements.Any(e => e.Type == ElementTypes.Search) && !Declarations(doc).ContainsKey("J") ? ["J"] : Array.Empty<string>())
         .Concat(RecordBlock.Statistics(doc).Select(s => (s.IsCounter ? "NC(" : "TAVG(") + s.Name + ")").Distinct())
+        .Concat(doc.Elements.Where(e => e.Type == ElementTypes.Statistic && e.Choice(StatisticBlock.Kind) == StatisticBlock.OverTime)
+            .Select(e => $"DAVG({StatisticBlock.NameOf(e)})"))
         .Concat(ShiftSet.Active(doc) != null ? ["Clock.Hour", "Clock.Shift"] : Array.Empty<string>())
         .Concat(doc.Elements.SelectMany(e =>
         {

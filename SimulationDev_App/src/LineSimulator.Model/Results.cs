@@ -35,7 +35,19 @@ public sealed record Measure(MeasureKind Kind, string Key, Estimate Value);
 /// <param name="Minimum">The smallest count, or the smallest single observation in any repeat.</param>
 /// <param name="Observations">Tallies: observations over all repeats. Counters: the number of repeats.</param>
 /// <param name="Repeats">Repeats in Value: for a tally, those that observed anything.</param>
-public sealed record RecordedStatistic(string Name, bool IsCounter, Estimate? Value, double? Minimum, double? Maximum, long Observations, int Repeats);
+public sealed record RecordedStatistic(string Name, bool IsCounter, Estimate? Value, double? Minimum, double? Maximum, long Observations, int Repeats)
+{
+    /// A Record element's counter or tally, which IsCounter tells apart, or one of Arena's Statistic module.
+    public StatisticKind Kind { get; init; }
+}
+public enum StatisticKind
+{
+    Record,
+    /// The average of a formula over the measured time. Minimum and Maximum are the extremes it held in any repeat.
+    TimePersistent,
+    /// A formula's value at the end of each repeat. Minimum and Maximum are the extremes over the repeats.
+    Output
+}
 /// Arena's entity statistics, over the unchanged model's repeats. Counts and times are after the warm-up.
 /// <param name="Type">The entity type, "" for parts without one, or null for all parts.</param>
 /// <param name="In">Parts per repeat that came into the model: made by a Create, or as a batch or a copy.</param>

@@ -38,7 +38,7 @@ public static class ElementTypes
         Assign = "assign", Travel = "travel", Station = "station", Buffer = "buffer", Breakdown = "breakdown", Changeover = "changeover",
         Seize = "seize", TrySeize = "trySeize", Release = "release", ShiftClock = "shiftClock", Record = "record",
         Batch = "batch", Separate = "separate", Hold = "hold", Signal = "signal", Search = "search", Remove = "remove",
-        Match = "match", Pickup = "pickup", Dropoff = "dropoff";
+        Match = "match", Pickup = "pickup", Dropoff = "dropoff", Statistic = "statistic";
     public const string Same = "same", Random = "random", Always = "always", Output = "output", Scrap = "scrap", Neither = "neither";
 
     public static readonly IReadOnlyDictionary<string, double> SecondsPerUnit =
@@ -174,6 +174,7 @@ public static class ElementTypes
             IsShared = true, HasEntry = false,
             Fields = [new("shiftSet", "Shift set", FieldKind.Script) { MissingValue = Value.Blank }]
         },
+        StatisticBlock.Type,
         new(Assign, "Assign", "Flow", "Set values in order when a part moves on. Formula times are in seconds.", "M3 7h14M3 12h14")
         {
             Exits = [""], Fields = [new("lines", "Assignments (one per line)", FieldKind.Script)]

@@ -188,6 +188,28 @@ public sealed class UserStatistics(Simulation sim)
     public double CounterValue(string name) { ClearAfterWarmup(); return counters.GetValueOrDefault(name); }
     public Observations? Tally(string name) { ClearAfterWarmup(); return tallies.GetValueOrDefault(name); }
 
+    // Arena's Statistic module: time-persistent statistics, and outputs worked out at the end of each repeat.
+    private readonly Dictionary<string, Level> levels = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, Func<double>> outputs = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, double> outputValues = new(StringComparer.OrdinalIgnoreCase);
+    public IReadOnlyDictionary<string, Level> Levels => levels;
+    /// Known once the run has ended.
+    public IReadOnlyDictionary<string, double> Outputs => outputValues;
+    public Level DefineLevel(string name, Func<double> value) => levels[name] = new(sim, name, value);
+    public void DefineOutput(string name, Func<double> value) => outputs[name] = value;
+    public Level? LevelOf(string name) => levels.GetValueOrDefault(name);
+    internal void ObserveLevels() { foreach (var level in levels.Values) level.Observe(); }
+    internal void Finish()
+    {
+        foreach (var level in levels.Values) level.Close();
+        foreach (var (name, value) in outputs)
+        {
+            double v = value();
+            outputValues[name] = double.IsFinite(v) ? v : throw new FormatException($"The statistic {name} came out as {Show(v)} at the end of the run.");
+        }
+    }
+    internal static string Show(double notFinite) => double.IsNaN(notFinite) ? "not a number" : notFinite > 0 ? "infinitely large" : "infinitely small";
+
     /// Done on first use after the warm-up, which gives the same values as clearing at the moment it ends.
     private void ClearAfterWarmup()
     {
@@ -415,6 +437,7 @@ public sealed class Simulation(int seed, int replication, ISimulationListener? l
         ScheduleStaffingChange();
         foreach (var element in elements) element.Start();
         Settle();
+        statistics?.ObserveLevels();
         long lastFlowTime = Now;
         bool stopped = StopWhen?.Invoke() == true;
         while (!stopped && events.TryPeek(out var next, out var key) && key.Time <= end)
@@ -435,6 +458,7 @@ public sealed class Simulation(int seed, int replication, ISimulationListener? l
             {
                 stop.ThrowIfCancellationRequested();
                 PublishClock();
+                statistics?.ObserveLevels();
                 continue;
             }
             EventCount++;
@@ -445,6 +469,7 @@ public sealed class Simulation(int seed, int replication, ISimulationListener? l
             }
             else ApplyStaffingChanges();
             Settle();
+            statistics?.ObserveLevels();
             stopped = StopWhen?.Invoke() == true;
         }
         trace?.Capture(this, lastFlowTime);
@@ -455,6 +480,7 @@ public sealed class Simulation(int seed, int replication, ISimulationListener? l
         foreach (var element in elements) element.Finish();
         foreach (var resource in resources) resource.Finish();
         Entities.Finish();
+        statistics?.Finish();
         foreach (var e in elements.Where(e => e is not Dispose && e.Inside != e.Entered + e.Produced - e.Left - e.Consumed))
             throw new InvalidOperationException($"{e.Key} holds {e.Inside} parts, but {e.Entered} entered, {e.Produced} were made there, {e.Left} left and {e.Consumed} ended there.");
         if (Created != Disposed + Consumed + Stored + Inside)

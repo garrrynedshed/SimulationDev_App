@@ -28,7 +28,7 @@ internal sealed class Formula<T>
     private static readonly Regex DottedInName = new($@"(\.{Dotted}\.)");
 
     /// Functions that read an element by name, such as NQ(Inspect). Arena writes NQ(Inspect.Queue); the suffix is accepted.
-    internal static readonly string[] ReferenceFunctions = ["NQ", "NR", "MR", "NC", "TAVG", "TNUM"];
+    internal static readonly string[] ReferenceFunctions = ["NQ", "NR", "MR", "NC", "TAVG", "TNUM", "DAVG"];
     /// Functions that draw random numbers. Arena's names are listed with the originals.
     internal static readonly HashSet<string> RandomFunctions = ["PICK", "EXPONENTIAL", "UNIFORM", "NORMAL", "TRIANGULAR",
         "EXPO", "UNIF", "NORM", "TRIA", "ERLA", "GAMM", "BETA", "LOGN", "WEIB", "POIS", "DISC", "CONT", "JOHN"];
