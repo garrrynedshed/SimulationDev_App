@@ -98,6 +98,8 @@ public static class ResultsWorkbook
         MeasureKind.ScheduledCapacity => "Staffed units on average",
         MeasureKind.PartsWaiting => "Parts waiting in its queue, at any moment",
         MeasureKind.ResourceBusy => "Units busy, at any moment",
+        MeasureKind.HeldSeconds => "Wait until released (s)",
+        MeasureKind.MatchSeconds => "Wait for a match (s)",
         _ => kind.ToString()
     };
 

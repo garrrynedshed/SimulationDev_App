@@ -24,7 +24,11 @@ public enum MeasureKind { ScrapPerHour, NotCountedPerHour, PartsInBuffer, WaitSe
     /// Arena's number waiting: parts in the queue of a Process or Seize, at any moment.
     PartsWaiting,
     /// Arena's number busy: units of a resource in use, at any moment.
-    ResourceBusy }
+    ResourceBusy,
+    /// Arena's waiting time in a Hold's queue: seconds from coming in until released.
+    HeldSeconds,
+    /// Arena's waiting time in a Match's queues: seconds from coming in until matched.
+    MatchSeconds }
 public sealed record Measure(MeasureKind Kind, string Key, Estimate Value);
 /// What Record elements collected, as Arena reports counters and tallies.
 /// <param name="Value">A counter's count per repeat, or a tally's average observation per repeat. Null if nothing was observed.</param>

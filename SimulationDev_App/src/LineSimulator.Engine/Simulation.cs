@@ -493,9 +493,40 @@ public sealed class Simulation(int seed, int replication, ISimulationListener? l
         ScheduleStaffingChange();
     }
 
+    /// Settles the elements woken, then lets Holds that wait for a condition check it, until nothing more moves.
     private void Settle()
     {
-        while (work.TryDequeue(out var element)) { CountStep(element); element.Settle(); }
+        do
+            while (work.TryDequeue(out var element)) { CountStep(element); element.Settle(); }
+        while (watching != null && ScanHolds());
+    }
+
+    private bool ScanHolds()
+    {
+        bool released = false;
+        foreach (var hold in watching!) released |= hold.Scan();
+        return released;
+    }
+
+    /// Holds that wait for a signal, and for a condition, in the order of the model.
+    private List<Hold>? listening, watching;
+    internal void Listen(Hold hold) => (listening ??= []).Add(hold);
+    internal void Watch(Hold hold) => (watching ??= []).Add(hold);
+    /// The Hold that a Search or Remove named.
+    internal Hold HoldOf(string key, string user) => nodes.GetValueOrDefault(key) as Hold
+        ?? throw new InvalidOperationException($"{user} names {key}, which is not a Hold.");
+
+    /// Arena's Signal: releases parts that wait for this value, Hold by Hold in the order of the model, up to "most" in
+    /// all. Returns how many it released. A signal that no part waits for is lost.
+    public long SendSignal(long code, long most = long.MaxValue)
+    {
+        long released = 0;
+        foreach (var hold in listening ?? [])
+        {
+            if (released >= most) break;
+            released += hold.Signal(code, most - released);
+        }
+        return released;
     }
 
     private void CountStep(Element element)
@@ -607,10 +638,12 @@ public abstract class Element : Node
     protected bool SomeoneIsWaiting => waiting.Count > 0;
 
     /// The part is ready to leave: choose its way, then move it or leave it waiting here.
-    protected void Offer(Part part, int exit = 0)
+    protected void Offer(Part part, int exit = 0) => OfferAlong(part, Next(exit));
+
+    /// As Offer, along a way that starts at another element's exit, such as a Remove's for a part it takes out of a Hold.
+    protected void OfferAlong(Part part, Node next)
     {
         part.ReadyAt = Sim.Now;
-        Node next = Next(exit);
         part.Passing.Clear();
         while (next is PassThrough p)
         {

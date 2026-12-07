@@ -100,6 +100,13 @@ public static class Experiment
                 T.Decide when e.Choice("decideMode") == "hour" => new FormulaDecide(sim, key,
                     _ => ShiftSet.InHourRange(sim.Clock!.Value.Hour, (int)e.Number("hourStart"), (int)e.Number("hourEnd")) ? 1 : 0),
                 T.Decide => new Decide(sim, key, e.Number("yes") / 100),
+                T.Hold => new Hold(sim, key, AdvancedBlocks.Rule(e, key, formulas)),
+                T.Signal => AdvancedBlocks.Signal(sim, e, key, formulas),
+                T.Search => AdvancedBlocks.Search(sim, e, key, formulas, structure),
+                T.Remove => AdvancedBlocks.Remove(sim, e, key, formulas, structure),
+                T.Match => AdvancedBlocks.Match(sim, e, key, formulas),
+                T.Pickup => AdvancedBlocks.Pickup(sim, e, key, formulas, structure),
+                T.Dropoff => AdvancedBlocks.Dropoff(sim, e, key, formulas),
                 T.Dispose => new Dispose(sim, key),
                 T.Travel => new Travel(sim, key, e.Seconds("travelTime")),
                 T.Buffer => new PartBuffer(sim, key, (int)e.Number("holds")),
@@ -355,6 +362,14 @@ public static class Experiment
                     case Seize hold:
                         Measures.Add((MeasureKind.WaitSeconds, hold.Key, hold.WaitSeconds.Mean));
                         Measures.Add((MeasureKind.PartsWaiting, hold.Key, hold.PartsWaiting.Mean));
+                        break;
+                    case Hold h:
+                        Measures.Add((MeasureKind.HeldSeconds, h.Key, h.WaitSeconds.Mean));
+                        Measures.Add((MeasureKind.PartsWaiting, h.Key, h.PartsWaiting.Mean));
+                        break;
+                    case Match m:
+                        Measures.Add((MeasureKind.MatchSeconds, m.Key, m.WaitSeconds.Mean));
+                        Measures.Add((MeasureKind.PartsWaiting, m.Key, m.PartsWaiting.Mean));
                         break;
                     case Release:
                         break;

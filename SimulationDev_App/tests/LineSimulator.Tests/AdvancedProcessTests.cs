@@ -1,0 +1,339 @@
+using LineSimulator.Engine;
+using LineSimulator.Model;
+
+namespace LineSimulator.Tests;
+
+/// Arena's Advanced Process modules.
+internal static class AdvancedProcessTests
+{
+    internal static void Run()
+    {
+        Check.Title("Advanced Process: Hold and Signal");
+        HoldAndSignal();
+        Check.Title("Advanced Process: Hold until a condition is true");
+        Scan();
+        Check.Title("Advanced Process: Search and Remove");
+        SearchAndRemove();
+        SearchValuesAndBatches();
+        Check.Title("Advanced Process: Match");
+        Match();
+        Check.Title("Advanced Process: Pickup and Dropoff");
+        PickupAndDropoff();
+    }
+
+    /// Parts every so many seconds, the first after one interval.
+    private static string Every(ModelTests.Builder b, string name, double seconds, string type = "")
+    {
+        string id = b.Add("create", name, ("arrivals", "distribution", ""), ("interval", seconds, "s"));
+        if (type != "") b.Editor.SetValue(id, CreateArrivals.EntityType, Value.Choice(type));
+        return id;
+    }
+    private static string Output(ModelTests.Builder b, string name) => b.Add("dispose", name, ("countAs", "output", ""));
+    private static string Neither(ModelTests.Builder b, string name) => b.Add("dispose", name, ("countAs", "neither", ""));
+    private static T Node<T>(Simulation sim, ModelDoc doc, string id) where T : Node => (T)sim[new Structure(doc).KeyOf(id)];
+    private static long Out(Simulation sim, ModelDoc doc, string id) => Node<Dispose>(sim, doc, id).Counted;
+    private static bool Ready(ModelDoc doc, string what)
+    {
+        var problems = Checker.Check(doc);
+        return Check.That(what, problems.Count == 0, string.Join("; ", problems.SelectMany(p => p.Faults.Select(f => $"{p.Name}: {f.Fix}"))));
+    }
+    /// One hour, without warm-up.
+    private static Simulation Hour(ModelDoc doc)
+    {
+        var sim = Experiment.Build(doc, 0);
+        sim.Run(0, 3600);
+        return sim;
+    }
+    private static bool Faulted(ModelDoc doc, string id, string field, bool missing) =>
+        Checker.Check(doc).Any(p => p.Id == id && p.Faults.Any(f => f.Field == field && f.Missing == missing));
+
+    private static void HoldAndSignal()
+    {
+        // A part every minute waits for a signal sent every 10 minutes.
+        var b = new ModelTests.Builder();
+        string parts = Every(b, "Parts", 60), clock = Every(b, "Clock", 600);
+        string hold = b.Add("hold", "Wait");
+        Check.That("A new Hold waits for a signal, and asks for the value", Faulted(b.Editor.Doc, hold, AdvancedBlocks.WaitFor, missing: true));
+        b.Editor.SetValue(hold, AdvancedBlocks.WaitFor, Value.Choice("1"));
+        string signal = b.Add("signal", "Go", (AdvancedBlocks.SignalValue, "1", ""));
+        string output = Output(b, "Out");
+        b.Line(parts, hold, output);
+        b.Line(clock, signal, Neither(b, "Ticks"));
+        var doc = b.Doc(1, 0, 1);
+        Ready(doc, "Hold and Signal model is ready");
+        var reopened = ModelFile.Read(ModelFile.Write(doc));
+        Check.That("Hold and Signal survive saving and opening", reopened.Find(hold)!.Choice(AdvancedBlocks.WaitFor) == "1"
+            && new Structure(reopened).Signature == new Structure(doc).Signature);
+
+        var sim = Hour(doc);
+        var held = Node<Hold>(sim, doc, hold);
+        // The signal at 10 min comes before the part due then, which waits for the next one.
+        Check.That("Each signal releases every part waiting for it: 9, then 10 at each later signal; the last part waits",
+            Out(sim, doc, output) == 59 && held.Queued == 1, $"{Out(sim, doc, output)} out, {held.Queued} waiting");
+        Check.That("Waiting in the Hold: 19,200 s for 59 parts", Math.Abs(held.WaitSeconds.Mean!.Value - 19200.0 / 59) < 1e-6 && held.WaitSeconds.Count == 59,
+            $"{held.WaitSeconds.Mean} s, {held.WaitSeconds.Count} parts");
+        Check.That("Parts waiting at any moment: 19,200 part-seconds in an hour", Math.Abs(held.PartsWaiting.Mean - 19200.0 / 3600) < 1e-9, $"{held.PartsWaiting.Mean}");
+        var result = Experiment.Run(doc);
+        string key = new Structure(doc).KeyOf(hold);
+        Check.That("The report has the Hold's wait and queue", result.Measures.Any(m => m.Kind == MeasureKind.HeldSeconds && m.Key == key && Math.Abs(m.Value.Mean - 19200.0 / 59) < 1e-6)
+            && result.Measures.Any(m => m.Kind == MeasureKind.PartsWaiting && m.Key == key));
+        // 65 parts left: the 59 that waited, and the 6 that sent the signals without waiting.
+        Check.That("Time in the Hold counts as waiting time", result.Entities[0].WaitingSeconds is { } w && Math.Abs(w.Mean - 19200.0 / 65) < 1e-6,
+            $"{result.Entities[0].WaitingSeconds?.Mean}");
+
+        b.Editor.SetValue(hold, AdvancedBlocks.Limit, Value.Choice("4"));
+        Check.That("The Hold's limit changes the results' signature", new Structure(b.Doc(1, 0, 1)).Signature != new Structure(doc).Signature);
+        sim = Hour(b.Doc(1, 0, 1));
+        Check.That("The Hold's limit: each signal releases 4 parts here", Out(sim, b.Editor.Doc, output) == 24, $"{Out(sim, b.Editor.Doc, output)}");
+        b.Editor.SetValue(hold, AdvancedBlocks.Limit, Value.Blank);
+        b.Editor.SetValue(signal, AdvancedBlocks.SignalLimit, Value.Choice("2.9"));
+        sim = Hour(b.Doc(1, 0, 1));
+        Check.That("The Signal's limit, with the fraction cut off: each signal releases 2 parts", Out(sim, b.Editor.Doc, output) == 12, $"{Out(sim, b.Editor.Doc, output)}");
+        b.Editor.SetValue(signal, AdvancedBlocks.SignalLimit, Value.Blank);
+        b.Editor.SetValue(hold, AdvancedBlocks.WaitFor, Value.Choice("2"));
+        sim = Hour(b.Doc(1, 0, 1));
+        Check.That("Parts that wait for another value stay", Out(sim, b.Editor.Doc, output) == 0 && Node<Hold>(sim, b.Editor.Doc, hold).Queued == 60);
+        b.Editor.SetValue(hold, AdvancedBlocks.WaitFor, Value.Choice("1.9"));
+        sim = Hour(b.Doc(1, 0, 1));
+        Check.That("Signal values are whole numbers: 1.9 waits for 1", Out(sim, b.Editor.Doc, output) == 59);
+
+        // A second Hold that waits for the same value: one signal releases at most 5 in all, Hold by Hold.
+        b.Editor.SetValue(hold, AdvancedBlocks.WaitFor, Value.Choice("1"));
+        string more = Every(b, "More parts", 60), second = b.Add("hold", "Wait too", (AdvancedBlocks.WaitFor, "1", "")), output2 = Output(b, "Out too");
+        b.Line(more, second, output2);
+        b.Editor.SetValue(signal, AdvancedBlocks.SignalLimit, Value.Choice("5"));
+        doc = b.Doc(1, 0, 1);
+        sim = Hour(doc);
+        long first = Out(sim, doc, output), other = Out(sim, doc, output2);
+        Check.That("The Signal's limit counts parts from all Holds, taken Hold by Hold", first + other == 30 && Math.Min(first, other) == 0, $"{first} and {other}");
+
+        // Released parts that cannot move on wait in the Hold, in the order they were released.
+        b = new ModelTests.Builder();
+        parts = Every(b, "Parts", 60);
+        clock = Every(b, "Clock", 600);
+        hold = b.Add("hold", "Wait", (AdvancedBlocks.WaitFor, "1", ""));
+        output = Output(b, "Out");
+        b.Line(parts, hold, b.Station("Slow", 100), output);
+        b.Line(clock, b.Add("signal", "Go", (AdvancedBlocks.SignalValue, "1", "")), Neither(b, "Ticks"));
+        doc = b.Doc(1, 0, 1);
+        sim = Hour(doc);
+        held = Node<Hold>(sim, doc, hold);
+        Check.That("Released parts wait in the Hold for room: 30 out, 29 still in the Hold and 1 of them waiting for a signal",
+            Out(sim, doc, output) == 30 && held.Inside == 29 && held.Queued == 1, $"{Out(sim, doc, output)} out, {held.Inside} in the Hold, {held.Queued} waiting");
+    }
+
+    private static void Scan()
+    {
+        // A gate lets the next part go only when the machine is free, so parts wait at the gate instead of in the queue.
+        var b = new ModelTests.Builder();
+        string parts = Every(b, "Parts", 60), machine = b.Add("resource", "Machine", ("count", 1, ""));
+        string gate = b.Add("hold", "Gate", (AdvancedBlocks.Kind, AdvancedBlocks.ForCondition, ""));
+        Check.That("A Hold that waits for a condition asks for it", Faulted(b.Editor.Doc, gate, AdvancedBlocks.Condition, missing: true));
+        b.Editor.SetValue(gate, AdvancedBlocks.Condition, Value.Choice("NR(Machine) == 0"));
+        string work = b.Add("process", "Work", ("resource", machine, ""), ("work", 150, "s")), output = Output(b, "Out");
+        b.Line(parts, gate, work, output);
+        var doc = b.Doc(1, 0, 1);
+        Ready(doc, "Gate model is ready");
+        var sim = Hour(doc);
+        var held = Node<Hold>(sim, doc, gate);
+        var process = Node<Process>(sim, doc, work);
+        Check.That("The first part finds the machine free and goes at once; each later one goes as the part before it leaves",
+            Out(sim, doc, output) == 23 && process.WaitSeconds.Mean == 0 && process.PartsWaiting.Mean == 0,
+            $"{Out(sim, doc, output)} out, wait at the machine {process.WaitSeconds.Mean} s");
+        Check.That("Parts wait at the gate instead: 90 s more for each part than for the one before",
+            held.WaitSeconds.Count == 24 && Math.Abs(held.WaitSeconds.Mean!.Value - 1035) < 1e-6, $"{held.WaitSeconds.Count} parts, {held.WaitSeconds.Mean} s");
+
+        b.Editor.SetValue(Editor.SettingsId, ElementTypes.StopWhen, Value.Choice("NQ(Gate) >= 10"));
+        doc = b.Doc(1, 0, 1);
+        Ready(doc, "A formula can read the Hold's queue");
+        sim = Hour(doc);
+        Check.That("NQ reads the parts waiting in a Hold", sim.Ending == RunEnding.StopCondition && Node<Hold>(sim, doc, gate).Queued == 10,
+            $"{sim.Ending}, {Node<Hold>(sim, doc, gate).Queued} waiting");
+    }
+
+    private static void SearchAndRemove()
+    {
+        // Orders wait on a shelf. Every 5 minutes a picker looks for a rush order and ships it.
+        var b = new ModelTests.Builder();
+        string normal = Every(b, "Normal", 60, "Normal"), rush = Every(b, "Rush", 600, "Rush"), picker = Every(b, "Picker", 300);
+        string shelf = b.Add("hold", "Shelf", (AdvancedBlocks.Kind, AdvancedBlocks.ForRemove, ""));
+        b.Line(normal, shelf, Neither(b, "Never"));
+        b.Editor.Connect(rush, 0, shelf);
+        string search = b.Add("search", "Find rush");
+        Check.That("A Search asks for the Hold and the condition", Faulted(b.Editor.Doc, search, AdvancedBlocks.Queue, missing: true)
+            && Faulted(b.Editor.Doc, search, AdvancedBlocks.SearchCondition, missing: true));
+        b.Editor.SetValue(search, AdvancedBlocks.Queue, Value.Choice(shelf));
+        b.Editor.SetValue(search, AdvancedBlocks.SearchCondition, Value.Choice("Entity.Type == \"Rush\""));
+        string place = b.Add("record", "Place", ("recordType", RecordBlock.Expression, ""), ("expression", "J", ""));
+        string remove = b.Add("remove", "Take", (AdvancedBlocks.Queue, shelf, ""), (AdvancedBlocks.Place, "J", ""));
+        string shipped = Output(b, "Shipped"), pickers = Neither(b, "Pickers"), idle = Neither(b, "Idle");
+        b.Line(picker, search, place, remove, pickers);
+        b.Editor.Connect(search, 1, idle);
+        b.Editor.Connect(remove, 1, shipped);
+        var doc = b.Doc(1, 0, 1);
+        Ready(doc, "Shelf model is ready");
+        var reopened = ModelFile.Read(ModelFile.Write(doc));
+        Check.That("Search and Remove survive saving and opening", new Structure(reopened).Signature == new Structure(doc).Signature);
+
+        var sim = Hour(doc);
+        var held = Node<Hold>(sim, doc, shelf);
+        // Each rush order arrives just before a picker looks, so it is found at once, behind the normal orders.
+        Check.That("Every rush order is found and shipped; the other pickers find none", Out(sim, doc, shipped) == 6 && Out(sim, doc, pickers) == 6
+            && Out(sim, doc, idle) == 6 && held.Queued == 60, $"{Out(sim, doc, shipped)} shipped, {Out(sim, doc, idle)} found none, {held.Queued} on the shelf");
+        Check.That("J is the rush order's place on the shelf: 10, 20, ... 60", sim.Statistics.Tally("Place") is { Count: 6, Mean: 35 },
+            $"{sim.Statistics.Tally("Place")?.Count} times, {sim.Statistics.Tally("Place")?.Mean} on average");
+
+        b.Editor.SetValue(remove, AdvancedBlocks.Place, Value.Choice("J + 100"));
+        sim = Hour(b.Doc(1, 0, 1));
+        Check.That("Where no part waits at that place, nothing is removed", Out(sim, b.Editor.Doc, shipped) == 0 && Node<Hold>(sim, b.Editor.Doc, shelf).Queued == 66);
+        b.Editor.SetValue(remove, AdvancedBlocks.Place, Value.Blank);
+        sim = Hour(b.Doc(1, 0, 1));
+        // The oldest order goes instead, so the rush orders stay and every picker after the first finds one.
+        Check.That("Without a place, Remove takes the first part", Out(sim, b.Editor.Doc, shipped) == 11 && Node<Hold>(sim, b.Editor.Doc, shelf).Queued == 55,
+            $"{Out(sim, b.Editor.Doc, shipped)} shipped, {Node<Hold>(sim, b.Editor.Doc, shelf).Queued} on the shelf");
+
+        b.Editor.SetValue(Editor.SettingsId, "declarations", Value.Choice("variable J text = \"none\""));
+        Check.That("J declared as text is refused, because a Search sets it to a number", Faulted(b.Editor.Doc, search, AdvancedBlocks.SearchType, missing: false));
+        b.Editor.SetValue(Editor.SettingsId, "declarations", Value.Choice("variable J number = 0"));
+        Check.That("J declared as a number is fine", Checker.Check(b.Editor.Doc).Count == 0);
+        b.Editor.Remove(shelf);
+        Check.That("Deleting the Hold leaves the Search and Remove asking for one", Faulted(b.Editor.Doc, search, AdvancedBlocks.Queue, missing: true)
+            && Faulted(b.Editor.Doc, remove, AdvancedBlocks.Queue, missing: true));
+    }
+
+    private static void SearchValuesAndBatches()
+    {
+        // Values of J: the first whose square is over 50.
+        var b = new ModelTests.Builder();
+        string ask = Every(b, "Ask", 600);
+        string search = b.Add("search", "Square", (AdvancedBlocks.SearchType, AdvancedBlocks.ForValues, ""), (AdvancedBlocks.SearchCondition, "J * J > 50", ""));
+        Check.That("A search of values asks for the last one", Faulted(b.Editor.Doc, search, AdvancedBlocks.To, missing: true));
+        b.Editor.SetValue(search, AdvancedBlocks.To, Value.Choice("10"));
+        string found = b.Add("record", "Found", ("recordType", RecordBlock.Expression, ""), ("expression", "J", ""));
+        string missed = b.Add("record", "Missed", ("recordType", RecordBlock.Expression, ""), ("expression", "J", ""));
+        b.Line(ask, search, found, Output(b, "Out"));
+        b.Editor.Connect(search, 1, missed);
+        b.Editor.Connect(missed, 0, Neither(b, "None"));
+        var doc = b.Doc(1, 0, 1);
+        Ready(doc, "Search of values is ready");
+        var sim = Hour(doc);
+        Check.That("J goes up from 1 and stops at 8", sim.Statistics.Tally("Found") is { Count: 6, Mean: 8 }, $"{sim.Statistics.Tally("Found")?.Mean}");
+        b.Editor.SetValue(search, AdvancedBlocks.From, Value.Choice("10"));
+        b.Editor.SetValue(search, AdvancedBlocks.To, Value.Choice("1"));
+        sim = Hour(b.Doc(1, 0, 1));
+        Check.That("From a higher value to a lower one, J goes down: 10", sim.Statistics.Tally("Found") is { Mean: 10 });
+        b.Editor.SetValue(search, AdvancedBlocks.SearchCondition, Value.Choice("J > 10"));
+        sim = Hour(b.Doc(1, 0, 1));
+        Check.That("When nothing is found, J is 0 and the part takes Not found", sim.Statistics.Tally("Missed") is { Count: 6, Mean: 0 }
+            && sim.Statistics.Tally("Found") is { Count: 0 });
+
+        // The parts in a temporary batch of 3: the first one after the first.
+        b = new ModelTests.Builder();
+        string item = Every(b, "Item", 60);
+        string batch = b.Add("batch", "Box", ("batchType", "temporary", ""), ("batchSize", 3, ""));
+        search = b.Add("search", "Look", (AdvancedBlocks.SearchType, AdvancedBlocks.InBatch, ""), (AdvancedBlocks.SearchCondition, "J >= 2", ""));
+        found = b.Add("record", "Found", ("recordType", RecordBlock.Expression, ""), ("expression", "J", ""));
+        b.Line(item, batch, search, found, b.Add("separate", "Unbox", ("separateType", "split", "")), Output(b, "Out"));
+        b.Editor.Connect(search, 1, Neither(b, "None"));
+        doc = b.Doc(1, 0, 1);
+        Ready(doc, "Search of a batch is ready");
+        sim = Hour(doc);
+        Check.That("A batch search looks through the parts in the batch", sim.Statistics.Tally("Found") is { Count: 20, Mean: 2 },
+            $"{sim.Statistics.Tally("Found")?.Count} batches, J = {sim.Statistics.Tally("Found")?.Mean}");
+    }
+
+    private static void Match()
+    {
+        // A base every minute and a lid every 1.5 minutes: each lid takes the base that has waited longest.
+        var b = new ModelTests.Builder();
+        string bases = Every(b, "Bases", 60, "Base"), lids = Every(b, "Lids", 90, "Lid");
+        string pair = b.Add("match", "Pair");
+        Check.That("A new Match has two queues, and asks for each part's queue", b.Editor.Doc.Find(pair)!.ExitLabels.SequenceEqual(["Queue 1", "Queue 2"])
+            && Faulted(b.Editor.Doc, pair, AdvancedBlocks.MatchQueue, missing: true));
+        b.Editor.SetValue(pair, AdvancedBlocks.MatchQueue, Value.Choice("1 + (Entity.Type == \"Lid\")"));
+        string basesOut = Output(b, "Bases out"), lidsOut = Neither(b, "Lids out");
+        b.Line(bases, pair, basesOut);
+        b.Editor.Connect(lids, 0, pair);
+        b.Editor.Connect(pair, 1, lidsOut);
+        var doc = b.Doc(1, 0, 1);
+        Ready(doc, "Match model is ready");
+        var sim = Hour(doc);
+        var match = Node<Engine.Match>(sim, doc, pair);
+        Check.That("Each lid leaves with a base, each by its own exit; 20 bases are left waiting",
+            Out(sim, doc, basesOut) == 40 && Out(sim, doc, lidsOut) == 40 && match.Queued == 20, $"{Out(sim, doc, basesOut)} bases, {Out(sim, doc, lidsOut)} lids, {match.Queued} waiting");
+        Check.That("The bases wait 30 s longer each time; the lids not at all", match.WaitSeconds.Count == 80 && Math.Abs(match.WaitSeconds.Mean!.Value - 307.5) < 1e-9,
+            $"{match.WaitSeconds.Count} parts, {match.WaitSeconds.Mean} s");
+        var reopened = ModelFile.Read(ModelFile.Write(doc));
+        Check.That("Match survives saving and opening", reopened.Find(pair)!.To.SequenceEqual(doc.Find(pair)!.To) && new Structure(reopened).Signature == new Structure(doc).Signature);
+
+        b.Editor.SetValue(pair, AdvancedBlocks.MatchCount, new(3));
+        var three = b.Editor.Doc.Find(pair)!;
+        Check.That("A third queue adds a third exit, and the first two keep their connections",
+            three.ExitLabels.Length == 3 && three.To.SequenceEqual([basesOut, lidsOut, null]) && Faulted(b.Editor.Doc, pair, "to2", missing: true));
+        b.Editor.SetValue(pair, AdvancedBlocks.MatchCount, new(6));
+        Check.That("A Match takes 2 to 5 queues", Faulted(b.Editor.Doc, pair, AdvancedBlocks.MatchCount, missing: false));
+        b.Editor.SetValue(pair, AdvancedBlocks.MatchCount, new(2));
+        Check.That("Back to two queues", b.Editor.Doc.Find(pair)!.To.SequenceEqual([basesOut, lidsOut]));
+        b.Editor.SetValue(pair, AdvancedBlocks.MatchQueue, Value.Choice("3"));
+        var problem = Check.Throws<RunProblemException>(() => Experiment.Run(b.Doc(1, 0, 1)));
+        Check.That("A part whose queue does not exist stops the run, and says why", problem?.Problem.Text.Contains("numbered 1 to 2") == true, problem?.Message ?? "no problem");
+
+        // Only parts of the same order match: every third base is for order 1, and every lid is.
+        b.Editor.SetValue(Editor.SettingsId, "declarations", Value.Choice("attribute Order number"));
+        b.Editor.SetValue(pair, AdvancedBlocks.MatchQueue, Value.Choice("1 + (Entity.Type == \"Lid\")"));
+        b.Editor.SetValue(lids, "interval", new(60, "", "s"));
+        string baseOrder = b.Add("assign", "Base order", ("lines", "Order = MOD(TNOW / 60, 3)", "")), lidOrder = b.Add("assign", "Lid order", ("lines", "Order = 1", ""));
+        b.Line(bases, baseOrder, pair);
+        b.Line(lids, lidOrder, pair);
+        b.Editor.SetValue(pair, AdvancedBlocks.MatchType, Value.Choice(AdvancedBlocks.SameValue));
+        Check.That("Matching by value asks for the value", Faulted(b.Editor.Doc, pair, AdvancedBlocks.MatchBy, missing: true));
+        b.Editor.SetValue(pair, AdvancedBlocks.MatchBy, Value.Choice("Order"));
+        doc = b.Doc(1, 0, 1);
+        Ready(doc, "Match by value is ready");
+        sim = Hour(doc);
+        Check.That("Only parts with the same order leave together: 20 pairs, 80 parts left waiting",
+            Out(sim, doc, basesOut) == 20 && Out(sim, doc, lidsOut) == 20 && Node<Engine.Match>(sim, doc, pair).Queued == 80,
+            $"{Out(sim, doc, basesOut)} pairs, {Node<Engine.Match>(sim, doc, pair).Queued} waiting");
+    }
+
+    private static void PickupAndDropoff()
+    {
+        // Boxes wait at a dock. A truck every 10 minutes picks up 5, drives for 100 s and drops them off.
+        var b = new ModelTests.Builder();
+        string boxes = Every(b, "Boxes", 60, "Box"), trucks = Every(b, "Trucks", 600, "Truck");
+        string dock = b.Add("hold", "Dock", (AdvancedBlocks.Kind, AdvancedBlocks.ForRemove, ""));
+        b.Line(boxes, dock, Neither(b, "Never"));
+        string pickup = b.Add("pickup", "Load", (AdvancedBlocks.PickupCount, "5", ""));
+        Check.That("A Pickup asks for the Hold", Faulted(b.Editor.Doc, pickup, AdvancedBlocks.Queue, missing: true));
+        b.Editor.SetValue(pickup, AdvancedBlocks.Queue, Value.Choice(dock));
+        string drop = b.Add("dropoff", "Unload", (AdvancedBlocks.DropCount, "5", ""));
+        string kind = b.Add("record", "Truck type", ("recordType", RecordBlock.Expression, ""), ("expression", "Entity.Type == \"Truck\"", ""));
+        string delivered = Output(b, "Delivered");
+        b.Line(trucks, pickup, b.Add("travel", "Drive", ("travelTime", 100, "s")), drop, Neither(b, "Trucks out"));
+        b.Line(drop, kind, delivered);
+        b.Editor.Connect(drop, 1, kind);
+        b.Editor.Connect(drop, 0, b.Editor.Doc.Elements.Single(e => e.Name == "Trucks out").Id);
+        var doc = b.Doc(1, 0, 1);
+        Ready(doc, "Pickup and Dropoff model is ready");
+        var reopened = ModelFile.Read(ModelFile.Write(doc));
+        Check.That("Pickup and Dropoff survive saving and opening", new Structure(reopened).Signature == new Structure(doc).Signature);
+        var sim = Hour(doc);
+        Check.That("Each truck delivers 5 boxes; the last is still driving with its 5 when the hour ends",
+            Out(sim, doc, delivered) == 25 && Node<Hold>(sim, doc, dock).Queued == 30 && sim.Stored == 5,
+            $"{Out(sim, doc, delivered)} delivered, {Node<Hold>(sim, doc, dock).Queued} at the dock, {sim.Stored} on the way");
+        Check.That("The boxes keep their own type", sim.Statistics.Tally("Truck type") is { Count: 25, Mean: 0 });
+        b.Editor.SetValue(drop, AdvancedBlocks.DropValues, Value.Choice(AdvancedBlocks.Take));
+        sim = Hour(b.Doc(1, 0, 1));
+        Check.That("Or take the truck's", sim.Statistics.Tally("Truck type") is { Count: 25, Mean: 1 });
+        b.Editor.SetValue(drop, AdvancedBlocks.DropCount, Value.Choice("2"));
+        sim = Hour(b.Doc(1, 0, 1));
+        Check.That("Dropping off 2 of 5: the other 3 leave with the truck", Out(sim, b.Editor.Doc, delivered) == 10 && sim.Consumed == 15,
+            $"{Out(sim, b.Editor.Doc, delivered)} delivered, {sim.Consumed} left with the trucks");
+        b.Editor.SetValue(drop, AdvancedBlocks.DropCount, Value.Choice("50"));
+        b.Editor.SetValue(pickup, AdvancedBlocks.PickupCount, Value.Choice("100"));
+        sim = Hour(b.Doc(1, 0, 1));
+        // 9 boxes for the first truck, 10 for each later one, and the last truck is on the way with 10.
+        Check.That("Asking for more than there are takes them all", Out(sim, b.Editor.Doc, delivered) == 49 && Node<Hold>(sim, b.Editor.Doc, dock).Queued == 1
+            && sim.Stored == 10, $"{Out(sim, b.Editor.Doc, delivered)} delivered, {Node<Hold>(sim, b.Editor.Doc, dock).Queued} at the dock, {sim.Stored} on the way");
+    }
+}

@@ -40,10 +40,10 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
         Resource Pool() => pool ??= sim.Resources.First(r => r.Key == structure.KeyOf(element.Id));
         switch (function)
         {
-            case "NQ" when element.Type is ElementTypes.Process or ElementTypes.Seize or ElementTypes.Buffer or ElementTypes.Batch:
+            case "NQ" when element.Type is ElementTypes.Process or ElementTypes.Seize or ElementTypes.Buffer or ElementTypes.Batch or ElementTypes.Hold or ElementTypes.Match:
                 return new(false, _ => (double)(Node() switch { Process p => p.Queued, Seize s => s.Queued, Batch b => b.Waiting,
-                    PartBuffer b => b.Inside, _ => 0 }));
-            case "NQ": throw new FormatException($"NQ({target}): '{element.DisplayName}' has no queue. Use a Process, Seize, Buffer or Batch.");
+                    Hold h => h.Queued, Engine.Match m => m.Queued, PartBuffer b => b.Inside, _ => 0 }));
+            case "NQ": throw new FormatException($"NQ({target}): '{element.DisplayName}' has no queue. Use a Process, Seize, Hold, Match, Buffer or Batch.");
             case "NR" or "MR" when element.Type == ElementTypes.Resource:
                 return function == "NR" ? new(false, _ => (double)Pool().Busy) : new(false, _ => (double)Pool().StaffedCapacity);
             default: throw new FormatException($"{function}({target}): '{element.DisplayName}' is not a Resource.");
@@ -78,6 +78,7 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
     /// Arena's entity attributes. Entity.Type is text and can be assigned.
     private static readonly string[] EntityNames = ["Entity.SerialNumber","Entity.CreateTime","Entity.WaitTime","Entity.Type"];
     public static IEnumerable<string> Names(ModelDoc doc) => Declarations(doc).Keys.Concat(Builtins).Concat(EntityNames)
+        .Concat(doc.Elements.Any(e => e.Type == ElementTypes.Search) && !Declarations(doc).ContainsKey("J") ? ["J"] : Array.Empty<string>())
         .Concat(RecordBlock.Statistics(doc).Select(s => (s.IsCounter ? "NC(" : "TAVG(") + s.Name + ")").Distinct())
         .Concat(ShiftSet.Active(doc) != null ? ["Clock.Hour", "Clock.Shift"] : Array.Empty<string>())
         .Concat(doc.Elements.SelectMany(e =>
@@ -86,7 +87,7 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
             return e.Type switch
             {
                 ElementTypes.Station => new[] { key+".State" },
-                ElementTypes.Process or ElementTypes.Buffer or ElementTypes.Seize => new[] { key+".Count" },
+                ElementTypes.Process or ElementTypes.Buffer or ElementTypes.Seize or ElementTypes.Hold => new[] { key+".Count" },
                 ElementTypes.Resource => new[] { key+".Busy", key+".Capacity" },
                 _ => []
             };
@@ -134,6 +135,8 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
             string key = name.ToUpperInvariant();
             return new(d.Text, p => d.Variable ? sim.Variables.GetValueOrDefault(key, d.Initial!) : p.Attribute(key));
         }
+        // Arena's J, which a Search sets. 0 until one does.
+        if (name.Equals("J", StringComparison.OrdinalIgnoreCase)) return new(false, _ => sim.Variables.GetValueOrDefault("J") is double j ? j : 0d);
         Func<Part,double>? read = name.ToUpperInvariant() switch
         {
             "TIMENOW" or "TNOW" => _ => sim.Seconds, "PARTNUMBER" => p => p.Id, "ENTITY.SERIALNUMBER" => p => p.SerialNumber, "LINEENTRY" => p => p.LineEntry/1e6,
@@ -152,9 +155,9 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
             Node Node() => sim[structure.KeyOf(element.Id)];
             if (path[1].Equals("State",StringComparison.OrdinalIgnoreCase) && element.Type == "station")
                 return new(true,_ => ((Station)Node()).State.ToString());
-            if (path[1].Equals("Count",StringComparison.OrdinalIgnoreCase) && element.Type is "buffer" or "process" or "seize")
+            if (path[1].Equals("Count",StringComparison.OrdinalIgnoreCase) && element.Type is "buffer" or "process" or "seize" or "hold")
                 return new(false,_ => (double)(Node() switch { Process process => process.Queued, Seize seize => seize.Queued,
-                    PartBuffer buffer => buffer.Inside, Delay => 0, _ => throw new FormatException($"'{name}' does not have a part count.") }));
+                    Hold hold => hold.Queued, PartBuffer buffer => buffer.Inside, Delay => 0, _ => throw new FormatException($"'{name}' does not have a part count.") }));
             if (element.Type == ElementTypes.Resource)
             {
                 Resource? pool = null;
@@ -243,6 +246,26 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
             };
         }
         catch (FormatException ex) { throw new FormatException($"{detail}: {ex.Message}"); }
+    }
+
+    /// A formula cut to a whole number, as Arena's signal values, limits and places in a queue.
+    public Func<Part, long> Whole(Element element, string key, string field, long smallest = long.MinValue)
+    {
+        var value = Numeric(element, key, field);
+        return part =>
+        {
+            double n = Math.Truncate(value(part));
+            if (double.IsNaN(n) || n < smallest)
+                throw new FormatException($"{element.DisplayName}, {field}: the value must be {smallest} or more, not {n}.");
+            return n >= long.MaxValue ? long.MaxValue : n <= long.MinValue ? long.MinValue : (long)n;
+        };
+    }
+
+    /// A Search sets the variable J, so J cannot be declared as text or as an attribute.
+    public void CheckJ()
+    {
+        if (names.TryGetValue("J", out var j) && (j.Text || !j.Variable))
+            throw new FormatException("A Search sets J to the place it found, so J must be a numeric variable. Declare it as variable J number = 0, or not at all.");
     }
 
     /// Arena's Record: what happens as a part passes. The statistics are cleared when the warm-up ends.

@@ -27,6 +27,7 @@ internal static class Program
                 BasicProcessTests.Run();
                 RunSetupTests.Run();
                 ReportTests.Run();
+                AdvancedProcessTests.Run();
                 EngineTests.Run(seed);
                 ModelTests.Run(seed);
                 WindowTests.Run(Option("--pictures"));

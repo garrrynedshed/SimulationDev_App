@@ -37,7 +37,8 @@ public static class ElementTypes
     public const string Create = "create", Process = "process", Decide = "decide", Dispose = "dispose", Resource = "resource",
         Assign = "assign", Travel = "travel", Station = "station", Buffer = "buffer", Breakdown = "breakdown", Changeover = "changeover",
         Seize = "seize", TrySeize = "trySeize", Release = "release", ShiftClock = "shiftClock", Record = "record",
-        Batch = "batch", Separate = "separate";
+        Batch = "batch", Separate = "separate", Hold = "hold", Signal = "signal", Search = "search", Remove = "remove",
+        Match = "match", Pickup = "pickup", Dropoff = "dropoff";
     public const string Same = "same", Random = "random", Always = "always", Output = "output", Scrap = "scrap", Neither = "neither";
 
     public static readonly IReadOnlyDictionary<string, double> SecondsPerUnit =
@@ -219,6 +220,7 @@ public static class ElementTypes
                 new("memberValues", "The parts' attribute values", FieldKind.Choice) { Options = [new("retain", "Keep their own"),
                     new("take", "Take those of the batch")], Shown = e => e.Choice("separateType") == "split" }]
         },
+        .. AdvancedBlocks.Types,
         CollectionBlock.Type,
         new(Dispose, "Dispose", "Flow", "Where parts leave the model.", "M17 4v12M3 10h10M9 6l4 4-4 4")
         {
@@ -277,8 +279,9 @@ public static class ElementTypes
 
     private static readonly Dictionary<string, ElementType> byKey = All.ToDictionary(t => t.Key);
     public static ElementType Get(string key) => byKey[key];
-    /// The exits an element has now. Most types have fixed exits; an N-way Decide has one per branch, then Else.
-    public static string[] ExitsOf(Element e) => DecideBranches.IsNWay(e) ? DecideBranches.Labels(e)
+    /// The exits an element has now. Most types have fixed exits; an N-way Decide has one per branch, then Else, and a
+    /// Match one per queue.
+    public static string[] ExitsOf(Element e) => DecideBranches.IsNWay(e) ? DecideBranches.Labels(e) : e.Type == Match ? AdvancedBlocks.MatchExits(e)
         : e.Type == Separate && e.Choice("separateType") == "split" ? [""] : Get(e.Type).Exits;
     /// True for elements that stand on the canvas by themselves.
     public static bool Exists(string key) => byKey.TryGetValue(key, out var t) && !t.IsAttachment;
