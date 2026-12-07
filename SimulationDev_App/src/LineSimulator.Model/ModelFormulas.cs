@@ -33,7 +33,16 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
     private static readonly Regex DottedOperator = new(@"\.(?:EQ|NE|LT|GT|LE|GE|AND|OR)\.", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private Expr Parse(string source, Func<double>? draw) =>
         new Formula<Part>(source, name => Resolve(name, draw), draw, Utilization, Reference, (name, index) => Indexed(name, index, draw),
-            (function, name) => SetBlock.Parse(SetBlock.Find(doc, function, name))).Parse();
+            (function, name) => SetBlock.Parse(SetBlock.Find(doc, function, name)), Numbered).Parse();
+
+    /// Arena's numbered random number streams, such as the 3 in EXPO(10, 3). Each is one stream for the whole model, in
+    /// each repeat, wherever formulas name it.
+    private readonly Dictionary<int, RandomStream> numbered = [];
+    private Func<double> Numbered(int stream)
+    {
+        if (!numbered.TryGetValue(stream, out var random)) numbered[stream] = random = sim.Stream($"random stream {stream}");
+        return random.NextUnit;
+    }
 
     /// NQ, NR, MR and STATE read an element; NC, TAVG and TNUM read a statistic named by a Record element, and DAVG a
     /// time-persistent one named by a Statistic element.

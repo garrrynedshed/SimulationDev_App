@@ -12,7 +12,7 @@ In the application:
 - **Formula times are in seconds.** In Arena, an expression is in the units chosen beside it. Here, a formula in a time field always gives seconds, so a five-minute mean is `EXPO(300)`. A Failure is the exception: it has its own unit choice.
 - **The warm-up comes before the simulated time.** Arena's Replication Length includes the Warm-up Period. Here, "Simulated time, each repeat" is counted after the warm-up. An Arena run of 10 days with a 2-day warm-up is a 2-day warm-up and 8 days of simulated time here. TFIN, the end time, is the same in both.
 - **Room can run out.** A Station holds one part, and a Buffer a limited number. A part moves on only when the next element has room. Until then it waits where it is, and a Process keeps its resource. In Arena, parts wait only in queues, which have no limit. In a model without Stations or Buffers, nothing runs out of room, as in Arena.
-- **No stream numbers.** Arena's optional stream argument, as in `EXPO(5, 2)`, is not accepted. Each element draws its own random numbers, so changing one element leaves the others' draws as they were.
+- **Each element has its own random numbers.** In Arena, every distribution without a stream argument draws from stream 10, which the whole model shares. Here, each element draws from its own stream, so changing one element leaves the others' draws as they were. Arena's stream argument, as in `EXPO(5, 2)`, chooses a stream that the whole model shares, as in Arena.
 - **Every day is 24 hours.** There is no Hours Per Day setting. Schedules repeat every day.
 - **Locations and sequences have names, not numbers.** Entity.Station and Entity.Sequence hold names, such as "Paint", where Arena holds numbers. Formulas compare them as text, as in `Entity.Station == "Paint"`.
 
@@ -153,7 +153,7 @@ Every scenario uses the run settings' repeats and seed, so each repeat draws the
 
 | Arena | In the application |
 |---|---|
-| Distributions | EXPO, UNIF, NORM, TRIA, ERLA, GAMM, BETA, LOGN, WEIB, POIS, DISC, CONT and JOHN, without the stream argument. The long names EXPONENTIAL, UNIFORM, NORMAL and TRIANGULAR also work. |
+| Distributions | EXPO, UNIF, NORM, TRIA, ERLA, GAMM, BETA, LOGN, WEIB, POIS, DISC, CONT and JOHN. The long names EXPONENTIAL, UNIFORM, NORMAL and TRIANGULAR also work. Each takes Arena's stream as an extra last argument, such as `EXPO(10, 3)`: a whole number from 1 to 1,000,000, written as a number. Formulas that name the same stream take turns on it, wherever they are, and each repeat gives it other numbers. A Create's "Specified distribution" takes no stream; its formula arrivals do. |
 | Math functions | ABS, SQRT, EP (or EXP), LN, LOG, MOD, AMOD, AINT, ANINT, MN (or MIN), MX (or MAX), SIN, COS, TAN, ASIN, ACOS, ATAN, HSIN, HCOS and HTAN. |
 | Comparisons and logic | `==`, `<>`, `<`, `>`, `<=` and `>=`, with Arena's `.EQ.`, `.NE.`, `.LT.`, `.GT.`, `.LE.` and `.GE.`. `&&` and `.AND.`, `\|\|` and `.OR.`. |
 | Variables | TNOW, NREP, MREP, TFIN, J, and the resource states IDLE_RES, BUSY_RES, INACTIVE_RES and FAILED_RES. |
@@ -177,4 +177,4 @@ A formula with a name or function the application does not know is refused befor
   - Assign: Entity Picture.
 - **Data:** counter, tally and entity picture sets, costs, entity pictures, and a variable's Clear Option and Report Statistics. A Statistic collects a variable's average over time.
 - **Analysis:** the Input Analyzer's Johnson fit, and a choice of the number of intervals. The Output Analyzer's data files, batch means, plots, and its variance tests on screen. A number of repeats for each scenario, and the Process Analyzer's charts.
-- **Expressions:** the stream argument, and Arena's other variables and functions, such as EntitiesWIP, the conveyor variables ICS and CLA, and the module counters such as `Process 1.NumberIn`.
+- **Expressions:** Arena's other variables and functions, such as EntitiesWIP, the conveyor variables ICS and CLA, and the module counters such as `Process 1.NumberIn`.

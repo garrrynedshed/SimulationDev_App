@@ -15,6 +15,7 @@ internal static class ArenaExpressionTests
         Operators();
         Distributions();
         Parameters();
+        Streams();
         SystemValues();
         QueueAndResourceValues();
         Check.Title("Arena's arrays and Expression data module");
@@ -113,6 +114,61 @@ internal static class ArenaExpressionTests
             b.Line(create, b.Station("Press", 20), b.Add("dispose", "Done", ("countAs", "output", "")));
             Check.That($"Specified arrivals accept Arena's {arrivals}", Checker.Check(b.Doc(1, 0, 1)).Count == 0);
         }
+    }
+
+    private static void Streams()
+    {
+        // Arena's stream argument: formulas that name stream 3 take turns on one stream for the whole model, wherever they
+        // are. Without it, each element draws from its own stream.
+        var formulas = Formulas(new ModelDoc());
+        var first = Random(formulas, "UNIF(0, 1, 3)", "decide 1");
+        var second = Random(formulas, "UNIF(0, 1, 3)", "decide 2");
+        double[] turns = [first(new Part()), second(new Part()), first(new Part())];
+        var alone = Random(Formulas(new ModelDoc()), "UNIF(0, 1, 3)", "decide 9");
+        double[] stream = [alone(new Part()), alone(new Part()), alone(new Part())];
+        Check.That("Formulas that name the same stream take turns on it, wherever they are", turns.SequenceEqual(stream),
+            $"{string.Join(", ", turns)} against {string.Join(", ", stream)}");
+        double own = Random(Formulas(new ModelDoc()), "UNIF(0, 1)", "decide 1")(new Part());
+        double other = Random(Formulas(new ModelDoc()), "UNIF(0, 1, 4)", "decide 1")(new Part());
+        Check.That("Without a stream an element draws from its own, and another stream gives other numbers", own != stream[0] && other != stream[0] && own != other);
+        double expo = Random(Formulas(new ModelDoc()), "EXPO(10, 3)")(new Part());
+        Check.That("EXPO(10, 3) is -10 ln(1 - u), for the first number u of stream 3", Math.Abs(expo + 10 * Math.Log(1 - stream[0])) < 1e-9,
+            $"{expo} with u = {stream[0]}");
+        Check.That("Another repeat gives other numbers on the same stream", Random(Formulas(new ModelDoc(), 1), "UNIF(0, 1, 3)")(new Part()) != stream[0]);
+
+        foreach (string formula in new[] { "EXPO(5, 2)", "ERLA(2, 3, 2)", "GAMM(2, 3, 2)", "BETA(2, 3, 2)", "LOGN(5, 2, 2)", "WEIB(2, 3, 2)", "POIS(3.5, 2)",
+                     "DISC(0.3, 1, 0.8, 2, 1.0, 5, 2)", "CONT(0, 1, 0.5, 2, 1.0, 4, 2)", "TRIA(1, 2, 6, 2)", "UNIF(2, 4, 2)", "NORM(10, 2, 2)", "JOHN(0, 1, 1, 0, 2)" })
+        {
+            double[] Draws(string text, string key)
+            {
+                var draw = Random(Formulas(new ModelDoc()), text, key);
+                return [.. Enumerable.Range(0, 20).Select(_ => draw(new Part()))];
+            }
+            string without = formula[..formula.LastIndexOf(',')] + ")";
+            Check.That($"{formula} draws from stream 2, the same on any element, and not as {without}",
+                Draws(formula, "decide 1").SequenceEqual(Draws(formula, "decide 5")) && !Draws(formula, "decide 1").SequenceEqual(Draws(without, "decide 1")));
+        }
+
+        var declared = Formulas(Declared("variable Which number = 2"));
+        (string Formula, string Says)[] wrong = [
+            ("EXPO(5, 0)", "must be a whole number from 1 to 1,000,000"), ("EXPO(5, 2.5)", "must be a whole number"),
+            ("UNIF(0, 1, Which)", "written as a number"), ("TRIA(1, 2, 6, 3, 4)", "invalid arguments")];
+        foreach (var (formula, says) in wrong)
+        {
+            var problem = Check.Throws<FormatException>(() => Random(declared, formula));
+            Check.That($"{formula} is refused before the run", problem?.Message.Contains(says) == true, problem?.Message ?? "accepted");
+        }
+        Check.That("A stream does not make a random function repeatable where results must be", Check.Throws<FormatException>(() => declared.Reader("EXPO(1, 2)")) != null);
+
+        // Arrivals: a formula can name a stream; a specified distribution says how to give one.
+        var b = new ModelTests.Builder();
+        string create = b.Add("create", "In", ("arrivals", CreateArrivals.Formula, ""));
+        b.Editor.SetValue(create, "interval", new Value(null, "EXPO(30, 5)", "s"));
+        b.Line(create, b.Station("Press", 20), b.Add("dispose", "Done", ("countAs", "output", "")));
+        Check.That("Arrivals by formula take Arena's EXPO(30, 5)", Checker.Check(b.Doc(1, 0, 1)).Count == 0);
+        b.Editor.SetValue(create, "arrivals", Value.Choice("distribution"));
+        string fault = string.Join("; ", Checker.Check(b.Doc(1, 0, 1)).SelectMany(p => p.Faults.Select(f => f.Fix)));
+        Check.That("A specified distribution with a stream says to use a formula", fault.Contains("choose \"Formula (seconds)\""), fault);
     }
 
     private static void SystemValues()

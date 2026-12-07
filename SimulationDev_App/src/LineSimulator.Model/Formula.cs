@@ -24,6 +24,7 @@ internal sealed class Formula<T>
     private readonly Func<string,string,Expr>? reference;
     private readonly Func<string,Expr[],Expr?>? indexed;
     private readonly Func<string,string,string[]>? sets;
+    private readonly Func<int,Func<double>>? streams;
     private int index;
     private const string Dotted = "(?i:EQ|NE|LT|GT|LE|GE|AND|OR)";
     private static readonly Regex Lex = new($"""\G(?:\s+|"(?:[^"]|"")*"|\.{Dotted}\.|(?:[0-9]+(?:\.(?!{Dotted}\.)[0-9]*)?|\.[0-9]+)(?:[Ee][+-]?[0-9]+)?|[A-Za-z_][A-Za-z_0-9.]*|\*\*|==|&&|\|\||<=|>=|<>|!=|[=<>+*/(),-])""");
@@ -43,9 +44,12 @@ internal sealed class Formula<T>
 
     /// <param name="indexed">Reads one value of an array, such as Demand(2), or null when the name is not an array.</param>
     /// <param name="sets">The members of the set a function names, given the function and the set's name.</param>
+    /// <param name="streams">Draws from the random number stream with the given number, which the whole model shares.</param>
     public Formula(string source, Func<string, Expr> resolve, Func<double>? draw, Func<string,Expr?,Expr>? utilization = null,
-        Func<string,string,Expr>? reference = null, Func<string,Expr[],Expr?>? indexed = null, Func<string,string,string[]>? sets = null)
+        Func<string,string,Expr>? reference = null, Func<string,Expr[],Expr?>? indexed = null, Func<string,string,string[]>? sets = null,
+        Func<int,Func<double>>? streams = null)
     {
+        this.streams = streams;
         this.resolve = resolve;
         this.draw = draw;
         this.utilization = utilization;
@@ -228,6 +232,7 @@ internal sealed class Formula<T>
     };
     private Expr Function(string name, Expr[] a)
     {
+        string written = name;
         name = Alias(name);
         if (name == "COALESCE" && a.Length == 2 && a[0].Text == a[1].Text)
             return new(a[0].Text, c => a[0].Read(c) ?? a[1].Read(c));
@@ -252,6 +257,14 @@ internal sealed class Formula<T>
                 return (choice ?? a[^1]).Read(c);
             });
         Numeric(a);
+        // Arena's optional last argument of a distribution: the number of a random number stream that the whole model
+        // shares. Without it, a formula draws from its element's own stream.
+        Func<double>? source = draw;
+        if (Parameters(name, a.Length) is int parameters && a.Length == parameters + 1)
+        {
+            source = Stream(written, a[^1]);
+            a = a[..^1];
+        }
         bool valid = name switch { "MIN" or "MAX" => a.Length >= 1, "ROUND" or "ROUNDUP" => a.Length is 1 or 2,
             "EXPONENTIAL" or "POIS" => a.Length == 1, "MOD" or "UNIFORM" or "NORMAL" or "AMOD" => a.Length == 2,
             "ERLA" or "GAMM" or "BETA" or "LOGN" or "WEIB" => a.Length == 2,
@@ -277,11 +290,11 @@ internal sealed class Formula<T>
                     double scale = Math.Pow(10, y);
                     return (name == "ROUND" ? Math.Round(x*scale, MidpointRounding.AwayFromZero)
                         : Math.CopySign(Math.Ceiling(Math.Abs(x)*scale), x)) / scale;
-                case "EXPONENTIAL" when x > 0: return -x * Math.Log(1 - draw!());
-                case "UNIFORM" when y >= x: return x + (y-x)*draw!();
-                case "NORMAL" when y >= 0: return x + y * Math.Sqrt(-2*Math.Log(1-draw!())) * Math.Cos(2*Math.PI*draw());
+                case "EXPONENTIAL" when x > 0: return -x * Math.Log(1 - source!());
+                case "UNIFORM" when y >= x: return x + (y-x)*source!();
+                case "NORMAL" when y >= 0: return x + y * Math.Sqrt(-2*Math.Log(1-source!())) * Math.Cos(2*Math.PI*source());
                 case "TRIANGULAR" when x <= y && y <= v[2]:
-                    double u = draw!(), width = v[2]-x;
+                    double u = source!(), width = v[2]-x;
                     return u*width < y-x ? x+Math.Sqrt(u*width*(y-x)) : v[2]-Math.Sqrt((1-u)*width*(v[2]-y));
                 case "ABS": return Math.Abs(x);
                 case "SQRT" when x >= 0: return Math.Sqrt(x);
@@ -303,10 +316,29 @@ internal sealed class Formula<T>
                 default:
                     if (!RandomFunctions.Contains(name)) break;
                     CheckArguments(name, v);
-                    return Distributions.Draw(name, v, draw!);
+                    return Distributions.Draw(name, v, source!);
             }
             throw new FormatException($"Invalid arguments for {name}.");
         });
+    }
+
+    /// The number of parameters a distribution takes, without its stream; null for a function that takes no stream.
+    private static int? Parameters(string name, int count) => name switch
+    {
+        "EXPONENTIAL" or "POIS" => 1,
+        "UNIFORM" or "NORMAL" or "ERLA" or "GAMM" or "BETA" or "LOGN" or "WEIB" => 2,
+        "TRIANGULAR" => 3,
+        "JOHN" => 4,
+        // Pairs of a cumulative probability and a value, so an odd count ends with a stream.
+        "DISC" or "CONT" when count >= 3 && count % 2 == 1 => count - 1,
+        _ => null
+    };
+
+    private Func<double> Stream(string name, Expr stream)
+    {
+        if (stream.Constant is not double n || n != Math.Truncate(n) || n < 1 || n > 1_000_000)
+            throw new FormatException($"{name}: the random number stream, its last argument, must be a whole number from 1 to 1,000,000, written as a number.");
+        return streams?.Invoke((int)n) ?? throw new FormatException($"{name}: a random number stream cannot be chosen here.");
     }
 
     /// The rules Arena states for each distribution's parameters.
