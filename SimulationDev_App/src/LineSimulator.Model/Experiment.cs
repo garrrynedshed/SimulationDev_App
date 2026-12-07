@@ -191,6 +191,7 @@ public static class Experiment
                     g.Sum(v => v.FirstContactCount), g.Sum(v => v.FirstContactSeconds)))],
             ResourceSeizures = baseRuns[0].Seizures.Keys.ToDictionary(key => key, key => baseRuns.Select(run => run.Seizures[key]).ToArray()),
             Statistics = RecordedStatistics(baseRuns),
+            Frequencies = FrequencyStatistics(doc, baseRuns),
             Entities = EntityStatistics(baseRuns),
             Output = output, LowestRun = baseline.Min(), HighestRun = baseline.Max(),
             MeasuredHours = Estimate.Of([.. baseRuns.Select(r => r.MeasuredHours)]), EndedEarly = baseRuns.Count(r => r.EndedEarly),
@@ -278,6 +279,27 @@ public static class Experiment
         })
     ];
 
+    /// Each value that a frequency statistic held in any repeat. A repeat in which it never held a value spent none of its time there.
+    private static FrequencyStatistic[] FrequencyStatistics(ModelDoc doc, Detail[] runs) =>
+    [
+        .. runs[0].Frequencies.Keys.Order(StringComparer.OrdinalIgnoreCase).Select(name =>
+        {
+            bool states = doc.Elements.Any(e => e.Type == T.Statistic && StatisticBlock.NameOf(e).Equals(name, StringComparison.OrdinalIgnoreCase)
+                && StatisticBlock.ReadsState(e));
+            var values = runs.SelectMany(r => r.Frequencies[name].Keys).Distinct().Order().ToList();
+            // Arena's order of states: idle, busy, inactive, failed, which STATE gives as -1 to -4.
+            if (states) values.Reverse();
+            (long Time, long Stays) At(Detail r, double value) => r.Frequencies[name].GetValueOrDefault(value);
+            return new FrequencyStatistic(name, [.. values.Select(v =>
+            {
+                var shares = runs.Select(r => (double)At(r, v).Time / r.Frequencies[name].Values.Sum(x => x.Time)).ToList();
+                var stays = runs.Select(r => (double)At(r, v).Stays).ToList();
+                return new FrequencyValue(v, states ? StatisticBlock.StateName(v) : null, Estimate.Of(shares), Estimate.Of(stays),
+                    runs.Sum(r => At(r, v).Time) / 1e6 / stays.Sum());
+            })]);
+        })
+    ];
+
     /// All parts first, then each entity type by name if any part had one. A type that did not appear in a repeat counts
     /// as none in and none out there.
     private static EntityStatistic[] EntityStatistics(Detail[] runs)
@@ -345,6 +367,8 @@ public static class Experiment
         public readonly Dictionary<string, Observations> Tallies;
         public readonly Dictionary<string, (double Mean, double Minimum, double Maximum)> Levels;
         public readonly Dictionary<string, double> Outputs;
+        /// For each frequency statistic, the time in microseconds at each value it held, and the stays.
+        public readonly Dictionary<string, Dictionary<double, (long Time, long Stays)>> Frequencies;
         /// After the warm-up, up to the end of the run: less than the run setting if it ended early.
         public readonly double MeasuredHours;
         public readonly bool EndedEarly;
@@ -363,6 +387,7 @@ public static class Experiment
             Tallies = sim.Statistics.Tallies.ToDictionary(StringComparer.OrdinalIgnoreCase);
             Levels = sim.Statistics.Levels.ToDictionary(l => l.Key, l => (l.Value.Mean, l.Value.Minimum, l.Value.Maximum), StringComparer.OrdinalIgnoreCase);
             Outputs = sim.Statistics.Outputs.ToDictionary(StringComparer.OrdinalIgnoreCase);
+            Frequencies = sim.Statistics.Frequencies.ToDictionary(f => f.Key, f => f.Value.Values.ToDictionary(), StringComparer.OrdinalIgnoreCase);
             foreach (var node in sim.Nodes)
                 switch (node)
                 {

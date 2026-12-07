@@ -23,6 +23,7 @@ internal static class AdvancedProcessTests
         PickupAndDropoff();
         Check.Title("Advanced Process: Statistic");
         Statistics();
+        Frequencies();
         Check.Title("Advanced Process: Failure");
         Failures();
         FailuresWhileBusyAndByUses();
@@ -424,6 +425,43 @@ internal static class AdvancedProcessTests
             $"{sim.Seconds} s, {sim.Statistics.LevelOf("Waiting")!.Mean}, DAVG {sim.Statistics.Outputs.GetValueOrDefault("Average")}");
     }
 
+    private static void Frequencies()
+    {
+        // As in Statistics: parts every minute wait in a Hold for a signal every 10 minutes. 0 wait for the first minute;
+        // after that, 1 to 9 wait for a minute each in every 10 minutes, and 10 for the last minute before each signal after the first.
+        var b = new ModelTests.Builder();
+        string parts = Every(b, "Parts", 60), clock = Every(b, "Clock", 600);
+        string hold = b.Add("hold", "Wait", (AdvancedBlocks.WaitFor, "1", ""));
+        b.Line(parts, hold, Output(b, "Out"));
+        b.Line(clock, b.Add("signal", "Go", (AdvancedBlocks.SignalValue, "1", "")), Neither(b, "Ticks"));
+        string queue = b.Add("statistic", "Queue", (StatisticBlock.Kind, StatisticBlock.Frequency, ""), (StatisticBlock.Formula, "NQ(Wait)", ""));
+        var doc = b.Doc(1, 0, 1);
+        Ready(doc, "A frequency statistic is ready");
+        Check.That("A frequency survives saving and opening", ModelFile.Read(ModelFile.Write(doc)).Find(queue)!.Choice(StatisticBlock.Kind) == StatisticBlock.Frequency
+            && StatisticBlock.Summary(doc.Find(queue)!) == "Frequency");
+        Check.That("Formulas cannot read a frequency with DAVG", !ModelFormulas.Names(doc).Contains("DAVG(Queue)"));
+
+        var values = Hour(doc).Statistics.Frequencies["Queue"].Values;
+        Check.That("A frequency of a queue: 0 parts for 60 s, 1 to 9 parts for 360 s each in 6 stays, 10 parts for 300 s in 5",
+            values.Count == 11 && values[0] == (60_000_000, 1) && Enumerable.Range(1, 9).All(n => values[n] == (360_000_000, 6)) && values[10] == (300_000_000, 5),
+            string.Join(", ", values.Select(v => $"{v.Key}: {v.Value.Time / 1e6} s in {v.Value.Stays}")));
+        var sim = Experiment.Build(doc, 0);
+        sim.Run(600, 3000);
+        values = sim.Statistics.Frequencies["Queue"].Values;
+        // A value held for no time does not count: at each signal, the Hold empties and the part due then comes in.
+        Check.That("After a 10-minute warm-up, only the measured time counts: 1 to 10 parts for 300 s each in 5 stays",
+            values.Count == 10 && Enumerable.Range(1, 10).All(n => values[n] == (300_000_000, 5)), string.Join(", ", values.Select(v => $"{v.Key}: {v.Value.Time / 1e6} s in {v.Value.Stays}")));
+        var result = Experiment.Run(b.Doc(1, 0, 2));
+        var report = result.Frequencies.Single();
+        Check.That("The report lists the values from the smallest, as numbers", report.Values.Select(v => v.Value).SequenceEqual(Enumerable.Range(0, 11).Select(n => (double)n))
+            && report.Values.All(v => v.State == null) && Math.Abs(report.Values[1].Share.Mean - 0.1) < 1e-12 && report.Values[1].Share.HasInterval);
+
+        b.Editor.SetValue(queue, StatisticBlock.Formula, Value.Choice("TNOW"));
+        var problem = Check.Throws<RunProblemException>(() => Experiment.Run(b.Doc(2, 0, 1)));
+        Check.That("A formula that takes more than 100 values stops the run, and says why", problem?.Problem.Text.Contains("took more than 100 values") == true,
+            problem?.Message ?? "no problem");
+    }
+
     /// Parts out, failures and the share of the hour the machine was down, in a one-hour run of the model.
     private static (long Out, long Failures, double Down, double Ended) FailureHour(ModelTests.Builder b, string output)
     {
@@ -484,6 +522,13 @@ internal static class AdvancedProcessTests
         var sim = Hour(b.Doc(1, 0, 1));
         Check.That("An average over time of STATE(Machine) == FAILED_RES is the share of the time down",
             Math.Abs(sim.Statistics.LevelOf("Down")!.Mean - sim.Resources.Single().Failed.Mean) < 1e-12, $"{sim.Statistics.LevelOf("Down")!.Mean}");
+        // Idle until the parts come at 1 min. Down 170 s from 660 s, 1,530 s, 2,400 s and 3,270 s, once the part at work is done; busy otherwise.
+        b.Add("statistic", "States", (StatisticBlock.Kind, StatisticBlock.Frequency, ""), (StatisticBlock.Formula, "STATE(Machine)", ""));
+        sim = Hour(b.Doc(1, 0, 1));
+        var states = sim.Statistics.Frequencies["States"].Values;
+        Check.That("A frequency of STATE(Machine): idle 60 s, busy 2,860 s in 5 stays, failed 680 s in 4",
+            states.Count == 3 && states[-1] == (60_000_000, 1) && states[-2] == (2_860_000_000, 5) && states[-4] == (680_000_000, 4),
+            string.Join(", ", states.Select(v => $"{v.Key}: {v.Value.Time / 1e6} s in {v.Value.Stays}")));
 
         var result = Experiment.Run(b.Doc(1, 0, 2));
         string key = new Structure(b.Editor.Doc).KeyOf(machine);
@@ -491,6 +536,17 @@ internal static class AdvancedProcessTests
             result.Measures.Any(m => m.Kind == MeasureKind.ResourceDown && m.Key == key && Math.Abs(m.Value.Mean - 680.0 / 3600) < 1e-9)
             && result.Measures.Any(m => m.Kind == MeasureKind.ResourceFailures && m.Key == key && m.Value.Mean == 4)
             && ResultsWorkbook.Describe(MeasureKind.ResourceDown) == "Down for failures, share of the time");
+        var shares = result.Frequencies.SingleOrDefault(f => f.Name == "States")?.Values ?? [];
+        Check.That("The report names the states in Arena's order, with each share of the time, the stays and the average stay",
+            shares.Select(v => v.State).SequenceEqual(["Idle", "Busy", "Failed"]) && shares.Select(v => v.Stays.Mean).SequenceEqual([1.0, 5, 4])
+            && Math.Abs(shares[1].Share.Mean - 2860.0 / 3600) < 1e-12 && shares[1].Share.HasInterval && shares[1].AverageSeconds == 572 && shares[2].AverageSeconds == 170,
+            string.Join("; ", shares.Select(v => $"{v.State} {v.Share.Mean} {v.Stays.Mean} {v.AverageSeconds}")));
+        var sent = WorkerMessage.FromLine(new WorkerMessage(Result: result).ToLine()).Result!;
+        Check.That("The frequencies survive the trip from the worker", sent.Frequencies.Single().Values.Select(v => (v.Value, v.State, v.Share, v.Stays, v.AverageSeconds))
+            .SequenceEqual(shares.Select(v => (v.Value, v.State, v.Share, v.Stays, v.AverageSeconds))));
+        var frequencyRows = ResultsWorkbook.Sheets(b.Doc(1, 0, 2), result).Single(s => s.Name == "Frequencies").Rows;
+        Check.That("The workbook has a row for each value, with the state's name beside it",
+            frequencyRows.Count == 3 && frequencyRows[0][0] as string == "States" && frequencyRows[0][1] is -1.0 && frequencyRows[0][2] as string == "Idle");
 
         b.Editor.SetValue(failure, FailureBlock.UpTime, Value.Choice("0"));
         b.Editor.SetValue(failure, FailureBlock.DownTime, Value.Choice("0"));

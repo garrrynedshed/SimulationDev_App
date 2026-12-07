@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using LineSimulator.Engine;
 
 namespace LineSimulator.Model;
@@ -5,17 +6,20 @@ namespace LineSimulator.Model;
 /// Arena's Statistic module: a statistic on a formula, collected without being connected. Its name is the element's.
 public static class StatisticBlock
 {
-    public const string Kind = "statisticType", OverTime = "time", AtEnd = "output", Formula = "statisticFormula";
+    public const string Kind = "statisticType", OverTime = "time", AtEnd = "output", Frequency = "frequency", Formula = "statisticFormula";
 
     internal static readonly ElementType Type = new(ElementTypes.Statistic, "Statistic", "Control",
-        "Collects a statistic on a formula: its average over time, or its value at the end of each repeat. It is not connected.",
+        "Collects a statistic on a formula: its average over time, its value at the end of each repeat, or the share of the time at each of its values. "
+        + "It is not connected.",
         "M3 17h14M3 3v14M6 13l3-4 3 2 4-6")
     {
         IsShared = true, HasEntry = false,
         Fields = [
             new(Kind, "Collect", FieldKind.Choice) { Options = [
                 new(OverTime, "Its average over time", "Arena's time-persistent statistic, with its smallest and largest values, such as NQ(Paint) + NQ(Dry). DAVG reads the average so far."),
-                new(AtEnd, "Its value at the end of each repeat", "Arena's output statistic, such as NC(Done) / (TNOW / 3600).")] },
+                new(AtEnd, "Its value at the end of each repeat", "Arena's output statistic, such as NC(Done) / (TNOW / 3600)."),
+                new(Frequency, "The share of the time at each of its values", "Arena's frequency statistic, for states and counts, such as STATE(Machine) "
+                    + "or NQ(Paint). The values of STATE are named as the resource's states: idle, busy, inactive and failed.")] },
             new(Formula, "Formula", FieldKind.Script)]
     };
 
@@ -23,7 +27,13 @@ public static class StatisticBlock
     public static bool OverTimeNamed(ModelDoc doc, string name) => doc.Elements.Any(e => e.Type == ElementTypes.Statistic && e.Choice(Kind) == OverTime
         && NameOf(e).Equals(name, StringComparison.OrdinalIgnoreCase));
 
-    public static string Summary(Element e) => e.Choice(Kind) == AtEnd ? "At the end" : "Over time";
+    public static string Summary(Element e) => e.Choice(Kind) switch { AtEnd => "At the end", Frequency => "Frequency", _ => "Over time" };
+
+    private static readonly Regex OneState = new(@"^\s*STATE\s*\([^()]+\)\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    /// A frequency of one resource's state, whose values are named as Arena names the states.
+    public static bool ReadsState(Element e) => e.Choice(Kind) == Frequency && OneState.IsMatch(e.Choice(Formula));
+    /// Arena's names for the values of STATE.
+    public static string? StateName(double value) => value switch { -1 => "Idle", -2 => "Busy", -3 => "Inactive", -4 => "Failed", _ => null };
 
     internal static void Check(ModelDoc doc, Element e, ModelFormulas? formulas, List<Fault> faults)
     {
@@ -40,7 +50,11 @@ public static class StatisticBlock
     {
         var value = formulas.Numeric(e, key, Formula);
         var none = new Part();
-        if (e.Choice(Kind) == AtEnd) sim.Statistics.DefineOutput(NameOf(e), () => value(none));
-        else sim.Statistics.DefineLevel(NameOf(e), () => value(none));
+        switch (e.Choice(Kind))
+        {
+            case AtEnd: sim.Statistics.DefineOutput(NameOf(e), () => value(none)); break;
+            case Frequency: sim.Statistics.DefineFrequency(NameOf(e), () => value(none)); break;
+            default: sim.Statistics.DefineLevel(NameOf(e), () => value(none)); break;
+        }
     }
 }

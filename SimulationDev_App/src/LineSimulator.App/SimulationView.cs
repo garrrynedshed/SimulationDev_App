@@ -451,6 +451,13 @@ public sealed partial class SimulationView : UserControl
                 + "a time-persistent statistic, the average of its value over the time measured; an output, its value at the end of each repeat.");
             page.Children.Add(Table(["Statistic", "Average", "Likely average", "Minimum", "Maximum", "Observations"], r.Statistics.Select(s => (false, w.Describe(s)))));
         }
+        if (r.Frequencies.Count > 0)
+        {
+            Section("Frequencies", "The share of the time after the warm-up that each frequency statistic spent at each of its values, and how many times it came to each "
+                + "and stayed for some time. For the state of a resource, each value is named by the state.");
+            page.Children.Add(Table(["Statistic", "Value", "Share of the time (%)", "Likely share (%)", "Stays per repeat", "Average stay"],
+                r.Frequencies.SelectMany(f => f.Values.Select(v => (false, w.Describe(f, v))))));
+        }
         if (r.Entities.Count > 0)
         {
             Section("Parts in the model", Words.EntityDefinition);

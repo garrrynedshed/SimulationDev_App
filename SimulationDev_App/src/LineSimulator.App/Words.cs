@@ -169,6 +169,14 @@ public sealed class Words
             s.IsCounter || s.Kind != StatisticKind.Record ? "" : s.Observations.ToString("N0", Culture)];
     }
 
+    public string[] Describe(FrequencyStatistic f, FrequencyValue v)
+    {
+        string Show(double x) => (Math.Round(x, Math.Abs(x) >= 100 ? 1 : 3) + 0.0).ToString(Math.Abs(x) >= 100 ? "0.#" : "0.###", Culture);
+        string stay = v.AverageSeconds < 120 ? $"{Show(v.AverageSeconds)} s" : v.AverageSeconds < 7200 ? $"{Show(v.AverageSeconds / 60)} min" : $"{Show(v.AverageSeconds / 3600)} h";
+        return [f.Name, v.State ?? Show(v.Value), Percent(v.Share.Mean), !v.Share.HasInterval ? "unavailable (one repeat)" : $"{Percent(v.Share.Low)} to {Percent(v.Share.High)}",
+            Show(v.Stays.Mean), stay];
+    }
+
     public string HowSure => (!Result.Output.HasInterval ? "One repeat. A confidence interval requires at least two independent repeats." : $"The model was simulated {doc.Setting("repeats").ToString(Culture)} times, {(Result.EndedEarly > 0 ? "up to " : "")}{doc.Setting("hours").ToString(Culture)} h of production each, after a "
         + $"{doc.Setting("warmup").ToString(Culture)} h warm-up. \"Likely\" ranges are 95% confidence ranges for the average. A single run can differ more: these runs gave between "
         + $"{Figure(Result.LowestRun)} and {Figure(Result.HighestRun)} good parts/h. An element is named as the limit only when it beats every other with 99% confidence.")

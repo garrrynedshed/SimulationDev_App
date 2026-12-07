@@ -24,16 +24,15 @@ These entries record the team's verification. Customer review is pending in the 
   - **Basic Process:** N-way Decide by chance or by condition, Record, Batch, and Separate. The Create options are parts per arrival, a maximum number of arrivals, entity types, and arrivals by formula or schedule. Process actions come with queue order and resource set rules.
   - **Run setup and reports:** a stop condition, and repeats that end when nothing is left to happen. Arena's category overview covers parts by entity type, queues and units busy, value-added, non-value-added and transfer time, and half widths. Results also export to an Excel workbook.
   - **Advanced Process:** Hold (for a signal, a condition or a Remove), Signal, Search, Remove, Match, Pickup, Dropoff, Statistic, Failure and ReadWrite.
-    - Statistic gives an average over time or a value at the end of each repeat.
+    - Statistic gives an average over time, a value at the end of each repeat, or Arena's frequency: the share of the time at each value, with the number of stays and the average stay. A frequency of STATE(Machine) names each share Idle, Busy, Inactive or Failed.
     - Failure takes an up time, which can count only while busy, or a number of uses. It follows Arena's Ignore, Wait and Preempt rules, and the report gives each resource's share of time down and its failures.
     - ReadWrite reads the next line of a CSV file into attributes, variables or Entity.Type as each part passes. At the end of the file, parts leave by a second exit, the file starts again, parts read nothing, or the run stops. A file named without a folder is found in the model's folder.
     - Run errors from the engine name the element, such as "Machine:", instead of an internal key such as "resource 1:".
   - **Status:**
-    - The engine and model checks pass on Linux: 608 checks in the main suite, plus the 56 time-fit and 40 layout checks.
+    - The engine and model checks pass on Linux: 619 checks in the main suite, plus the 56 time-fit and 40 layout checks.
     - The Windows window, the new canvas elements and their property panels compile but have not been run. Native acceptance is pending.
     - Results are not marked out of date when a file that a ReadWrite reads changes. Run the model again after editing the file.
   - **Still to come for R5:**
-    - Arena's frequency statistics, such as the share of time each resource spends idle, busy, inactive or failed.
     - Arena's names for existing fields, and formulas in every time field.
     - Data modules with a spreadsheet view.
     - Advanced Transfer: stations, routes, transporters and conveyors, building on the blocking-conveyor prototype.

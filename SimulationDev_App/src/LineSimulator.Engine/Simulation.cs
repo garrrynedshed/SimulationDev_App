@@ -190,18 +190,26 @@ public sealed class UserStatistics(Simulation sim)
 
     // Arena's Statistic module: time-persistent statistics, and outputs worked out at the end of each repeat.
     private readonly Dictionary<string, Level> levels = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, Frequency> frequencies = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, Func<double>> outputs = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, double> outputValues = new(StringComparer.OrdinalIgnoreCase);
     public IReadOnlyDictionary<string, Level> Levels => levels;
     /// Known once the run has ended.
     public IReadOnlyDictionary<string, double> Outputs => outputValues;
     public Level DefineLevel(string name, Func<double> value) => levels[name] = new(sim, name, value);
+    public IReadOnlyDictionary<string, Frequency> Frequencies => frequencies;
+    public Frequency DefineFrequency(string name, Func<double> value) => frequencies[name] = new(sim, name, value);
     public void DefineOutput(string name, Func<double> value) => outputs[name] = value;
     public Level? LevelOf(string name) => levels.GetValueOrDefault(name);
-    internal void ObserveLevels() { foreach (var level in levels.Values) level.Observe(); }
+    internal void ObserveLevels()
+    {
+        foreach (var level in levels.Values) level.Observe();
+        foreach (var frequency in frequencies.Values) frequency.Observe();
+    }
     internal void Finish()
     {
         foreach (var level in levels.Values) level.Close();
+        foreach (var frequency in frequencies.Values) frequency.Close();
         foreach (var (name, value) in outputs)
         {
             double v = value();

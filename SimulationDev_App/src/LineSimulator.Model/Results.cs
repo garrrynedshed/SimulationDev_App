@@ -52,6 +52,15 @@ public enum StatisticKind
     /// A formula's value at the end of each repeat. Minimum and Maximum are the extremes over the repeats.
     Output
 }
+/// Arena's frequency statistic: the share of the measured time a formula spent at each of its values.
+/// <param name="Values">Each value it held for some measured time in any repeat: from the smallest, or for a resource's
+/// state in Arena's order: idle, busy, inactive, failed.</param>
+public sealed record FrequencyStatistic(string Name, IReadOnlyList<FrequencyValue> Values);
+/// <param name="State">For the state of a resource, Arena's name for it: Idle, Busy, Inactive or Failed. Otherwise null.</param>
+/// <param name="Share">The share of each repeat's measured time at this value, from 0 to 1: none in a repeat without it.</param>
+/// <param name="Stays">How many times per repeat the formula came to this value and stayed for some time.</param>
+/// <param name="AverageSeconds">How long it stayed each time, over all repeats.</param>
+public sealed record FrequencyValue(double Value, string? State, Estimate Share, Estimate Stays, double AverageSeconds);
 /// Arena's entity statistics, over the unchanged model's repeats. Counts and times are after the warm-up.
 /// <param name="Type">The entity type, "" for parts without one, or null for all parts.</param>
 /// <param name="In">Parts per repeat that came into the model: made by a Create, or as a batch or a copy.</param>
@@ -89,6 +98,8 @@ public sealed record RunResult
     public Dictionary<string,long[]> ResourceSeizures { get; init; } = [];
     /// Counters and tallies of Record elements, counters first, each group by name.
     public IReadOnlyList<RecordedStatistic> Statistics { get; init; } = [];
+    /// Frequency statistics of Statistic elements, by name.
+    public IReadOnlyList<FrequencyStatistic> Frequencies { get; init; } = [];
     /// All parts first, then each entity type by name if any part had one.
     public IReadOnlyList<EntityStatistic> Entities { get; init; } = [];
     public required string Signature { get; init; }
