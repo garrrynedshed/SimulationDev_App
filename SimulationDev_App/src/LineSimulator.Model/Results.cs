@@ -38,7 +38,13 @@ public enum MeasureKind { ScrapPerHour, NotCountedPerHour, PartsInBuffer, WaitSe
     /// Arena's number busy: units of a transporter that belong to a part, at any moment.
     TransporterBusy,
     /// Arena's utilization of a transporter: the share of its units busy.
-    TransporterInUse }
+    TransporterInUse,
+    /// Arena's waiting time in an Access's queue: seconds until the cells a part needs are free on the conveyor.
+    SpaceWaitSeconds,
+    /// Parts on a conveyor, from their Access until their Exit, at any moment.
+    ConveyorParts,
+    /// The share of a conveyor's cells that parts take, on average.
+    ConveyorUse }
 public sealed record Measure(MeasureKind Kind, string Key, Estimate Value);
 /// What Record elements collected, as Arena reports counters and tallies.
 /// <param name="Value">A counter's count per repeat, or a tally's average observation per repeat. Null if nothing was observed.</param>

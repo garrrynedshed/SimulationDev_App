@@ -115,6 +115,9 @@ public static class ResultsWorkbook
         MeasureKind.UnitWaitSeconds => "Wait for a transporter unit (s)",
         MeasureKind.TransporterBusy => "Units busy, at any moment",
         MeasureKind.TransporterInUse => "Use, share of its units",
+        MeasureKind.SpaceWaitSeconds => "Wait for space on a conveyor (s)",
+        MeasureKind.ConveyorParts => "Parts on it, at any moment",
+        MeasureKind.ConveyorUse => "Use, share of its cells",
         _ => kind.ToString()
     };
 

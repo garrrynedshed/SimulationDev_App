@@ -103,11 +103,11 @@ public static class TransferBlocks
         ? Lines(e, e.Type == ElementTypes.Sequence ? Steps : Choices).Select(line => FindLocation(doc, Split(line).Location)?.Id).OfType<string>()
         : [];
 
-    /// The locations that an element can send parts to, for the checks: a Route's location, every location in a Sequence
-    /// for a Route by sequence, every location for a Route by formula, and a PickStation's.
+    /// The locations that an element can send parts to, for the checks: the location of a Route, a Transport or a Convey,
+    /// every location in a Sequence for one by sequence, every location for one by formula, and a PickStation's.
     public static IEnumerable<string> Destinations(ModelDoc doc, Element e) => e.Type switch
     {
-        ElementTypes.Route or ElementTypes.Transport => e.Choice(SendTo) switch
+        ElementTypes.Route or ElementTypes.Transport or ElementTypes.Convey => e.Choice(SendTo) switch
         {
             BySequence => doc.Elements.Where(s => s.Type == ElementTypes.Sequence).SelectMany(s => NamedLocations(doc, s)),
             ByFormula => doc.Elements.Where(l => l.Type == ElementTypes.Location).Select(l => l.Id),

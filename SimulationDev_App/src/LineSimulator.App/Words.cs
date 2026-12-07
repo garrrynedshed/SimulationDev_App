@@ -119,6 +119,7 @@ public sealed class Words
     {
         string name = Name(m.Key);
         int places = Math.Abs(m.Kind is MeasureKind.WaitSeconds or MeasureKind.HeldSeconds or MeasureKind.MatchSeconds or MeasureKind.UnitWaitSeconds
+            or MeasureKind.SpaceWaitSeconds
             ? m.Value.Mean / 60 : m.Value.Mean) >= 1 ? 1 : 2;
         string Show(double x) => Rounded(x, places);
         string Both(Func<double, string> f) => !m.Value.HasInterval ? "unavailable (one repeat)" : $"{f(m.Value.Low)} to {f(m.Value.High)}";
@@ -140,6 +141,9 @@ public sealed class Words
             MeasureKind.UnitWaitSeconds => ($"{name}: wait for a transporter unit, min", Show(m.Value.Mean / 60), Both(x => Show(x / 60))),
             MeasureKind.TransporterBusy => ($"{name}: units busy, at any moment", Show(m.Value.Mean), Both(Show)),
             MeasureKind.TransporterInUse => ($"{name}: mean use (% of its units)", Percent(m.Value.Mean), Both(Percent)),
+            MeasureKind.SpaceWaitSeconds => ($"{name}: wait for space on the conveyor, min", Show(m.Value.Mean / 60), Both(x => Show(x / 60))),
+            MeasureKind.ConveyorParts => ($"{name}: parts on it, at any moment", Show(m.Value.Mean), Both(Show)),
+            MeasureKind.ConveyorUse => ($"{name}: mean use (% of its cells)", Percent(m.Value.Mean), Both(Percent)),
             _ => ($"{name}: wait before work starts, min", Show(m.Value.Mean / 60), Both(x => Show(x / 60)))
         };
     }

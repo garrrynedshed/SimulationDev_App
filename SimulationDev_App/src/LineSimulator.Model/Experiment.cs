@@ -40,10 +40,11 @@ public static class Experiment
         var nodes = new Dictionary<string, Node>();
         var sequences = structure.InOrder.Any(e => e.Type == T.Sequence) ? new TransferBlocks.SequenceSet(doc, structure, sim, formulas) : null;
         var transporters = TransporterBlocks.Build(sim, doc, structure);
+        var conveyors = ConveyorBlocks.Build(sim, doc, structure);
         if (hourly != null)
             foreach (var resource in resources.Values)
                 hourly.Resources.Add(resource.Key, resource.MeasureByClockHour(clockStart));
-        foreach (var element in structure.InOrder.Where(e => e.Type is not (T.Resource or T.Statistic or T.Failure or T.Sequence or T.Transporter)))
+        foreach (var element in structure.InOrder.Where(e => e.Type is not (T.Resource or T.Statistic or T.Failure or T.Sequence or T.Transporter or T.Conveyor)))
         {
             var e = SavedDistributions.EffectiveElement(doc, element);
             string key = structure.KeyOf(e.Id);
@@ -123,6 +124,10 @@ public static class Experiment
                 T.Transport => new Transport(sim, key, transporters[e.Choice(TransporterBlocks.Carrier)],
                     TransferBlocks.WhereTo(sim, e, key, doc, structure, formulas, sequences)),
                 T.Free => new Free(sim, key, transporters[e.Choice(TransporterBlocks.Carrier)]),
+                T.Access => ConveyorBlocks.BuildAccess(sim, e, key, conveyors[e.Choice(ConveyorBlocks.Belt)], formulas),
+                T.Convey => new Convey(sim, key, conveyors[e.Choice(ConveyorBlocks.Belt)],
+                    TransferBlocks.WhereTo(sim, e, key, doc, structure, formulas, sequences)),
+                T.Exit => new Exit(sim, key, conveyors[e.Choice(ConveyorBlocks.Belt)]),
                 T.Route or T.PickStation => TransferBlocks.Build(sim, e, key, doc, structure, formulas, sequences,
                     Time(TransferBlocks.RouteTime, TransferBlocks.RouteTimeVaries), FormulaTime(TransferBlocks.RouteTime)),
                 T.Buffer => new PartBuffer(sim, key, (int)e.Number("holds")),
@@ -439,6 +444,10 @@ public static class Experiment
                         Measures.Add((MeasureKind.UnitWaitSeconds, r.Key, r.WaitSeconds.Mean));
                         Measures.Add((MeasureKind.PartsWaiting, r.Key, r.PartsWaiting.Mean));
                         break;
+                    case Access a:
+                        Measures.Add((MeasureKind.SpaceWaitSeconds, a.Key, a.WaitSeconds.Mean));
+                        Measures.Add((MeasureKind.PartsWaiting, a.Key, a.PartsWaiting.Mean));
+                        break;
                     case Match m:
                         Measures.Add((MeasureKind.MatchSeconds, m.Key, m.WaitSeconds.Mean));
                         Measures.Add((MeasureKind.PartsWaiting, m.Key, m.PartsWaiting.Mean));
@@ -472,6 +481,11 @@ public static class Experiment
             {
                 Measures.Add((MeasureKind.TransporterBusy, t.Key, t.BusyUnits.Mean));
                 Measures.Add((MeasureKind.TransporterInUse, t.Key, t.BusyUnits.Mean / t.Units.Count));
+            }
+            foreach (var c in sim.Conveyors)
+            {
+                Measures.Add((MeasureKind.ConveyorParts, c.Key, c.PartsOn.Mean));
+                Measures.Add((MeasureKind.ConveyorUse, c.Key, c.CellsTaken.Mean / c.TotalCells));
             }
         }
     }

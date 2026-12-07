@@ -22,7 +22,8 @@ public sealed class Structure
     {
         IEnumerable<string?> Next(Element e) => e.To.Concat(e.ShownFields.Where(f => f.Kind == FieldKind.Reference)
             .Select(f => doc.Find(e[f.Key].Text)?.Id)).Concat(e.Cyclic ? e.MemberIds : []).Concat(ResourceFields.AdditionalIds(e))
-            .Concat(TransferBlocks.NamedLocations(doc, e)).Concat(TransporterBlocks.NamedLocations(doc, e));
+            .Concat(TransferBlocks.NamedLocations(doc, e)).Concat(TransporterBlocks.NamedLocations(doc, e))
+            .Concat(ConveyorBlocks.NamedLocations(doc, e));
 
         // Counting what leads to each element tells apart models whose Creates look alike from where they stand.
         var leadIn = doc.Elements.SelectMany(Next).OfType<string>().CountBy(id => id).ToDictionary();
@@ -123,7 +124,8 @@ public sealed class Structure
                 formula += "\n" + e.Choice(f.Key);
             foreach (string field in new[] { "value", "expression", "since", "copies", "batchBy", CreateArrivals.PerArrival, CreateArrivals.Max })
                 formula += "\n" + e.Choice(field);
-            if (AdvancedBlocks.Uses(e) || TransferBlocks.Uses(e) || TransporterBlocks.Uses(e) || e.Type is ElementTypes.Statistic or ElementTypes.Failure)
+            if (AdvancedBlocks.Uses(e) || TransferBlocks.Uses(e) || TransporterBlocks.Uses(e) || ConveyorBlocks.Uses(e)
+                || e.Type is ElementTypes.Statistic or ElementTypes.Failure)
                 foreach (var f in e.ShownFields.Where(f => f.Kind == FieldKind.Script)) formula += "\n" + e.Choice(f.Key);
             SignElementReferences(formula);
             if (e.Type == CollectionBlock.Key) formula += "\n" + e.Choice("columns");

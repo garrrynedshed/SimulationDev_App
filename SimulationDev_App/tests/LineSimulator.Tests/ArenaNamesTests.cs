@@ -10,7 +10,7 @@ internal static class ArenaNamesTests
     /// that parts are routed to, is not the application's Station, a machine.
     private static readonly HashSet<string> ArenaModules = ["Create", "Process", "Seize", "Release", "Decide", "Assign", "Record", "Batch",
         "Separate", "Dispose", "Resource", "Hold", "Signal", "Search", "Remove", "Match", "Pickup", "Dropoff", "Statistic", "Failure", "ReadWrite",
-        "Route", "PickStation", "Sequence", "Transporter", "Request", "Transport", "Free"];
+        "Route", "PickStation", "Sequence", "Transporter", "Request", "Transport", "Free", "Conveyor", "Access", "Convey", "Exit"];
 
     internal static void Run()
     {

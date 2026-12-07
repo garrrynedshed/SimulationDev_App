@@ -92,6 +92,8 @@ public sealed class Part
     /// The transporter units the part holds, from its Request until its Free. They stay with this part, not its copies.
     internal List<Transporter.Unit>? Carriers { get; set; }
     internal Transporter.Unit? Carrier(Transporter transporter) => Carriers?.Find(unit => unit.Owner == transporter);
+    /// The part's place on a conveyor, from its Access until its Exit. It stays with this part, not its copies.
+    internal Conveyor.Ride? Ride { get; set; }
 
     /// A new part with the same entity values, attributes and times. Reservations stay with this part.
     internal Part Clone(long id) => new()
@@ -342,7 +344,7 @@ public enum RunEnding { FullTime, StopCondition, NothingLeft }
 public sealed class Simulation(int seed, int replication, ISimulationListener? listener = null, CancellationToken stop = default)
 {
     private const int MaxStepsAtOneTime = 1_000_000;
-    private enum EventKind { Element, Staffing, ShiftClock, Failure }
+    private enum EventKind { Element, Staffing, ShiftClock, Failure, Action }
     private readonly PriorityQueue<(EventKind Kind, Element? Element, object? Subject), (long Time, long Sequence)> events = new();
     private PriorityQueue<Resource,long>? staffingShifts;
     private ShiftClock? shiftClock;
@@ -352,6 +354,7 @@ public sealed class Simulation(int seed, int replication, ISimulationListener? l
     private readonly List<Node> inOrder = [];
     private readonly List<Resource> resources = [];
     private readonly List<Transporter> transporters = [];
+    private readonly List<Conveyor> conveyors = [];
     internal ResourceScheduler ResourceRequests { get; } = new();
     private long sequence, mark;
     private int stepsAtThisTime;
@@ -365,6 +368,7 @@ public sealed class Simulation(int seed, int replication, ISimulationListener? l
     public IReadOnlyList<Node> Nodes => inOrder;
     public IReadOnlyList<Resource> Resources => resources;
     public IReadOnlyList<Transporter> Transporters => transporters;
+    public IReadOnlyList<Conveyor> Conveyors => conveyors;
     public Node this[string key] => nodes[key];
     public long Created { get; internal set; }
     public Dictionary<string,object> Variables { get; } = new(StringComparer.OrdinalIgnoreCase);
@@ -406,6 +410,34 @@ public sealed class Simulation(int seed, int replication, ISimulationListener? l
         events.Enqueue((EventKind.Failure, null, (resourceKey, fire)), (Now + delayMicroseconds, sequence++));
     }
 
+    /// A planned action that can be called off before it happens.
+    internal sealed class Ticket { internal bool Canceled; }
+
+    /// An action of something that is not an element, such as a conveyor, after the delay. Called off, it does not
+    /// happen and does not keep the run going.
+    internal Ticket ScheduleAction(long delayMicroseconds, string key, Action act)
+    {
+        if (delayMicroseconds < 0) throw new ArgumentException($"{key} scheduled an event in the past.");
+        var ticket = new Ticket();
+        events.Enqueue((EventKind.Action, null, (key, act, ticket)), (Now + delayMicroseconds, sequence++));
+        return ticket;
+    }
+
+    /// The next event that has not been called off.
+    private bool NextEvent(out (EventKind Kind, Element? Element, object? Subject) next, out (long Time, long Sequence) key)
+    {
+        while (events.TryPeek(out next, out key))
+        {
+            if (next.Kind == EventKind.Action && ((string, Action, Ticket))next.Subject! is (_, _, { Canceled: true }))
+            {
+                events.Dequeue();
+                continue;
+            }
+            return true;
+        }
+        return false;
+    }
+
     public void ConfigureShiftClock(IReadOnlyList<ClockReading> dailyReadings, int startMinute)
     {
         if (shiftClock != null || Now != 0 || EventCount != 0)
@@ -434,6 +466,7 @@ public sealed class Simulation(int seed, int replication, ISimulationListener? l
         batch.Members = null;
     }
     internal void Add(Transporter transporter) => transporters.Add(transporter);
+    internal void Add(Conveyor conveyor) => conveyors.Add(conveyor);
     internal void Add(Resource resource)
     {
         resources.Add(resource);
@@ -471,7 +504,7 @@ public sealed class Simulation(int seed, int replication, ISimulationListener? l
         statistics?.ObserveLevels();
         long lastFlowTime = Now;
         bool stopped = StopWhen?.Invoke() == true;
-        while (!stopped && events.TryPeek(out var next, out var key) && key.Time <= end)
+        while (!stopped && NextEvent(out var next, out var key) && key.Time <= end)
         {
             events.Dequeue();
             if (next.Kind != EventKind.ShiftClock && key.Time != lastFlowTime)
@@ -504,6 +537,12 @@ public sealed class Simulation(int seed, int replication, ISimulationListener? l
                 CountStep(resourceKey);
                 fire();
             }
+            else if (next.Kind == EventKind.Action)
+            {
+                var (actor, act, _) = ((string, Action, Ticket))next.Subject!;
+                CountStep(actor);
+                act();
+            }
             else ApplyStaffingChanges();
             Settle();
             statistics?.ObserveLevels();
@@ -517,6 +556,7 @@ public sealed class Simulation(int seed, int replication, ISimulationListener? l
         foreach (var element in elements) element.Finish();
         foreach (var resource in resources) resource.Finish();
         foreach (var transporter in transporters) transporter.Finish();
+        foreach (var conveyor in conveyors) conveyor.Finish();
         Entities.Finish();
         statistics?.Finish();
         foreach (var e in elements.Where(e => e is not Dispose && e.Inside != e.Entered + e.Produced - e.Left - e.Consumed))
@@ -771,6 +811,8 @@ public abstract class Element : Node
             throw new FormatException($"{Key}: part {part.Id} would end here while still holding a resource. Add a Release before it.");
         if (into == null && part.Carriers is [var unit, ..])
             throw new FormatException($"{Key}: part {part.Id} would end here while still holding a unit of {unit.Owner.Key}. Add a Free before it.");
+        if (part.Ride is { } ride)
+            throw new FormatException($"{Key}: part {part.Id} would end here while still on {ride.Owner.Key}. Add an Exit before it.");
         Consumed++;
         Content.Add(-1);
         Sim.InLine--;

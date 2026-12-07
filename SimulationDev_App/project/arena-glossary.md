@@ -69,6 +69,11 @@ In the application:
 | Transport | Transport | Destination Type Station, By Sequence or Expression, as on a Route. The trip takes the distance at the transporter's speed. |
 | Free | Free | The unit stays where it is, and goes to the first part waiting for it, in priority order. |
 | NT, MT | NT, MT | A transporter's busy units, and all its units. |
+| Conveyor, Segment | Conveyor | Velocity is "Speed", in metres per second, and Cell Size is "Cell size", in metres. Type Non-Accumulating is "The whole belt stops" and Accumulating is "Parts behind it bunch up". The Segment data module is on the Conveyor, as "Segments": one line per segment, in order along the belt, each a whole number of cells long. A last segment back to the first location makes a loop. A location on the belt where no part stops needs no connections. Parts move smoothly, not a cell at a time. Max Cells Occupied, Initial Status and Accumulation Length are not offered: parts held up on an accumulating belt take their own cells. |
+| Access | Access | "# of Cells" is a formula, 1 when blank. A part's front is at its location, with its cells behind it, so the part must have reached a location on the belt. It waits until those cells are free. Parts get space in the order they asked, and a part waits behind any that asked at the same Access before it. The wait counts as transfer time. A belt that does not accumulate stops from the Access until the part rides. |
+| Convey | Convey | Destination Type Station, By Sequence or Expression, as on a Route. The ride counts as transfer time, stopped or not. Sent to the location where it stands, a part goes once round a loop, or is there at once on a belt that is not a loop. A ride against the belt stops the run. At its location, a part stays on the belt until it gets off or rides on, and a belt that does not accumulate stops meanwhile, as for an unload time. |
+| Exit | Exit | Gives back all of the part's cells. Arena can give back some of them. |
+| NEC, NEA, LEC | NEC, NEA, LEC | A conveyor's parts riding, stopped or not; its parts held up behind another, on an accumulating belt; and the length its parts take, in metres. |
 
 ## The application's own elements
 
@@ -98,7 +103,7 @@ In the application:
 
 ## Results
 
-The results follow Arena's Category Overview: parts by entity type, queues, resources and units busy, transporters, and value-added, non-value-added, transfer, wait and other time. Blocked time, waiting for room, is the application's own. Each average has a half width, a 95% confidence interval over the repeats. The results also export to an Excel workbook.
+The results follow Arena's Category Overview: parts by entity type, queues, resources and units busy, transporters, conveyors, and value-added, non-value-added, transfer, wait and other time. Blocked time, waiting for room, is the application's own. Each average has a half width, a 95% confidence interval over the repeats. The results also export to an Excel workbook.
 
 ## Expressions
 
@@ -109,7 +114,7 @@ The results follow Arena's Category Overview: parts by entity type, queues, reso
 | Comparisons and logic | `==`, `<>`, `<`, `>`, `<=` and `>=`, with Arena's `.EQ.`, `.NE.`, `.LT.`, `.GT.`, `.LE.` and `.GE.`. `&&` and `.AND.`, `\|\|` and `.OR.`. |
 | Variables | TNOW, NREP, MREP, TFIN, J, and the resource states IDLE_RES, BUSY_RES, INACTIVE_RES and FAILED_RES. |
 | Entity attributes | Entity.SerialNumber, Entity.CreateTime, Entity.WaitTime, Entity.Type, Entity.Sequence, Entity.Jobstep and Entity.Station. |
-| Functions that name an element | NQ, NR, MR, NC, NE, NT, MT, TAVG, TNUM, DAVG and STATE. Arena's `NQ(Inspect.Queue)` also works, as `NQ(Inspect)`. |
+| Functions that name an element | NQ, NR, MR, NC, NE, NT, MT, NEC, NEA, LEC, TAVG, TNUM, DAVG and STATE. Arena's `NQ(Inspect.Queue)` also works, as `NQ(Inspect)`. |
 
 The application adds IF(condition, then, else), COALESCE, ROUND, ROUNDUP, PICK and ResourceUtilization. It also has the part values PartNumber, LineEntry, ElapsedInLine, WaitingTime, WorkingTime and BlockedTime, Clock.Hour and Clock.Shift, and element values such as `Paint.Count` and `Staff.Busy`.
 
@@ -118,7 +123,7 @@ A formula with a name or function the application does not know is refused befor
 ## Not in the application yet
 
 - **Advanced Process:** Store, Unstore and Adjust Variable, and the Advanced Set, Expression, StateSet and Storage data modules.
-- **Advanced Transfer:** Conveyor, and the modules that go with it: Access, Convey and Exit. Also Enter and Leave; Allocate, Move, Halt and Activate; guided transporters, and units that start at different locations; Entity.CurrentStation and Entity.PlannedStation; station sets; and Activity Areas. Travel covers a timed move between elements in the meantime.
+- **Advanced Transfer:** Enter and Leave; Start and Stop for conveyors; Allocate, Move, Halt and Activate; guided transporters, and units that start at different locations; Entity.CurrentStation and Entity.PlannedStation; station sets; and Activity Areas. Travel covers a timed move between elements in the meantime.
 - **Module options:**
   - Process: the Specific Member, Largest Remaining Capacity and Smallest Number Busy selection rules.
   - Separate: Percent Cost to Duplicates, and Take Specific Representative Values.
@@ -126,4 +131,4 @@ A formula with a name or function the application does not know is refused befor
   - ReadWrite: Write to File, Excel and Access files, the keyboard and the screen.
   - Assign: Entity Picture.
 - **Data:** arrays, sets other than resource sets, costs, entity pictures, and StateSets.
-- **Expressions:** the stream argument, and Arena's other variables and functions, such as EntitiesWIP and the module counters such as `Process 1.NumberIn`.
+- **Expressions:** the stream argument, and Arena's other variables and functions, such as EntitiesWIP, the conveyor variables ICS and CLA, and the module counters such as `Process 1.NumberIn`.

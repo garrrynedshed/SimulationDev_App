@@ -20,6 +20,12 @@ internal static class AdvancedTransferTests
         Transporters();
         UnitRules();
         TransporterProblems();
+        Check.Title("Advanced Transfer: conveyors");
+        Conveyors();
+        Accumulation();
+        Loops();
+        AgainstStepper();
+        ConveyorProblems();
     }
 
     private static Simulation Hour(ModelDoc doc)
@@ -403,5 +409,334 @@ internal static class AdvancedTransferTests
             Problem(Model(true, true, false)).Contains("Out: part 1 left while still holding a unit of Truck. Add a Free on this route."), Problem(Model(true, true, false)));
         string withoutPlace = Problem(Model(false, true, true));
         Check.That("And a part at no location that asks for a truck", withoutPlace.Contains("Ask: part 1 is at no location, so no unit can come to it."), withoutPlace);
+    }
+
+    // ---------------------------------------------------------------- conveyors
+    /// A belt at 1 m/s in cells of 1 m, so each cell takes a second to pass.
+    private static string Belt(ModelTests.Builder b, string name, string segments, bool accumulating = false)
+    {
+        string id = b.Add(ElementTypes.Conveyor, name, (ConveyorBlocks.Speed, 1, ""), (ConveyorBlocks.CellSize, 1, ""));
+        b.Editor.SetValue(id, ConveyorBlocks.Segments, Value.Choice(segments));
+        if (accumulating) b.Editor.SetValue(id, ConveyorBlocks.Kind, Value.Choice(ConveyorBlocks.Accumulating));
+        return id;
+    }
+    private static string GetOn(ModelTests.Builder b, string name, string belt, int cells = 1)
+    {
+        string id = b.Add(ElementTypes.Access, name);
+        b.Editor.SetValue(id, ConveyorBlocks.Belt, Value.Choice(belt));
+        if (cells != 1) b.Editor.SetValue(id, ConveyorBlocks.Cells, Value.Choice(cells.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+        return id;
+    }
+    private static string Ride(ModelTests.Builder b, string name, string belt, string to)
+    {
+        string id = b.Add(ElementTypes.Convey, name);
+        b.Editor.SetValue(id, ConveyorBlocks.Belt, Value.Choice(belt));
+        b.Editor.SetValue(id, TransferBlocks.Destination, Value.Choice(to));
+        return id;
+    }
+    private static string GetOff(ModelTests.Builder b, string name, string belt)
+    {
+        string id = b.Add(ElementTypes.Exit, name);
+        b.Editor.SetValue(id, ConveyorBlocks.Belt, Value.Choice(belt));
+        return id;
+    }
+
+    private static void Conveyors()
+    {
+        // A belt from Load to End, 10 m long, with a place on the way, Midway, where no part stops. Three parts, each 2 cells
+        // long, come at once. At the end each gets off into a machine that works 15 s on it.
+        var b = new ModelTests.Builder();
+        string load = b.Add(ElementTypes.Location, "Load"), midway = b.Add(ElementTypes.Location, "Midway"), end = b.Add(ElementTypes.Location, "End");
+        string belt = Belt(b, "Belt", "Load | Midway | 4\nMidway | End | 6");
+        string getOn = GetOn(b, "Get on", belt, 2);
+        b.Line(Parts(b, 3), load, getOn, Ride(b, "Ride", belt, end));
+        b.Line(end, GetOff(b, "Get off", belt), b.Station("Machine", 15),
+            Tally(b, "Done", "TNOW"), Tally(b, "Riding", "NEC(Belt)"), Tally(b, "Length", "LEC(Belt)"), b.Add("dispose", "Out"));
+        var doc = b.Doc(1, 0, 1);
+        Ready(doc, "A belt with a place on the way where no part stops is ready: that place needs no connections");
+        var sim = Hour(doc);
+        // Each part gets on once the one before has moved its own 2 cells: at 0 s, 2 s and 4 s. The first is at the end at
+        // 10 s and goes into the machine. The second is at the end at 12 s and waits for the machine, and the whole belt stops
+        // with it until 25 s. The third, stopped 2 m short of the end, gets there at 27 s and waits until 40 s.
+        Check.That("Each part goes into the machine as it is free: done at 25 s, 40 s and 55 s",
+            sim.Statistics.Tally("Done") is { Count: 3, Minimum: 25, Maximum: 55, Mean: 40 }, Show(sim.Statistics.Tally("Done")));
+        Check.That("NEC counts the parts riding, stopped or not: 1, 0 and 0 as the parts are done",
+            sim.Statistics.Tally("Riding") is { Count: 3, Minimum: 0, Maximum: 1 } riding && Math.Abs(riding.Mean!.Value - 1.0 / 3) < 1e-9,
+            Show(sim.Statistics.Tally("Riding")));
+        Check.That("LEC gives the length the parts on the belt take: 4 m, 2 m and none",
+            sim.Statistics.Tally("Length") is { Count: 3, Minimum: 0, Maximum: 4, Mean: 2 }, Show(sim.Statistics.Tally("Length")));
+        var location = (Location)sim[new Structure(doc).KeyOf(end)];
+        Check.That("NE counts the parts riding to a location until they get there", location is { EnRoute: 0, Arrivals: 3 },
+            $"{location.EnRoute} on the way, {location.Arrivals} arrived");
+
+        var result = Experiment.Run(doc);
+        var structure = new Structure(doc);
+        double Measure(MeasureKind kind, string id) => result.Measures.FirstOrDefault(m => m.Kind == kind && m.Key == structure.KeyOf(id))?.Value.Mean ?? double.NaN;
+        Check.That("The wait to get on and the ride, stopped or not, count as transfer time: 10 s, 12 s and 27 s",
+            result.Entities.FirstOrDefault()?.TransferSeconds?.Mean is { } transfer && Math.Abs(transfer - 49.0 / 3) < 1e-9,
+            $"{result.Entities.FirstOrDefault()?.TransferSeconds?.Mean}");
+        Check.That("The wait at the end for the machine is blocked time: 0 s, 13 s and 13 s",
+            result.Entities.FirstOrDefault()?.BlockedSeconds?.Mean is { } blocked && Math.Abs(blocked - 26.0 / 3) < 1e-9,
+            $"{result.Entities.FirstOrDefault()?.BlockedSeconds?.Mean}");
+        // Nothing is left to happen once the last part is done, so the run ends at 55 s. The parts are on the belt from 0 s
+        // to 10 s, 2 s to 25 s and 4 s to 40 s: 69 s in all, each taking 2 of the 10 cells.
+        Check.That("The results give the parts on the belt and its use: 69 s of parts over 55 s, each taking a fifth of its cells",
+            Math.Abs(Measure(MeasureKind.ConveyorParts, belt) - 69.0 / 55) < 1e-9 && Math.Abs(Measure(MeasureKind.ConveyorUse, belt) - 138.0 / 550) < 1e-9,
+            $"{Measure(MeasureKind.ConveyorParts, belt)} parts on it, {Measure(MeasureKind.ConveyorUse, belt)} of its cells");
+        Check.That("And the wait to get on: 0 s, 2 s and 4 s, so 2 s, with two parts waiting for 2 s and one for 2 s more",
+            Measure(MeasureKind.SpaceWaitSeconds, getOn) == 2 && Math.Abs(Measure(MeasureKind.PartsWaiting, getOn) - 6.0 / 55) < 1e-9,
+            $"{Measure(MeasureKind.SpaceWaitSeconds, getOn)} s; {Measure(MeasureKind.PartsWaiting, getOn)} waiting");
+        Check.That("Conveyors survive saving and opening", new Structure(ModelFile.Read(ModelFile.Write(doc))).Signature == structure.Signature);
+        Check.That("A place on the belt where no part stops has nothing connected", doc.Find(midway)!.To.All(to => to == null));
+    }
+
+    private static void Accumulation()
+    {
+        // The same belt and machine, with parts that get on at 0 s, 4 s and 8 s.
+        ModelDoc Model(bool accumulating, double unload)
+        {
+            var b = new ModelTests.Builder();
+            string load = b.Add(ElementTypes.Location, "Load"), end = b.Add(ElementTypes.Location, "End");
+            string belt = Belt(b, "Belt", "Load | End | 10", accumulating);
+            string getOn = GetOn(b, "Get on", belt, 2), ride = Ride(b, "Ride", belt, end);
+            b.Line(OnePart(b, "First", 0), load, getOn, ride);
+            b.Line(OnePart(b, "Second", 4), load);
+            b.Line(OnePart(b, "Third", 8), load);
+            // An unload time: the part stands on the belt for it, before it gets off.
+            var way = new List<string> { end };
+            if (unload > 0) way.Add(b.Station("Unload", unload));
+            way.AddRange([GetOff(b, "Get off", belt), b.Station("Machine", 15), Tally(b, "Done", "TNOW"), Tally(b, "Held", "NEA(Belt)"), b.Add("dispose", "Out")]);
+            b.Line([.. way]);
+            return b.Doc(1, 0, 1);
+        }
+        static double Transfer(ModelDoc doc) => Experiment.Run(doc).Entities.FirstOrDefault()?.TransferSeconds?.Mean ?? double.NaN;
+        // The second part is at the end at 14 s and waits for the machine until 25 s. The third is then 4 m short of the end.
+        var stops = Hour(Model(false, 0));
+        Check.That("When the belt stops for a part at the end, the parts behind stop where they are: the third is there at 29 s, not 27 s",
+            Math.Abs(Transfer(Model(false, 0)) - 41.0 / 3) < 1e-9, $"{Transfer(Model(false, 0))} s of transfer on average");
+        Check.That("NEA is 0 on a belt that stops", stops.Statistics.Tally("Held") is { Count: 3, Maximum: 0 }, Show(stops.Statistics.Tally("Held")));
+        var bunches = Hour(Model(true, 0));
+        Check.That("On an accumulating belt, the third part rides on until it is nose to tail with the second, at 16 s, and is at the end at 27 s",
+            Math.Abs(Transfer(Model(true, 0)) - 13) < 1e-9, $"{Transfer(Model(true, 0))} s of transfer on average");
+        Check.That("NEA counts the parts held up behind another: 1 as the first part is done, then 0 and 0",
+            bunches.Statistics.Tally("Held") is { Count: 3, Maximum: 1 } held && Math.Abs(held.Mean!.Value - 1.0 / 3) < 1e-9, Show(bunches.Statistics.Tally("Held")));
+        Check.That("The machine sets the pace either way: done at 25 s, 40 s and 55 s",
+            stops.Statistics.Tally("Done") is { Count: 3, Minimum: 25, Maximum: 55 } && bunches.Statistics.Tally("Done") is { Count: 3, Minimum: 25, Maximum: 55 });
+
+        // With an unload time of 3 s at the end, before the Exit, each part stands on the belt for it, and the machine waits for
+        // it. The first is at the end at 10 s and gets off at 13 s.
+        Check.That("An unload time stops a belt that does not accumulate: the other parts are at the end at 17 s and 32 s, not 15 s and 30 s",
+            Math.Abs(Transfer(Model(false, 3)) - 47.0 / 3) < 1e-9, $"{Transfer(Model(false, 3))} s of transfer on average");
+        Check.That("An accumulating belt runs on while a part unloads: the others are at the end at 15 s and 30 s",
+            Math.Abs(Transfer(Model(true, 3)) - 43.0 / 3) < 1e-9, $"{Transfer(Model(true, 3))} s of transfer on average");
+    }
+
+    private static void Loops()
+    {
+        // A loop: A at 0 m, B at 10 m, C at 20 m, and back to A at 30 m. A part of type C gets on at A at 0 s and rides to C.
+        // A part of type A gets on at A at 5 s and rides to A: once round. No part stops at B.
+        var b = new ModelTests.Builder();
+        string a = b.Add(ElementTypes.Location, "A"), c = b.Add(ElementTypes.Location, "C");
+        b.Add(ElementTypes.Location, "B");
+        string loop = Belt(b, "Loop", "A | B | 10\nB | C | 10\nC | A | 10");
+        string back = b.Add("decide", "Been round?", ("decideMode", "formula", ""), ("condition", "TNOW > Entity.CreateTime", ""));
+        string which = b.Add("decide", "To C?", ("decideMode", "formula", ""), ("condition", "Entity.Type == \"C\"", ""));
+        string getOn = GetOn(b, "Get on", loop);
+        b.Line(OnePart(b, "Part for C", 0, "C"), a, back, GetOff(b, "Off at A", loop), Tally(b, "Back at A", "TNOW"), b.Add("dispose", "Out"));
+        b.Editor.Connect(back, 1, getOn);
+        b.Line(getOn, which, Ride(b, "To C", loop, c));
+        b.Editor.Connect(which, 1, Ride(b, "Round", loop, a));
+        b.Line(OnePart(b, "Part for A", 5, "A"), a);
+        b.Line(c, GetOff(b, "Off at C", loop), Tally(b, "At C", "TNOW"), b.Add("dispose", "Out at C"));
+        var doc = b.Doc(1, 0, 1);
+        Ready(doc, "A loop, with a place on it where no part stops, is ready");
+        var sim = Hour(doc);
+        Check.That("Along a loop a part rides forward to its location: at C at 20 s", sim.Statistics.Tally("At C") is { Count: 1, Mean: 20 },
+            Show(sim.Statistics.Tally("At C")));
+        Check.That("Sent to where it got on, it goes once round, past the end of the loop: back at A at 35 s",
+            sim.Statistics.Tally("Back at A") is { Count: 1, Mean: 35 }, Show(sim.Statistics.Tally("Back at A")));
+
+        // A loop A to B and back, 10 m each way. Two parts get on at A, at 0 s and 3 s, and ride to B, where each stands on the
+        // loop for 10 s before it gets off.
+        ModelDoc Bunching(bool accumulating)
+        {
+            var m = new ModelTests.Builder();
+            string start = m.Add(ElementTypes.Location, "A"), stop = m.Add(ElementTypes.Location, "B");
+            string belt = Belt(m, "Loop", "A | B | 10\nB | A | 10", accumulating);
+            string on = GetOn(m, "Get on", belt);
+            m.Line(OnePart(m, "First", 0), start, on, Ride(m, "Ride", belt, stop));
+            m.Line(OnePart(m, "Second", 3), start);
+            m.Line(stop, m.Station("Unload", 10), GetOff(m, "Get off", belt), Tally(m, "Done", "TNOW"), m.Add("dispose", "Out"));
+            return m.Doc(1, 0, 1);
+        }
+        var stops = Hour(Bunching(false)).Statistics.Tally("Done");
+        Check.That("A loop that does not accumulate stops while the first part unloads: the second is there at 23 s and done at 33 s",
+            stops is { Count: 2, Minimum: 20, Maximum: 33 }, Show(stops));
+        var bunches = Hour(Bunching(true)).Statistics.Tally("Done");
+        Check.That("An accumulating loop runs on: the second part waits nose to tail from 12 s, is there at 21 s and done at 31 s",
+            bunches is { Count: 2, Minimum: 20, Maximum: 31 }, Show(bunches));
+    }
+
+    // ---------------------------------------------------------------- an independent answer
+    private sealed class BeltTrace : ISimulationListener
+    {
+        public readonly Dictionary<long, long> On = [], End = [], Off = [];
+        public void PartMoved(Part part, LineSimulator.Engine.Element from, IReadOnlyList<PassThrough> through, LineSimulator.Engine.Element to, long microseconds)
+        {
+            if (to is Convey) On[part.Id] = microseconds;
+            if (from is Convey)
+            {
+                End.TryAdd(part.Id, microseconds);
+                Off[part.Id] = microseconds;
+            }
+        }
+        public void PartBlocked(Part part, LineSimulator.Engine.Element at, LineSimulator.Engine.Element waitingFor, long microseconds)
+        {
+            if (at is Convey) End.TryAdd(part.Id, microseconds);
+        }
+    }
+
+    /// One belt that feeds a machine, without events: moves every part one second, one cell, at a time. From the
+    /// blocking-conveyor prototype's stepper, which shares no code with the engine. A part gets on once the part before it
+    /// has moved its own length along, whether or not the belt runs. Times each part gets on, is at the end, and gets off.
+    private static (int[] On, int[] End, int[] Off) Step(int[] ready, int[] work, int travel, int space, bool accumulating)
+    {
+        int n = ready.Length, on = 0, off = 0, freeAt = 0;
+        int[] onAt = new int[n], endAt = new int[n], offAt = new int[n], position = new int[n];
+        var there = new bool[n];
+        for (int t = 0; off < n; t++)
+        {
+            if (off < on && position[off] == travel)
+            {
+                if (!there[off]) (there[off], endAt[off]) = (true, t);
+                if (t >= freeAt)
+                {
+                    offAt[off] = t;
+                    freeAt = t + work[off];
+                    off++;
+                }
+            }
+            bool stopped = !accumulating && off < on && position[off] == travel;
+            if (on < n && ready[on] <= t && (on == off || position[on - 1] >= space)) onAt[on++] = t;
+            if (stopped) continue;
+            for (int i = off; i < on; i++) position[i] = Math.Min(position[i] + 1, i == off ? travel : position[i - 1] - space);
+        }
+        return (onAt, endAt, offAt);
+    }
+
+    private static void AgainstStepper()
+    {
+        var random = new Random(5);
+        int cases = 0, agree = 0;
+        string first = "";
+        for (int run = 0; run < 24; run++)
+        {
+            bool accumulating = run % 2 == 1;
+            int travel = random.Next(3, 16), space = random.Next(1, Math.Min(4, travel) + 1), n = 30;
+            var ready = new int[n];
+            var work = new int[n];
+            for (int i = 0; i < n; i++)
+            {
+                ready[i] = (i == 0 ? 0 : ready[i - 1]) + random.Next(0, 6);
+                work[i] = random.Next(1, 9);
+            }
+            var expected = Step(ready, work, travel, space, accumulating);
+
+            var trace = new BeltTrace();
+            var sim = new Simulation(1, 0, trace);
+            var belt = new Conveyor(sim, "belt", [("start", 0), ("end", travel)], 1, 1, accumulating);
+            int drawn = 0;
+            var feed = new Create(sim, "feed", null, drawInterval: () =>
+            {
+                int k = drawn++;
+                return Simulation.ToMicroseconds(ready[k] - (k == 0 ? 0 : ready[k - 1]));
+            }, options: new CreateOptions(MaxArrivals: () => n));
+            var start = new Location(sim, "start");
+            var end = new Location(sim, "end");
+            feed.To(start).To(new Access(sim, "get on", belt, _ => space)).To(new Convey(sim, "ride", belt, _ => end));
+            end.To(new Exit(sim, "get off", belt)).To(new Station(sim, "machine", new(Duration.Fixed(1)), part => Simulation.ToMicroseconds(work[part.Id - 1])))
+                .To(new Dispose(sim, "out"));
+            sim.Run(0, 1e6);
+
+            cases++;
+            bool same = sim.Disposed == n && Enumerable.Range(0, n).All(i =>
+                trace.On[i + 1] == expected.On[i] * 1_000_000L && trace.End[i + 1] == expected.End[i] * 1_000_000L && trace.Off[i + 1] == expected.Off[i] * 1_000_000L);
+            if (same) agree++;
+            else if (first == "")
+            {
+                int i = Enumerable.Range(0, n).FirstOrDefault(i => trace.On.GetValueOrDefault(i + 1) != expected.On[i] * 1_000_000L
+                    || trace.End.GetValueOrDefault(i + 1) != expected.End[i] * 1_000_000L || trace.Off.GetValueOrDefault(i + 1) != expected.Off[i] * 1_000_000L);
+                first = $"run {run} ({(accumulating ? "accumulating" : "stops")}, {travel} cells, parts of {space}): part {i + 1} on, at the end and off at "
+                    + $"{trace.On.GetValueOrDefault(i + 1) / 1e6}, {trace.End.GetValueOrDefault(i + 1) / 1e6}, {trace.Off.GetValueOrDefault(i + 1) / 1e6} s; "
+                    + $"expected {expected.On[i]}, {expected.End[i]}, {expected.Off[i]} s";
+            }
+        }
+        Check.That("A belt that feeds a machine agrees with a second-by-second stepper, to the microsecond, for 24 random cases of 30 parts, half of them accumulating",
+            agree == cases, $"{agree} of {cases} agree; {first}");
+    }
+
+    private static void ConveyorProblems()
+    {
+        // A part at Load rides to End and leaves. Each model leaves out one step, or asks for something the belt cannot do.
+        ModelDoc Model(bool location = true, bool access = true, bool exit = true, int cells = 1, bool backward = false, bool offBelt = false)
+        {
+            var b = new ModelTests.Builder();
+            string load = b.Add(ElementTypes.Location, "Load"), end = b.Add(ElementTypes.Location, "End");
+            string belt = Belt(b, "Belt", "Load | End | 10");
+            string to = offBelt ? b.Add(ElementTypes.Location, "Yard") : backward ? load : end;
+            var way = new List<string> { OnePart(b, "Part", 0) };
+            if (location) way.Add(backward ? end : load);
+            if (access) way.Add(GetOn(b, "Get on", belt, cells));
+            way.Add(Ride(b, "Ride", belt, to));
+            b.Line([.. way]);
+            b.Line(exit ? [to, GetOff(b, "Get off", belt), b.Add("dispose", "Out")] : [to, b.Add("dispose", "Out")]);
+            return b.Doc(1, 0, 1);
+        }
+        Ready(Model(), "A part that gets on, rides and gets off is ready");
+        foreach (var (model, message, what) in new[] {
+            (Model(location: false), "Get on: part 1 is at no location, so it cannot get on Belt. Send it to a Location before the Access.",
+                "A part at no location that asks for space stops the run, and says why"),
+            (Model(access: false), "Ride: part 1 is not on Belt. Add an Access before the Convey.", "So does a Convey without an Access"),
+            (Model(exit: false), "Out: part 1 left while still on Belt. Add an Exit on this route.", "And a part that leaves on the belt"),
+            (Model(cells: 11), "Get on: part 1 asks for 11 cells of Belt, which has 10. Ask for a whole number from 1 to 10.", "And a part longer than the belt"),
+            (Model(backward: true), "Ride: Belt runs one way, so part 1 cannot ride back from End to Load.", "And a ride against the belt") })
+        {
+            string problem = Problem(model);
+            Check.That(what, problem.Contains(message), problem);
+        }
+        var offBelt = Model(offBelt: true);
+        string ride = offBelt.Elements.Single(x => x.Type == ElementTypes.Convey).Id;
+        Check.That("A Convey to a location off its belt is refused before the run",
+            Fault(offBelt, ride, TransferBlocks.Destination) == "Belt does not pass Yard. Choose a location on its segments.",
+            Fault(offBelt, ride, TransferBlocks.Destination) ?? "no fault");
+
+        var s = new ModelTests.Builder();
+        s.Add(ElementTypes.Location, "Load");
+        s.Add(ElementTypes.Location, "End");
+        string belt = Belt(s, "Belt", "Load | End | 10");
+        foreach (var (segments, fix) in new[] {
+            ("", "Enter the conveyor's segments in order, one per line, such as Dock | Paint | 20."),
+            ("Load | Yard | 10", "Line 1: there is no location named 'Yard'."),
+            ("Load | Load | 10", "Line 1: a segment joins two different locations."),
+            ("Load | End | 0", "Line 1: the length must be a number of metres above 0."),
+            ("Load | End | 10.5", "Line 1: 10.5 m is not a whole number of cells of 1 m. Make each length a multiple of the cell size."),
+            ("Load, End, 10", "Line 1: enter two locations and the metres between them, such as Dock | Paint | 20."),
+            ("Load | End | 10\nLoad | End | 4", "Line 2: start where line 1 ends, at End. The segments run in order along the conveyor."),
+            ("Load | End | 4\nEnd | Load | 4\nLoad | End | 4",
+                "Line 2: Load is already on the conveyor. Only the last segment may lead back to the first location, to make a loop.") })
+        {
+            s.Editor.SetValue(belt, ConveyorBlocks.Segments, segments == "" ? Value.Blank : Value.Choice(segments));
+            string seen = Fault(s.Editor.Doc, belt, ConveyorBlocks.Segments) ?? "no fault";
+            Check.That($"Segments \"{segments.Replace("\n", "; ")}\" are refused", seen == fix, seen);
+        }
+        s.Editor.SetValue(belt, ConveyorBlocks.Segments, Value.Choice("Load | End | 4\nEnd | Load | 6"));
+        Check.That("The last segment may lead back to the first location: a loop", Fault(s.Editor.Doc, belt, ConveyorBlocks.Segments) == null,
+            Fault(s.Editor.Doc, belt, ConveyorBlocks.Segments) ?? "no fault");
+
+        var w = new ModelTests.Builder();
+        string place = w.Add(ElementTypes.Location, "Load");
+        w.Line(OnePart(w, "Part", 0), place, Tally(w, "Wrong", "NEC(Load)"), w.Add("dispose", "Out"));
+        string wrong = string.Join("; ", Checker.Check(w.Doc(1, 0, 1)).SelectMany(p => p.Faults.Select(f => f.Fix)));
+        Check.That("NEC, NEA and LEC name a conveyor", wrong.Contains("NEC(Load): 'Load' is not a Conveyor."), wrong);
     }
 }
