@@ -15,14 +15,16 @@ internal sealed class Formula<T>
 
     private readonly string[] tokens;
     private readonly Func<string, Expr> resolve;
-    private readonly Func<double> draw;
+    private readonly Func<double>? draw;
+    private readonly Func<string,Expr?,Expr>? utilization;
     private int index;
     private static readonly Regex Lex = new("""\G(?:\s+|"(?:[^"]|"")*"|(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[Ee][+-]?[0-9]+)?|[A-Za-z_][A-Za-z_0-9.]*|<=|>=|<>|!=|[=<>+*/(),-])""");
 
-    public Formula(string source, Func<string, Expr> resolve, Func<double> draw)
+    public Formula(string source, Func<string, Expr> resolve, Func<double>? draw, Func<string,Expr?,Expr>? utilization = null)
     {
         this.resolve = resolve;
         this.draw = draw;
+        this.utilization = utilization;
         var words = new List<string>();
         int end = 0;
         foreach (Match m in Lex.Matches(source))
@@ -94,6 +96,23 @@ internal sealed class Formula<T>
         if (double.TryParse(token, NumberStyles.Float, CultureInfo.InvariantCulture, out double n)) return new(false, _ => n);
         if (Peek != "(") return resolve(token);
         index++;
+        if (token.Equals("ResourceUtilization", StringComparison.OrdinalIgnoreCase) && utilization != null)
+        {
+            if (!Peek.StartsWith('"')) throw new FormatException("ResourceUtilization expects a quoted resource name or ID.");
+            string resource = tokens[index++][1..^1].Replace("\"\"", "\"");
+            Expr? hour = null;
+            if (Peek == ",")
+            {
+                index++;
+                if (double.TryParse(Peek, NumberStyles.Float, CultureInfo.InvariantCulture, out double h) && tokens[index + 1] == ")" &&
+                    (h < 0 || h >= 24 || h != Math.Truncate(h)))
+                    throw new FormatException("ResourceUtilization needs a whole clock hour from 0 to 23.");
+                hour = Expression(1);
+                Numeric(hour);
+            }
+            Expect(")");
+            return utilization(resource, hour);
+        }
         var args = new List<Expr>();
         if (Peek != ")")
             while (true) { args.Add(Expression(1)); if (Peek != ",") break; index++; }
@@ -106,13 +125,17 @@ internal sealed class Formula<T>
     }
     private Expr Function(string name, Expr[] a)
     {
+        if (name == "COALESCE" && a.Length == 2 && a[0].Text == a[1].Text)
+            return new(a[0].Text, c => a[0].Read(c) ?? a[1].Read(c));
+        if (draw == null && name is "PICK" or "EXPONENTIAL" or "UNIFORM" or "NORMAL" or "TRIANGULAR")
+            throw new FormatException("Data collection expressions must use observed values or deterministic functions.");
         if (name == "IF" && a.Length == 3 && !a[0].Text && a[1].Text == a[2].Text)
             return new(a[1].Text, c => (a[0].Number(c) != 0 ? a[1] : a[2]).Read(c));
         // PICK(percent,value,...) accepts numeric or text outcomes.
         if (name == "PICK" && a.Length >= 2 && a.Length % 2 == 0 &&
             a.Where((_, i) => i % 2 == 0).All(e => !e.Text) && a.Where((_, i) => i % 2 == 1).All(e => e.Text == a[1].Text))
             return new(a[1].Text, c => {
-                double mark = draw() * 100, sum = 0;
+                double mark = draw!() * 100, sum = 0;
                 Expr? choice = null;
                 for (int i = 0; i < a.Length; i += 2)
                 {
@@ -143,11 +166,11 @@ internal sealed class Formula<T>
                     double scale = Math.Pow(10, y);
                     return (name == "ROUND" ? Math.Round(x*scale, MidpointRounding.AwayFromZero)
                         : Math.CopySign(Math.Ceiling(Math.Abs(x)*scale), x)) / scale;
-                case "EXPONENTIAL" when x > 0: return -x * Math.Log(1 - draw());
-                case "UNIFORM" when y >= x: return x + (y-x)*draw();
-                case "NORMAL" when y >= 0: return x + y * Math.Sqrt(-2*Math.Log(1-draw())) * Math.Cos(2*Math.PI*draw());
+                case "EXPONENTIAL" when x > 0: return -x * Math.Log(1 - draw!());
+                case "UNIFORM" when y >= x: return x + (y-x)*draw!();
+                case "NORMAL" when y >= 0: return x + y * Math.Sqrt(-2*Math.Log(1-draw!())) * Math.Cos(2*Math.PI*draw());
                 case "TRIANGULAR" when x <= y && y <= v[2]:
-                    double u = draw(), width = v[2]-x;
+                    double u = draw!(), width = v[2]-x;
                     return u*width < y-x ? x+Math.Sqrt(u*width*(y-x)) : v[2]-Math.Sqrt((1-u)*width*(v[2]-y));
             }
             throw new FormatException($"Invalid arguments for {name}.");

@@ -8,13 +8,16 @@ namespace LineSimulator.App;
 // Coordinates are percentages of the floor plan. Model elements keep their IDs across renames.
 internal sealed record AnimationPoint(double X, double Y);
 internal sealed record AnimationItem(string Id, string Label, string Symbol, AnimationPoint Position,
-    string? ElementId = null, string? Image = null);
+    string? ElementId = null, string? Image = null, bool AnchorOnly = false);
 internal sealed record AnimationPath(string Id, string Label, AnimationPoint[] Points, string? TravelId = null);
 internal sealed record FloorArea(string Id, string Name, AnimationPoint First, AnimationPoint Second);
 internal sealed record FloorWall(string Id, AnimationPoint Start, AnimationPoint End);
 internal sealed record FloorOpening(string Id, string WallId, double Position);
+internal sealed record EdObjectBindings(string BedResourceId, string BedAnchorId, string ScanProcessId,
+    string BloodProcessId, string WalkInSourceId, string AmbulanceSourceId);
 internal sealed record AnimationLayout
 {
+    public EdObjectBindings? EdObjects { get; init; }
     public int Version { get; init; } = 1;
     public AnimationItem[] Items { get; init; } = [];
     public AnimationPath[] Paths { get; init; } = [];
@@ -22,6 +25,8 @@ internal sealed record AnimationLayout
     public double FloorOpacity { get; init; } = 1;
     public double? PlanAspectRatio { get; init; }
     public double? PlanWidthMeters { get; init; }
+    public bool SnapGrid { get; init; }
+    public bool SnapGeometry { get; init; }
     public FloorArea[] Areas { get; init; } = [];
     public FloorWall[] Walls { get; init; } = [];
     public FloorOpening[] Openings { get; init; } = [];

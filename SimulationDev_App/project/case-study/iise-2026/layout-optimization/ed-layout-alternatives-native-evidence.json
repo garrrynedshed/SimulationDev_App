@@ -1,0 +1,109 @@
+{
+  "verification": "Native LineSimulator.Model public API",
+  "scoringAssemblySha256": "0e3ef80eb95dc2eb8ec56ecf88ac718f294c7cb86591cac0cf328b2b9b678fb9",
+  "sourceStudySha256": "fb6cee3228f2e8a223b4c9f7a5d450c7497db9e805d238ed42808c6f2772e849",
+  "sourceModelSha256": "5ae56dc9aab1b9d16b28a23dbd6c2fd7e0fdfb4ccb585beefc35765612d05032",
+  "savedProjectSha256": "521e75d84c8feca8b81a1d62faa2cf9c39023b00e86cf5ad3b2775f7cbcdc186",
+  "baselineScore": 456234.156061647,
+  "costUnit": "trip\u00B7plan-units",
+  "commonTrips": 17224,
+  "commonDirectedPairs": 20,
+  "activeOption": "south-clearance",
+  "scores": [
+    {
+      "Id": "manual-east",
+      "Name": "Manual east",
+      "Source": "manual",
+      "Pins": [],
+      "ProvedOptimal": null,
+      "Assignments": {
+        "internal_wait": "wait_east"
+      },
+      "cost": 446330.556061647,
+      "reduction": 9903.600000000,
+      "reductionPercent": 2.1707274364310881750956250353
+    },
+    {
+      "Id": "exam-pinned",
+      "Name": "Exam pinned",
+      "Source": "solver",
+      "Pins": [
+        "exam"
+      ],
+      "ProvedOptimal": true,
+      "Assignments": {
+        "internal_wait": "wait_northeast"
+      },
+      "cost": 440713.973731607,
+      "reduction": 15520.182330040,
+      "reductionPercent": 3.4018019308363425476845095985
+    },
+    {
+      "Id": "centroid-optimum",
+      "Name": "Centroid optimum",
+      "Source": "solver",
+      "Pins": [],
+      "ProvedOptimal": true,
+      "Assignments": {
+        "internal_wait": "wait_northeast",
+        "exam": "exam_southwest"
+      },
+      "cost": 430938.596027564,
+      "reduction": 25295.560034083,
+      "reductionPercent": 5.5444248743763560739834673341
+    },
+    {
+      "Id": "south-clearance",
+      "Name": "South clearance",
+      "Source": "manual",
+      "Pins": [
+        "exam"
+      ],
+      "ProvedOptimal": null,
+      "Assignments": {
+        "internal_wait": "wait_northeast",
+        "exam": "exam_south_clearance"
+      },
+      "cost": 431847.664538048,
+      "reduction": 24386.491523599,
+      "reductionPercent": 5.3451700622572114069689023642
+    }
+  ],
+  "unrestrictedSearch": {
+    "Explored": 22,
+    "Limit": 100000,
+    "ProvedOptimal": true
+  },
+  "pinnedSearch": {
+    "Explored": 15,
+    "Limit": 100000,
+    "ProvedOptimal": true
+  },
+  "checks": [
+    "Version 1 study opens to its protected baseline",
+    "Native baseline matches independently calculated score",
+    "Manual east creates a separately scored assignment",
+    "Manual edit leaves the baseline assignment and score intact",
+    "A fixed triage location cannot be reassigned",
+    "An unapproved exam footprint is rejected",
+    "Native search respects the pin and proves the best seating slot within that domain",
+    "Unrestricted solver creates and scores a separate suggestion",
+    "At 1.98% of the plan the footprint fails the 2.0% area rule despite meeting width and height",
+    "A new footprint cannot be approved for the fixed X-ray suite",
+    "The approved resize adds a fourth exam option and leaves seating\u0027s allowed list unchanged",
+    "Approving geometry invalidates older optimality claims",
+    "Both solver suggestions remain optimal after rerunning on the expanded study",
+    "The traced and resized 2.002% exam footprint is feasible and has the independently calculated score",
+    "Rename and archive survive serialization under the same option ID",
+    "Native save and reopen restore the active option and its pin",
+    "Native save and reopen preserve every directed trip count",
+    "Native save and reopen preserve all protected baseline assignments",
+    "Protected baseline rescored after reopen",
+    "Both the prepared and native-authored files contain four options",
+    "Manual east is reproducible after native reopen",
+    "Exam pinned is reproducible after native reopen",
+    "Centroid optimum is reproducible after native reopen",
+    "South clearance is reproducible after native reopen",
+    "Original layout-study fixture and ED simulation model bytes are preserved"
+  ]
+}

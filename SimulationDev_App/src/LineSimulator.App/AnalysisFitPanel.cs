@@ -9,13 +9,13 @@ internal sealed class AnalysisFitPanel : StackPanel
 {
     internal sealed record Target(Element Element)
     {
-        public override string ToString() => Element.DisplayName + (Element.Type == "create" ? " · Create interarrival" : " · Process service");
+        public override string ToString() => Element.DisplayName + (Element.Type switch { "create" => " · Create interarrival", "station" => " · Station cycle", _ => " · Process service" });
     }
     private readonly Workspace workspace;
     private readonly AnalysisPlot plot;
     internal readonly ComboBox Families = new(), Targets = new(), Units = new();
     internal readonly TextBox Parameters = new();
-    internal readonly Button Apply;
+    internal readonly Button Apply, SaveFit;
     internal readonly TextBlock Status = Ui.Say("", 13);
     private readonly TextBlock parameterLabel = Ui.Say("Parameters", 12), ranking = Ui.Say("", 13);
     private List<AnalysisFit> fits = [];
@@ -47,6 +47,9 @@ internal sealed class AnalysisFitPanel : StackPanel
         Apply = Ui.Button("Apply", ApplySelected);
         Apply.VerticalAlignment = VerticalAlignment.Bottom;
         row.Children.Add(Apply);
+        SaveFit = Ui.Button("Save fit to model…", OpenSaveFit);
+        SaveFit.VerticalAlignment = VerticalAlignment.Bottom;
+        row.Children.Add(SaveFit.With(new(6, 0, 0, 0)));
         Children.Add(row);
         Children.Add(Status);
         Units.ItemsSource = new[] { "s", "min", "h", "ms" };
@@ -63,7 +66,7 @@ internal sealed class AnalysisFitPanel : StackPanel
         {
             var before = (Targets.SelectedItem as Target)?.Element;
             targetDoc = workspace.Doc;
-            var targets = targetDoc.Elements.Where(e => e.Type is "create" or "process").Select(e => new Target(e)).ToList();
+            var targets = targetDoc.Elements.Where(e => e.Type is "create" or "process" or "station").Select(e => new Target(e)).ToList();
             Targets.ItemsSource = targets;
             Targets.SelectedItem = targets.Find(t => ReferenceEquals(t.Element, before));
         }
@@ -114,6 +117,7 @@ internal sealed class AnalysisFitPanel : StackPanel
         {
             ranking.Text = ex.Message;
             Apply.IsEnabled = false;
+            SaveFit.IsEnabled = false;
             Status.Text = "";
         }
         finally { resetting = false; }
@@ -165,10 +169,11 @@ internal sealed class AnalysisFitPanel : StackPanel
         var target = Targets.SelectedItem as Target;
         Apply.IsEnabled = selected != null && target != null && Units.SelectedItem != null &&
             !workspace.Editor.Locked && ReferenceEquals(target.Element, workspace.Doc.Find(target.Element.Id));
+        SaveFit.IsEnabled = selected != null && Units.SelectedItem != null && !workspace.Editor.Locked;
         if (selected == null) Status.Text = "";
         else if (workspace.Editor.Locked) Status.Text = "Wait for the run to finish before applying.";
         else if (Units.SelectedItem == null) Status.Text = "Choose the time unit used in the recording.";
-        else if (target == null) Status.Text = "Select a Create interarrival or Process service target to apply the selected fit.";
+        else if (target == null) Status.Text = "Save this fit for reuse, or choose a Create, Process or Station to apply it once.";
         else Status.Text = $"{sourceFit!.Describe()} → {target}. {sourceFit.Warning(target.Element.Type)}";
     }
 
@@ -181,8 +186,34 @@ internal sealed class AnalysisFitPanel : StackPanel
             Status.Text = "The target changed. Select the current model element.";
             return;
         }
-        double factor = unit switch { "min" => 60, "h" => 3600, "ms" => .001, _ => 1 };
-        var error = workspace.Editor.ApplyFit(target.Element.Id, selected.Family, selected.Parameters.Select(p => p * factor).ToArray());
+        var error = workspace.Editor.ApplyFit(target.Element.Id, selected.Family, Seconds(selected, unit));
         Status.Text = error ?? $"Applied {selected.Family}: {sourceFit!.Describe()} → {target}. {sourceFit.Warning(target.Element.Type)} Use Edit → Undo to revert.";
+    }
+
+    private void OpenSaveFit()
+    {
+        if (selected is not { } fit || sourceFit is not { } source || Units.SelectedItem is not string unit) return;
+        var measure = (source.Gaps, source.Meaning) switch
+        {
+            (false, AnalysisMeasure.QueueWait) => DistributionMeasurement.QueueWait,
+            (false, AnalysisMeasure.Elapsed) => DistributionMeasurement.Elapsed,
+            _ => DistributionMeasurement.Other
+        };
+        var seconds = Seconds(fit, unit);
+        long loadRevision = workspace.Editor.LoadRevision;
+        var preview = $"{fit.Family} ({fit.ParameterNames}) · {string.Join("; ", seconds.Select(value => value.ToString("G", CultureInfo.CurrentCulture)))} s\n{source.Describe()}";
+        DistributionCatalog.EditName(this, "Save fit to model", "Save fit", "", preview, name =>
+        {
+            if (workspace.Editor.LoadRevision != loadRevision) return "The model changed. Reopen Save fit to model to use the current model.";
+            var error = workspace.Editor.SaveDistribution(name, fit.Family, seconds, new(source.Describe(), measure), out _);
+            if (error == null) Status.Text = $"Saved {name.Trim()}. Choose it in Create, Process or Station Properties.";
+            return error;
+        });
+    }
+
+    private static double[] Seconds(AnalysisFit fit, string unit)
+    {
+        double factor = unit switch { "min" => 60, "h" => 3600, "ms" => .001, _ => 1 };
+        return fit.Parameters.Select(parameter => parameter * factor).ToArray();
     }
 }

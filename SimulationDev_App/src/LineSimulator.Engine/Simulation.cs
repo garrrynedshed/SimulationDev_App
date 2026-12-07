@@ -1,8 +1,8 @@
 // The simulation engine. No user interface, files or plant connections.
 //
 // Time: inputs are in SECONDS. The clock is a whole number of MICROSECONDS, so ties are exact.
-// Order: earliest event first; events at the same time run in the order they were scheduled. Everything an event
-// sets off at the same clock time is finished, through a work list, before the next event.
+// Order: earliest event first. At the same time, publish shift clock values, apply staffing changes, then run
+// element events in the order they were scheduled. Each event's resulting element work settles before the next event.
 //
 // Blocking rules:
 // - A part stays in its element until the next element that can hold parts has room.
@@ -44,6 +44,12 @@ public sealed class Part
 {
     internal readonly List<PassThrough> Passing = [];
     public Resource? HeldResource { get; internal set; }
+    internal Dictionary<Resource,int>? Reservations { get; set; }
+    internal void Reserve(ResourceDemand demand)
+    {
+        var held = Reservations ??= [];
+        held[demand.Resource] = held.GetValueOrDefault(demand.Resource)+demand.Units;
+    }
     internal long EnteredAt, Mark, ReadyAt;
     public long LineEntry { get; internal set; }
     public long Waiting { get; internal set; }
@@ -86,13 +92,16 @@ public sealed class TimeAverage(Simulation sim)
 public sealed class Simulation(int seed, int replication, ISimulationListener? listener = null, CancellationToken stop = default)
 {
     private const int MaxStepsAtOneTime = 1_000_000;
-    private readonly PriorityQueue<(Element Element, object? Subject), (long Time, long Sequence)> events = new();
+    private enum EventKind { Element, Staffing, ShiftClock }
+    private readonly PriorityQueue<(EventKind Kind, Element? Element, object? Subject), (long Time, long Sequence)> events = new();
+    private PriorityQueue<Resource,long>? staffingShifts;
+    private ShiftClock? shiftClock;
     private readonly Queue<Element> work = new();
     private readonly Stack<Part> toVisit = new();
     private readonly Dictionary<string, Node> nodes = [];
     private readonly List<Node> inOrder = [];
     private readonly List<Resource> resources = [];
-    internal LinkedList<(Process Process, Part Part)> ResourceRequests { get; } = new();
+    internal ResourceScheduler ResourceRequests { get; } = new();
     private long sequence, mark;
     private int stepsAtThisTime;
 
@@ -107,6 +116,7 @@ public sealed class Simulation(int seed, int replication, ISimulationListener? l
     public Node this[string key] => nodes[key];
     public long Created { get; internal set; }
     public Dictionary<string,object> Variables { get; } = new(StringComparer.OrdinalIgnoreCase);
+    public ClockReading? Clock { get; private set; }
     public int Repeat => replication + 1;
     public long InLine { get; internal set; }
     public long Disposed { get; internal set; }
@@ -119,7 +129,17 @@ public sealed class Simulation(int seed, int replication, ISimulationListener? l
     public void Schedule(long delayMicroseconds, Element element, object? subject)
     {
         if (delayMicroseconds < 0) throw new ArgumentException($"{element.Key} scheduled an event in the past.");
-        events.Enqueue((element, subject), (Now + delayMicroseconds, sequence++));
+        events.Enqueue((EventKind.Element, element, subject), (Now + delayMicroseconds, sequence++));
+    }
+
+    public void ConfigureShiftClock(IReadOnlyList<ClockReading> dailyReadings, int startMinute)
+    {
+        if (shiftClock != null || Now != 0 || EventCount != 0)
+            throw new InvalidOperationException("Configure the shift clock once, before starting the simulation.");
+        if (dailyReadings.Count != DailyResourceSchedule.DayMinutes)
+            throw new ArgumentException("Supply one clock reading per minute of the day.", nameof(dailyReadings));
+        if (startMinute is < 0 or >= DailyResourceSchedule.DayMinutes) throw new ArgumentOutOfRangeException(nameof(startMinute));
+        shiftClock = new([.. dailyReadings], startMinute);
     }
     /// Looks at the element again before the next event, because something in it changed.
     public void Wake(Element element)
@@ -130,7 +150,11 @@ public sealed class Simulation(int seed, int replication, ISimulationListener? l
     }
 
     internal void Add(Node node) { nodes.Add(node.Key, node); inOrder.Add(node); }
-    internal void Add(Resource resource) => resources.Add(resource);
+    internal void Add(Resource resource)
+    {
+        resources.Add(resource);
+        if (resource.NextShift is {} next) (staffingShifts ??= new()).Enqueue(resource,next);
+    }
 
     public void Run(double warmupSeconds, double measuredSeconds) => RunCore(warmupSeconds, measuredSeconds, null);
 
@@ -155,32 +179,79 @@ public sealed class Simulation(int seed, int replication, ISimulationListener? l
         long end = Warmup + ToMicroseconds(measuredSeconds);
         var elements = inOrder.OfType<Element>().ToList();
         foreach (var node in inOrder) node.CheckConnected();
+        if (shiftClock != null) PublishClock();
+        ScheduleStaffingChange();
         foreach (var element in elements) element.Start();
         Settle();
+        long lastFlowTime = Now;
         while (events.TryPeek(out var next, out var key) && key.Time <= end)
         {
             events.Dequeue();
+            if (next.Kind != EventKind.ShiftClock && key.Time != lastFlowTime)
+            {
+                trace?.Capture(this, lastFlowTime, anotherClockPending: true);
+                if (stopWhenFull && trace is { Truncated: true }) return;
+                lastFlowTime = key.Time;
+            }
             if (key.Time != Now)
             {
-                trace?.Capture(this, anotherClockPending: true);
-                if (stopWhenFull && trace is { Truncated: true }) return;
                 Now = key.Time;
                 stepsAtThisTime = 0;
             }
+            if (next.Kind == EventKind.ShiftClock)
+            {
+                stop.ThrowIfCancellationRequested();
+                PublishClock();
+                continue;
+            }
             EventCount++;
-            CountStep(next.Element);
-            next.Element.Timer(next.Subject);
+            if (next.Element is {} activity)
+            {
+                CountStep(activity);
+                activity.Timer(next.Subject);
+            }
+            else ApplyStaffingChanges();
             Settle();
         }
-        trace?.Capture(this);
+        trace?.Capture(this, lastFlowTime);
         // Safety net: every deadlock should already have been reported when it happened.
         foreach (var element in elements) element.CheckWaiting();
         Now = end;
         foreach (var element in elements) element.Finish();
-        foreach (var resource in resources) resource.InUse.Add(0);
+        foreach (var resource in resources) resource.Finish();
         foreach (var e in elements.Where(e => e is not Dispose && e.Inside != e.Entered - e.Left))
             throw new InvalidOperationException($"{e.Key} holds {e.Inside} parts, but {e.Entered} entered and {e.Left} left.");
         if (Created != Disposed + Inside) throw new InvalidOperationException($"Parts lost: {Created} in, {Disposed} out, {Inside} inside.");
+    }
+
+    private void PublishClock()
+    {
+        var reading = shiftClock!.At(Now);
+        Clock = reading;
+        Variables["Clock.Hour"] = (double)reading.Hour;
+        Variables["Clock.Shift"] = reading.Shift;
+        // Publish before staffing, which can immediately wake and settle parts at this time.
+        if (shiftClock.Next(Now) is long next) events.Enqueue((EventKind.ShiftClock, null, null), (next, -2));
+    }
+
+    private void ScheduleStaffingChange()
+    {
+        // Staffing boundaries precede ordinary events at the same clock.
+        if (staffingShifts?.TryPeek(out _,out long time) == true) events.Enqueue((EventKind.Staffing,null,null),(time,-1));
+    }
+
+    private void ApplyStaffingChanges()
+    {
+        stop.ThrowIfCancellationRequested();
+        bool increased = false;
+        while (staffingShifts!.TryPeek(out var resource,out long time) && time == Now)
+        {
+            staffingShifts.Dequeue();
+            increased |= resource.ApplyShift();
+            staffingShifts.Enqueue(resource,resource.NextShift!.Value);
+        }
+        if (increased) ResourceRequests.CoverageIncreased();
+        ScheduleStaffingChange();
     }
 
     private void Settle()

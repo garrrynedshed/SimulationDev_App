@@ -32,7 +32,9 @@ public sealed class MainWindow : Window
         (FontFamily, FontSize, Foreground, Background) = (Ui.Text, 14, Ui.Ink, Ui.Face);
         UseLayoutRounding = true;
 
-        fileItems = [Item("_New", "Ctrl+N", New), Item("_Open...", "Ctrl+O", Open), Item("Open sample: _Five-station line", "", OpenSample)];
+        fileItems = [Item("_New", "Ctrl+N", New), Item("_Open...", "Ctrl+O", Open),
+            Item($"Open example: _{StudentExample.FittedTitle}", "", OpenStudentExample),
+            Item($"Open replay: {StudentExample.CurrentTitle}", "", OpenReplayExample)];
         MenuItem[] save = [Item("_Save", "Ctrl+S", () => Save()), Item("Save _as...", "", () => SaveAs())];
         undo = Item("_Undo", "Ctrl+Z", workspace.Editor.Undo);
         redo = Item("_Redo", "Ctrl+Y", workspace.Editor.Redo);
@@ -122,6 +124,23 @@ public sealed class MainWindow : Window
         if (!MayClose()) return;
         workspace.OpenSample();
         Simulation.Opened();
+    }
+    public void OpenStudentExample() => OpenExample(StudentExample.FittedPath, StudentExample.FittedTitle);
+
+    public void OpenReplayExample() => OpenExample(StudentExample.CurrentPath, StudentExample.CurrentTitle);
+
+    private void OpenExample(string path, string title)
+    {
+        if (!MayClose()) return;
+        try
+        {
+            workspace.OpenExample(path, title);
+            Simulation.Opened();
+        }
+        catch (Exception e) when (e is ModelFileException or IOException or UnauthorizedAccessException)
+        {
+            Tell($"The Year 5 ED example could not be opened.\n\n{e.Message}");
+        }
     }
     private void Open()
     {

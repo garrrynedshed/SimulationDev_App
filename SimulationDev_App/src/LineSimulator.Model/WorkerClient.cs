@@ -19,7 +19,7 @@ public sealed class WorkerClient(string workerPath)
     public Process? Current { get; private set; }
 
     /// Throws RunProblemException if there is no result, and OperationCanceledException if it was stopped.
-    public async Task<RunResult> RunAsync(ModelDoc doc, Action<RunProgress> progress, CancellationToken stop, string? csvDirectory = null)
+    public async Task<RunResult> RunAsync(ModelDoc doc, Action<RunProgress> progress, CancellationToken stop, string? csvDirectory = null, bool exportCsv = true)
     {
         var errors = new StringBuilder();
         using var worker = new Process
@@ -30,7 +30,7 @@ public sealed class WorkerClient(string workerPath)
                 StandardInputEncoding = new UTF8Encoding(false), StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8
             }
         };
-        using var export = doc.Elements.Any(e => e.Type == CollectionBlock.Key)
+        using var export = exportCsv && doc.Elements.Any(e => e.Type == CollectionBlock.Key)
             ? new CollectionExport(doc, csvDirectory ?? Environment.CurrentDirectory) : null;
         if (export != null)
         {

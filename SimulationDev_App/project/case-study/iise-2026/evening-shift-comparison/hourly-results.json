@@ -1,0 +1,483 @@
+{
+  "EveningDefinition": "Arrival clock hour from 17:00 inclusive to 20:00 exclusive.",
+  "Measure": "Minutes from arrival to first doctor contact, pooled by patient across the entire run.",
+  "Run": "One repeat at seed 2026. Two replays of the 28-day demand file followed by seven days to finish care.",
+  "Current": {
+    "Model": "ed-shifts-year-5.model",
+    "ArrivalFingerprint": "917EC4A768D931B36631F7BA7BFE46DB9A2CF57C76FAFAAB4D89FF8E90DD45F7",
+    "Hours": [
+      {
+        "Hour": 0,
+        "CompletedWaits": 106,
+        "TotalWaitSeconds": 78797.67758199945,
+        "DoctorsStaffed": 4,
+        "DoctorsBusy": 1.7503102005687812,
+        "GeneralNursesStaffed": 4,
+        "GeneralNursesBusy": 0.7176792848368603
+      },
+      {
+        "Hour": 1,
+        "CompletedWaits": 130,
+        "TotalWaitSeconds": 85340.14783500246,
+        "DoctorsStaffed": 4,
+        "DoctorsBusy": 1.3486859379188698,
+        "GeneralNursesStaffed": 4,
+        "GeneralNursesBusy": 0.6927700369400348
+      },
+      {
+        "Hour": 2,
+        "CompletedWaits": 90,
+        "TotalWaitSeconds": 60243.13738600092,
+        "DoctorsStaffed": 4,
+        "DoctorsBusy": 1.4261066803659586,
+        "GeneralNursesStaffed": 4,
+        "GeneralNursesBusy": 0.6693020082363313
+      },
+      {
+        "Hour": 3,
+        "CompletedWaits": 88,
+        "TotalWaitSeconds": 61912.70075899896,
+        "DoctorsStaffed": 4,
+        "DoctorsBusy": 1.193374253271604,
+        "GeneralNursesStaffed": 2,
+        "GeneralNursesBusy": 0.6701741545105819
+      },
+      {
+        "Hour": 4,
+        "CompletedWaits": 114,
+        "TotalWaitSeconds": 77206.68798699866,
+        "DoctorsStaffed": 4,
+        "DoctorsBusy": 1.030984977398589,
+        "GeneralNursesStaffed": 2,
+        "GeneralNursesBusy": 0.64532525244268
+      },
+      {
+        "Hour": 5,
+        "CompletedWaits": 120,
+        "TotalWaitSeconds": 77176.3207129983,
+        "DoctorsStaffed": 4,
+        "DoctorsBusy": 1.26477757276455,
+        "GeneralNursesStaffed": 2,
+        "GeneralNursesBusy": 0.6673872815652555
+      },
+      {
+        "Hour": 6,
+        "CompletedWaits": 220,
+        "TotalWaitSeconds": 181905.1486749989,
+        "DoctorsStaffed": 4,
+        "DoctorsBusy": 1.577485198522926,
+        "GeneralNursesStaffed": 2,
+        "GeneralNursesBusy": 0.593629023915344
+      },
+      {
+        "Hour": 7,
+        "CompletedWaits": 264,
+        "TotalWaitSeconds": 203015.9900799991,
+        "DoctorsStaffed": 5.999999999999993,
+        "DoctorsBusy": 2.337446432623454,
+        "GeneralNursesStaffed": 3.0000000000000018,
+        "GeneralNursesBusy": 0.7024328239594364
+      },
+      {
+        "Hour": 8,
+        "CompletedWaits": 272,
+        "TotalWaitSeconds": 198041.1886829951,
+        "DoctorsStaffed": 5.999999999999988,
+        "DoctorsBusy": 2.7689825269532578,
+        "GeneralNursesStaffed": 2.9999999999999973,
+        "GeneralNursesBusy": 0.7351031514285705
+      },
+      {
+        "Hour": 9,
+        "CompletedWaits": 318,
+        "TotalWaitSeconds": 256519.14984500266,
+        "DoctorsStaffed": 5.999999999999987,
+        "DoctorsBusy": 3.079828852865953,
+        "GeneralNursesStaffed": 4,
+        "GeneralNursesBusy": 0.7538264380291012
+      },
+      {
+        "Hour": 10,
+        "CompletedWaits": 218,
+        "TotalWaitSeconds": 152835.20962399716,
+        "DoctorsStaffed": 5.999999999999985,
+        "DoctorsBusy": 3.251598563324505,
+        "GeneralNursesStaffed": 4,
+        "GeneralNursesBusy": 0.7672625041049376
+      },
+      {
+        "Hour": 11,
+        "CompletedWaits": 180,
+        "TotalWaitSeconds": 131413.04420100118,
+        "DoctorsStaffed": 6.0000000000000036,
+        "DoctorsBusy": 2.5030187269135813,
+        "GeneralNursesStaffed": 6.0000000000000036,
+        "GeneralNursesBusy": 0.7429664201366849
+      },
+      {
+        "Hour": 12,
+        "CompletedWaits": 208,
+        "TotalWaitSeconds": 146181.8256879985,
+        "DoctorsStaffed": 5.999999999999982,
+        "DoctorsBusy": 2.1090016772089926,
+        "GeneralNursesStaffed": 5.999999999999995,
+        "GeneralNursesBusy": 0.7560054831481481
+      },
+      {
+        "Hour": 13,
+        "CompletedWaits": 160,
+        "TotalWaitSeconds": 122379.94129300273,
+        "DoctorsStaffed": 6.000000000000003,
+        "DoctorsBusy": 1.9687883679629623,
+        "GeneralNursesStaffed": 5.999999999999999,
+        "GeneralNursesBusy": 0.8000926335890644
+      },
+      {
+        "Hour": 14,
+        "CompletedWaits": 226,
+        "TotalWaitSeconds": 170624.04799699973,
+        "DoctorsStaffed": 5.999999999999991,
+        "DoctorsBusy": 2.239264754911816,
+        "GeneralNursesStaffed": 5.999999999999998,
+        "GeneralNursesBusy": 0.7881191912522044
+      },
+      {
+        "Hour": 15,
+        "CompletedWaits": 172,
+        "TotalWaitSeconds": 123510.57952199891,
+        "DoctorsStaffed": 6.999999999999964,
+        "DoctorsBusy": 2.124309050449731,
+        "GeneralNursesStaffed": 8,
+        "GeneralNursesBusy": 0.7068162626146383
+      },
+      {
+        "Hour": 16,
+        "CompletedWaits": 344,
+        "TotalWaitSeconds": 276813.81610799744,
+        "DoctorsStaffed": 6.9999999999999645,
+        "DoctorsBusy": 2.471960153522921,
+        "GeneralNursesStaffed": 8,
+        "GeneralNursesBusy": 0.830300788558201
+      },
+      {
+        "Hour": 17,
+        "CompletedWaits": 350,
+        "TotalWaitSeconds": 312729.44702100183,
+        "DoctorsStaffed": 6.999999999999969,
+        "DoctorsBusy": 3.5855350401587267,
+        "GeneralNursesStaffed": 8,
+        "GeneralNursesBusy": 0.8825009387169311
+      },
+      {
+        "Hour": 18,
+        "CompletedWaits": 328,
+        "TotalWaitSeconds": 302518.6424320019,
+        "DoctorsStaffed": 6.999999999999984,
+        "DoctorsBusy": 3.7725682254938278,
+        "GeneralNursesStaffed": 8,
+        "GeneralNursesBusy": 0.8732269365079367
+      },
+      {
+        "Hour": 19,
+        "CompletedWaits": 300,
+        "TotalWaitSeconds": 221185.7639819996,
+        "DoctorsStaffed": 6.999999999999957,
+        "DoctorsBusy": 3.6381063135625937,
+        "GeneralNursesStaffed": 7.000000000000001,
+        "GeneralNursesBusy": 0.8185592119841266
+      },
+      {
+        "Hour": 20,
+        "CompletedWaits": 182,
+        "TotalWaitSeconds": 122147.70615500264,
+        "DoctorsStaffed": 6.999999999999966,
+        "DoctorsBusy": 2.9387390368915245,
+        "GeneralNursesStaffed": 6.999999999999985,
+        "GeneralNursesBusy": 0.8574563709523803
+      },
+      {
+        "Hour": 21,
+        "CompletedWaits": 168,
+        "TotalWaitSeconds": 111203.9904219988,
+        "DoctorsStaffed": 6.9999999999999645,
+        "DoctorsBusy": 2.154964878112872,
+        "GeneralNursesStaffed": 5.999999999999997,
+        "GeneralNursesBusy": 0.747560647980599
+      },
+      {
+        "Hour": 22,
+        "CompletedWaits": 172,
+        "TotalWaitSeconds": 113346.00658300347,
+        "DoctorsStaffed": 6.999999999999973,
+        "DoctorsBusy": 1.913096011715167,
+        "GeneralNursesStaffed": 5.999999999999992,
+        "GeneralNursesBusy": 0.7321119664506168
+      },
+      {
+        "Hour": 23,
+        "CompletedWaits": 182,
+        "TotalWaitSeconds": 147042.13667999773,
+        "DoctorsStaffed": 4,
+        "DoctorsBusy": 1.9793146785582005,
+        "GeneralNursesStaffed": 4,
+        "GeneralNursesBusy": 0.8026772080158739
+      }
+    ],
+    "Evening": {
+      "CompletedWaits": 978,
+      "MeanWaitMinutes": 14.254155648176607
+    },
+    "OtherHours": {
+      "CompletedWaits": 3934,
+      "MeanWaitMinutes": 12.276124613701036
+    },
+    "AllHours": {
+      "CompletedWaits": 4912,
+      "MeanWaitMinutes": 12.669958968692303
+    },
+    "ChartInterpretations": [
+      "Peak use for Doctors by shift occurs at 18:00\u201319:00, averaging 3.77 busy units. Arrivals in this hour averaged 15.37 min of wait across 328 observations.",
+      "Peak use for General nurses by shift occurs at 17:00\u201318:00, averaging 0.88 busy units. Arrivals in this hour averaged 14.89 min of wait across 350 observations.",
+      "The highest mean wait was 15.37 min for arrivals during 18:00\u201319:00."
+    ]
+  },
+  "Alternative": {
+    "Model": "ed-shifts-year-5-evening-relief.model",
+    "ArrivalFingerprint": "917EC4A768D931B36631F7BA7BFE46DB9A2CF57C76FAFAAB4D89FF8E90DD45F7",
+    "Hours": [
+      {
+        "Hour": 0,
+        "CompletedWaits": 106,
+        "TotalWaitSeconds": 80915.77437399956,
+        "DoctorsStaffed": 4,
+        "DoctorsBusy": 1.7858969401807725,
+        "GeneralNursesStaffed": 4,
+        "GeneralNursesBusy": 0.748750142279541
+      },
+      {
+        "Hour": 1,
+        "CompletedWaits": 130,
+        "TotalWaitSeconds": 85763.68382800248,
+        "DoctorsStaffed": 4,
+        "DoctorsBusy": 1.2994981800440912,
+        "GeneralNursesStaffed": 4,
+        "GeneralNursesBusy": 0.65566676984127
+      },
+      {
+        "Hour": 2,
+        "CompletedWaits": 90,
+        "TotalWaitSeconds": 59845.52360500136,
+        "DoctorsStaffed": 4,
+        "DoctorsBusy": 1.4445504287522026,
+        "GeneralNursesStaffed": 4,
+        "GeneralNursesBusy": 0.6819681745282186
+      },
+      {
+        "Hour": 3,
+        "CompletedWaits": 88,
+        "TotalWaitSeconds": 61773.72479599968,
+        "DoctorsStaffed": 4,
+        "DoctorsBusy": 1.1783063447751319,
+        "GeneralNursesStaffed": 2,
+        "GeneralNursesBusy": 0.6756838651499117
+      },
+      {
+        "Hour": 4,
+        "CompletedWaits": 114,
+        "TotalWaitSeconds": 79208.16700699886,
+        "DoctorsStaffed": 4,
+        "DoctorsBusy": 1.008155105846561,
+        "GeneralNursesStaffed": 2,
+        "GeneralNursesBusy": 0.6282494609656077
+      },
+      {
+        "Hour": 5,
+        "CompletedWaits": 120,
+        "TotalWaitSeconds": 77721.34319299817,
+        "DoctorsStaffed": 4,
+        "DoctorsBusy": 1.2918633719841266,
+        "GeneralNursesStaffed": 2,
+        "GeneralNursesBusy": 0.679790813218695
+      },
+      {
+        "Hour": 6,
+        "CompletedWaits": 220,
+        "TotalWaitSeconds": 183241.13638899894,
+        "DoctorsStaffed": 4,
+        "DoctorsBusy": 1.5920460141798918,
+        "GeneralNursesStaffed": 2,
+        "GeneralNursesBusy": 0.6029344891887133
+      },
+      {
+        "Hour": 7,
+        "CompletedWaits": 264,
+        "TotalWaitSeconds": 202890.60765499936,
+        "DoctorsStaffed": 6,
+        "DoctorsBusy": 2.388384077605821,
+        "GeneralNursesStaffed": 3.0000000000000036,
+        "GeneralNursesBusy": 0.720415729735449
+      },
+      {
+        "Hour": 8,
+        "CompletedWaits": 272,
+        "TotalWaitSeconds": 198772.23551099637,
+        "DoctorsStaffed": 5.999999999999987,
+        "DoctorsBusy": 2.72495100157407,
+        "GeneralNursesStaffed": 2.9999999999999964,
+        "GeneralNursesBusy": 0.7182161177469126
+      },
+      {
+        "Hour": 9,
+        "CompletedWaits": 318,
+        "TotalWaitSeconds": 258870.06735300177,
+        "DoctorsStaffed": 5.999999999999994,
+        "DoctorsBusy": 3.1580805523809468,
+        "GeneralNursesStaffed": 4,
+        "GeneralNursesBusy": 0.7971160796737216
+      },
+      {
+        "Hour": 10,
+        "CompletedWaits": 218,
+        "TotalWaitSeconds": 155777.77169599762,
+        "DoctorsStaffed": 5.999999999999985,
+        "DoctorsBusy": 3.2139980091049294,
+        "GeneralNursesStaffed": 4,
+        "GeneralNursesBusy": 0.7468987679673722
+      },
+      {
+        "Hour": 11,
+        "CompletedWaits": 180,
+        "TotalWaitSeconds": 134654.0734550011,
+        "DoctorsStaffed": 6.000000000000011,
+        "DoctorsBusy": 2.513464117694008,
+        "GeneralNursesStaffed": 6.000000000000005,
+        "GeneralNursesBusy": 0.7547468355423288
+      },
+      {
+        "Hour": 12,
+        "CompletedWaits": 208,
+        "TotalWaitSeconds": 155218.72748599848,
+        "DoctorsStaffed": 4.999999999999983,
+        "DoctorsBusy": 2.0549044978086384,
+        "GeneralNursesStaffed": 6,
+        "GeneralNursesBusy": 0.7556983968562607
+      },
+      {
+        "Hour": 13,
+        "CompletedWaits": 160,
+        "TotalWaitSeconds": 128338.32985400262,
+        "DoctorsStaffed": 4.99999999999999,
+        "DoctorsBusy": 2.025195662050266,
+        "GeneralNursesStaffed": 5.999999999999998,
+        "GeneralNursesBusy": 0.8011492700529101
+      },
+      {
+        "Hour": 14,
+        "CompletedWaits": 226,
+        "TotalWaitSeconds": 181804.05547599916,
+        "DoctorsStaffed": 4.999999999999987,
+        "DoctorsBusy": 2.1964927404629635,
+        "GeneralNursesStaffed": 5.999999999999999,
+        "GeneralNursesBusy": 0.7771738587742505
+      },
+      {
+        "Hour": 15,
+        "CompletedWaits": 172,
+        "TotalWaitSeconds": 126131.94404299851,
+        "DoctorsStaffed": 6.999999999999964,
+        "DoctorsBusy": 2.1624474803880034,
+        "GeneralNursesStaffed": 8,
+        "GeneralNursesBusy": 0.7164482864770723
+      },
+      {
+        "Hour": 16,
+        "CompletedWaits": 344,
+        "TotalWaitSeconds": 276122.6522269978,
+        "DoctorsStaffed": 6.999999999999964,
+        "DoctorsBusy": 2.4828417035141053,
+        "GeneralNursesStaffed": 8,
+        "GeneralNursesBusy": 0.8295083393562603
+      },
+      {
+        "Hour": 17,
+        "CompletedWaits": 350,
+        "TotalWaitSeconds": 293690.51231200155,
+        "DoctorsStaffed": 8,
+        "DoctorsBusy": 3.646669236816571,
+        "GeneralNursesStaffed": 8,
+        "GeneralNursesBusy": 0.8719510422354498
+      },
+      {
+        "Hour": 18,
+        "CompletedWaits": 328,
+        "TotalWaitSeconds": 288782.0374109999,
+        "DoctorsStaffed": 8,
+        "DoctorsBusy": 3.808461413015869,
+        "GeneralNursesStaffed": 8,
+        "GeneralNursesBusy": 0.8563622900220463
+      },
+      {
+        "Hour": 19,
+        "CompletedWaits": 300,
+        "TotalWaitSeconds": 214070.72394100062,
+        "DoctorsStaffed": 8,
+        "DoctorsBusy": 3.5272599634920483,
+        "GeneralNursesStaffed": 7,
+        "GeneralNursesBusy": 0.8071699037389765
+      },
+      {
+        "Hour": 20,
+        "CompletedWaits": 182,
+        "TotalWaitSeconds": 121517.64197900271,
+        "DoctorsStaffed": 6.9999999999999725,
+        "DoctorsBusy": 2.913602901468249,
+        "GeneralNursesStaffed": 6.999999999999999,
+        "GeneralNursesBusy": 0.8591368795193999
+      },
+      {
+        "Hour": 21,
+        "CompletedWaits": 168,
+        "TotalWaitSeconds": 111635.09916699889,
+        "DoctorsStaffed": 6.999999999999968,
+        "DoctorsBusy": 2.1350636873941764,
+        "GeneralNursesStaffed": 5.999999999999998,
+        "GeneralNursesBusy": 0.7537688571781301
+      },
+      {
+        "Hour": 22,
+        "CompletedWaits": 172,
+        "TotalWaitSeconds": 111827.42535500336,
+        "DoctorsStaffed": 6.999999999999974,
+        "DoctorsBusy": 1.9374483681657846,
+        "GeneralNursesStaffed": 6.000000000000002,
+        "GeneralNursesBusy": 0.7347617357231037
+      },
+      {
+        "Hour": 23,
+        "CompletedWaits": 182,
+        "TotalWaitSeconds": 148019.73374399828,
+        "DoctorsStaffed": 4,
+        "DoctorsBusy": 1.941560886992943,
+        "GeneralNursesStaffed": 4,
+        "GeneralNursesBusy": 0.7847597563932985
+      }
+    ],
+    "Evening": {
+      "CompletedWaits": 978,
+      "MeanWaitMinutes": 13.57435708357195
+    },
+    "OtherHours": {
+      "CompletedWaits": 3934,
+      "MeanWaitMinutes": 12.455726648843399
+    },
+    "AllHours": {
+      "CompletedWaits": 4912,
+      "MeanWaitMinutes": 12.6784507052694
+    },
+    "ChartInterpretations": [
+      "Peak use for Doctors by shift occurs at 18:00\u201319:00, averaging 3.81 busy units. Arrivals in this hour averaged 14.67 min of wait across 328 observations.",
+      "Peak use for General nurses by shift occurs at 17:00\u201318:00, averaging 0.87 busy units. Arrivals in this hour averaged 13.99 min of wait across 350 observations.",
+      "The highest mean wait was 14.67 min for arrivals during 18:00\u201319:00."
+    ]
+  }
+}

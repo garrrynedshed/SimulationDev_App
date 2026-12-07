@@ -1,0 +1,5 @@
+# Resources tab in Simulation
+
+The customer asked for a separate resource tab next to Model and before Result details. Add **Resources** as the second tab of the existing Simulation workspace. It should list the model's actual resources, with names, always-available count and daily staffing when present. Selecting a resource should allow it to be edited with the existing resource properties and validation. Provide an obvious way to add a resource using the existing editor and show an actionable empty state. Maintain normal save, rename, undo and run locks. Existing Model and Result details behavior must work after inserting the tab.
+
+Own the Simulation view and any dedicated Resources view or targeted tests. Coordinate with the programmer editing the Animation workspace and with the designer on a compact native list and inspector. Do not edit Animation files, release directories in use, or project records. Verify the Year 5 ED resources and schedules in the tab. Report an isolated build or compatible source status so the PM can test the combined release.

@@ -1,0 +1,282 @@
+{
+  "ed-shifts-year-1.model": {
+    "year": 1,
+    "cohort_arrivals": 2100,
+    "clinical_cohort_days": 28,
+    "simulation_clock_start": "00:00",
+    "burn_in_days": 28,
+    "drain_days_no_arrivals": 7,
+    "doctor_shift_windows": [
+      "07:00-15:00",
+      "15:00-23:00",
+      "23:00-07:00"
+    ],
+    "doctor_posts": [
+      4,
+      5,
+      3
+    ],
+    "nurse_shift_windows": [
+      "07:00-19:00",
+      "09:00-21:00",
+      "11:00-23:00",
+      "15:00-03:00"
+    ],
+    "general_nurse_shift_additions": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "general_nurses_24h_base": 2,
+    "dedicated_triage_nurses": 2,
+    "p1_doctor_team": 2,
+    "exam_rooms": 5,
+    "ed_beds": 14,
+    "external_chairs": 10,
+    "internal_chairs": 50,
+    "footprint": null
+  },
+  "ed-shifts-year-2.model": {
+    "year": 2,
+    "cohort_arrivals": 2184,
+    "clinical_cohort_days": 28,
+    "simulation_clock_start": "00:00",
+    "burn_in_days": 28,
+    "drain_days_no_arrivals": 7,
+    "doctor_shift_windows": [
+      "07:00-15:00",
+      "15:00-23:00",
+      "23:00-07:00"
+    ],
+    "doctor_posts": [
+      4,
+      5,
+      3
+    ],
+    "nurse_shift_windows": [
+      "07:00-19:00",
+      "09:00-21:00",
+      "11:00-23:00",
+      "15:00-03:00"
+    ],
+    "general_nurse_shift_additions": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "general_nurses_24h_base": 2,
+    "dedicated_triage_nurses": 2,
+    "p1_doctor_team": 2,
+    "exam_rooms": 5,
+    "ed_beds": 14,
+    "external_chairs": 11,
+    "internal_chairs": 55,
+    "footprint": null
+  },
+  "ed-shifts-year-3.model": {
+    "year": 3,
+    "cohort_arrivals": 2271,
+    "clinical_cohort_days": 28,
+    "simulation_clock_start": "00:00",
+    "burn_in_days": 28,
+    "drain_days_no_arrivals": 7,
+    "doctor_shift_windows": [
+      "07:00-15:00",
+      "15:00-23:00",
+      "23:00-07:00"
+    ],
+    "doctor_posts": [
+      5,
+      6,
+      3
+    ],
+    "nurse_shift_windows": [
+      "07:00-19:00",
+      "09:00-21:00",
+      "11:00-23:00",
+      "15:00-03:00"
+    ],
+    "general_nurse_shift_additions": [
+      1,
+      1,
+      1,
+      2
+    ],
+    "general_nurses_24h_base": 2,
+    "dedicated_triage_nurses": 2,
+    "p1_doctor_team": 2,
+    "exam_rooms": 5,
+    "ed_beds": 15,
+    "external_chairs": 12,
+    "internal_chairs": 60,
+    "footprint": null
+  },
+  "ed-shifts-year-4.model": {
+    "year": 4,
+    "cohort_arrivals": 2362,
+    "clinical_cohort_days": 28,
+    "simulation_clock_start": "00:00",
+    "burn_in_days": 28,
+    "drain_days_no_arrivals": 7,
+    "doctor_shift_windows": [
+      "07:00-15:00",
+      "15:00-23:00",
+      "23:00-07:00"
+    ],
+    "doctor_posts": [
+      5,
+      6,
+      3
+    ],
+    "nurse_shift_windows": [
+      "07:00-19:00",
+      "09:00-21:00",
+      "11:00-23:00",
+      "15:00-03:00"
+    ],
+    "general_nurse_shift_additions": [
+      1,
+      1,
+      1,
+      2
+    ],
+    "general_nurses_24h_base": 2,
+    "dedicated_triage_nurses": 2,
+    "p1_doctor_team": 2,
+    "exam_rooms": 5,
+    "ed_beds": 15,
+    "external_chairs": 13,
+    "internal_chairs": 65,
+    "footprint": null
+  },
+  "ed-shifts-year-5.model": {
+    "year": 5,
+    "cohort_arrivals": 2456,
+    "clinical_cohort_days": 28,
+    "simulation_clock_start": "00:00",
+    "burn_in_days": 28,
+    "drain_days_no_arrivals": 7,
+    "doctor_shift_windows": [
+      "07:00-15:00",
+      "15:00-23:00",
+      "23:00-07:00"
+    ],
+    "doctor_posts": [
+      6,
+      7,
+      4
+    ],
+    "nurse_shift_windows": [
+      "07:00-19:00",
+      "09:00-21:00",
+      "11:00-23:00",
+      "15:00-03:00"
+    ],
+    "general_nurse_shift_additions": [
+      1,
+      1,
+      2,
+      2
+    ],
+    "general_nurses_24h_base": 2,
+    "dedicated_triage_nurses": 2,
+    "p1_doctor_team": 2,
+    "exam_rooms": 5,
+    "ed_beds": 16,
+    "external_chairs": 14,
+    "internal_chairs": 70,
+    "footprint": null
+  },
+  "ed-shifts-year-5-footprint.model": {
+    "year": 5,
+    "cohort_arrivals": 2456,
+    "clinical_cohort_days": 28,
+    "simulation_clock_start": "00:00",
+    "burn_in_days": 28,
+    "drain_days_no_arrivals": 7,
+    "doctor_shift_windows": [
+      "07:00-15:00",
+      "15:00-23:00",
+      "23:00-07:00"
+    ],
+    "doctor_posts": [
+      6,
+      7,
+      4
+    ],
+    "nurse_shift_windows": [
+      "07:00-19:00",
+      "09:00-21:00",
+      "11:00-23:00",
+      "15:00-03:00"
+    ],
+    "general_nurse_shift_additions": [
+      1,
+      1,
+      2,
+      2
+    ],
+    "general_nurses_24h_base": 2,
+    "dedicated_triage_nurses": 2,
+    "p1_doctor_team": 2,
+    "exam_rooms": 5,
+    "ed_beds": 16,
+    "external_chairs": 9,
+    "internal_chairs": 37,
+    "footprint": {
+      "external_net_sqft": 180,
+      "internal_net_sqft": 740,
+      "chair_module_sqft": 20,
+      "person_factor_sqft": 15,
+      "external_reserved_people": 3,
+      "internal_reserved_people": 12
+    }
+  },
+  "ed-shifts-year-5-seating-stress.model": {
+    "year": 5,
+    "cohort_arrivals": 2456,
+    "clinical_cohort_days": 28,
+    "simulation_clock_start": "00:00",
+    "burn_in_days": 28,
+    "drain_days_no_arrivals": 7,
+    "doctor_shift_windows": [
+      "07:00-15:00",
+      "15:00-23:00",
+      "23:00-07:00"
+    ],
+    "doctor_posts": [
+      6,
+      7,
+      4
+    ],
+    "nurse_shift_windows": [
+      "07:00-19:00",
+      "09:00-21:00",
+      "11:00-23:00",
+      "15:00-03:00"
+    ],
+    "general_nurse_shift_additions": [
+      1,
+      1,
+      2,
+      2
+    ],
+    "general_nurses_24h_base": 2,
+    "dedicated_triage_nurses": 2,
+    "p1_doctor_team": 2,
+    "exam_rooms": 5,
+    "ed_beds": 16,
+    "external_chairs": 3,
+    "internal_chairs": 5,
+    "footprint": {
+      "external_net_sqft": 100,
+      "internal_net_sqft": 255,
+      "chair_module_sqft": 20,
+      "person_factor_sqft": 15,
+      "external_reserved_people": 3,
+      "internal_reserved_people": 12
+    }
+  }
+}

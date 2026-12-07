@@ -114,6 +114,7 @@ try
     }
 }
 finally { temp.Delete(true); }
+SavedDistributionChecks.Run(original, source, process, Check, doc => Observe(doc));
 Console.WriteLine($"All {checks} fit checks passed.");
 
 internal sealed class Trace : ISimulationListener

@@ -51,6 +51,9 @@ internal sealed class AnalysisWindow : Window
         });
         DockPanel.SetDock(browse, Dock.Left);
         fileRow.Children.Add(browse);
+        var catalog = Ui.Button("Saved distributions…", () => DistributionCatalog.Open(this, workspace));
+        DockPanel.SetDock(catalog, Dock.Right);
+        fileRow.Children.Add(catalog.With(new(8, 0, 0, 0)));
         Files.Margin = new Thickness(12, 0, 0, 0);
         Files.ToolTip = "Existing CSV outputs configured in the current model";
         Files.DropDownOpened += (_, _) => RefreshOutputs();
@@ -97,8 +100,7 @@ internal sealed class AnalysisWindow : Window
     internal void RefreshOutputs()
     {
         var files = new List<Output>();
-        string dir = workspace.FilePath == null ? Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments) :
-            Path.GetDirectoryName(Path.GetFullPath(workspace.FilePath))!;
+        string dir = workspace.CsvDirectory;
         foreach (var block in workspace.Doc.Elements.Where(e => e.Type == "collection"))
         {
             string file = block.Choice("csvFile").Trim();

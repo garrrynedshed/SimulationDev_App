@@ -11,6 +11,8 @@ public sealed partial class Editor
     private string? mergeKey;
 
     public ModelDoc Doc { get; private set; } = new();
+    /// Identifies the open model for unsaved editor drafts. Ordinary edits, undo, and redo preserve it.
+    public long LoadRevision { get; private set; }
     public bool CanUndo => undo.Count > 0;
     public bool CanRedo => redo.Count > 0;
     public bool CanUndoAnimation => NextIsAnimation(undo);
@@ -25,6 +27,7 @@ public sealed partial class Editor
         redo.Clear();
         mergeKey = null;
         Doc = doc;
+        LoadRevision++;
         Changed?.Invoke();
     }
 
@@ -74,13 +77,15 @@ public sealed partial class Editor
         {
             To = [.. t.Exits.Select(_ => (string?)null)],
             // Numbers start blank, so that nothing can be mistaken for a real value.
-            Values = t.Fields.ToImmutableDictionary(f => f.Key, f => f.Kind == FieldKind.Choice ? Value.Choice(f.Options[0].Code) : Value.Blank with { Unit = f.DefaultUnit })
+            Values = t.Fields.ToImmutableDictionary(f => f.Key, f => f.MissingValue ??
+                (f.Kind == FieldKind.Choice ? Value.Choice(f.Options[0].Code) : Value.Blank with { Unit = f.DefaultUnit }))
         };
     }
 
     public string? Add(string type, double x, double y)
     {
         if (Locked) return null;
+        if (type == ElementTypes.ShiftClock && Doc.Elements.Find(e => e.Type == type) is { } clock) return clock.Id;
         var e = New(type, x, y);
         Set(Doc with { Elements = Doc.Elements.Add(e) });
         return e.Id;

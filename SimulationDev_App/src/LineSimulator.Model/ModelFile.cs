@@ -25,10 +25,14 @@ public static class ModelFile
             ["version"] = Version,
             ["simulation"] = new JsonObject
             {
-                ["run"] = new JsonObject(ElementTypes.SettingsFields.Select(f => KeyValuePair.Create(f.Key, WriteValue(f, doc.Settings[f.Key])))) { ["seed"] = doc.Seed },
+                ["run"] = new JsonObject(ElementTypes.SettingsFields.Where(f => f.MissingValue == null ||
+                    doc.Settings.GetValueOrDefault(f.Key,f.MissingValue.Value) != f.MissingValue.Value)
+                    .Select(f => KeyValuePair.Create(f.Key, WriteValue(f, doc.Settings[f.Key])))) { ["seed"] = doc.Seed },
                 ["elements"] = new JsonArray([.. doc.Elements.Select(WriteElement)])
             }
         };
+        if (doc.ShiftSets.Count > 0) root["simulation"]!["shiftSets"] = ShiftSet.Write(doc.ShiftSets);
+        if (!doc.Distributions.IsEmpty) root["simulation"]!["distributions"] = SavedDistributions.Write(doc.Distributions);
         var canvas = new JsonObject();
         foreach (var e in doc.Elements.Where(e => e.Layout != BlockLayout.Default))
             canvas[e.Id] = new JsonObject { ["autoFit"] = e.Layout.AutoFit, ["width"] = e.Layout.Width, ["height"] = e.Layout.Height };
@@ -41,7 +45,9 @@ public static class ModelFile
     {
         var o = new JsonObject { ["id"] = e.Id, ["type"] = e.Type, ["name"] = e.Name, ["x"] = e.X, ["y"] = e.Y };
         if (e.Type == ElementTypes.Station) { o["breakdowns"] = e.Breakdowns; o["changeovers"] = e.Changeovers; }
-        o["values"] = new JsonObject(e.Kind.Fields.Select(f => KeyValuePair.Create(f.Key, WriteValue(f, e[f.Key]))));
+        o["values"] = new JsonObject(e.Kind.Fields.Where(f =>
+            f.Key is not ("staffingSchedule" or "shiftSet" or "shiftMember" or "hourStart" or "hourEnd" or SavedDistributions.Field) || !e[f.Key].IsBlank)
+            .Select(f => KeyValuePair.Create(f.Key, WriteValue(f, e[f.Key]))));
         o["to"] = new JsonArray([.. e.To.Select(t => (JsonNode?)t)]);
         return o;
     }
@@ -64,14 +70,17 @@ public static class ModelFile
             if (version < 1) throw Damaged("file version");
             Only(root, "format", "version", "simulation", "animation", "canvas");
             var simulation = root["simulation"]!.AsObject();
-            Only(simulation, "run", "elements");
+            Only(simulation, "run", "elements", "shiftSets", "distributions");
             var run = simulation["run"]!.AsObject();
             Only(run, [.. ElementTypes.SettingsFields.Select(f => f.Key), "seed"]);
             var doc = new ModelDoc
             {
                 Seed = (int)run["seed"]!,
+                ShiftSets = simulation.TryGetPropertyValue("shiftSets", out var sets) ? ShiftSet.Read(sets) : [],
+                Distributions = SavedDistributions.Read(simulation["distributions"]),
                 Animation = root["animation"]?.ToJsonString(),
-                Settings = ElementTypes.SettingsFields.ToImmutableDictionary(f => f.Key, f => ReadValue(f, run[f.Key])),
+                    Settings = ElementTypes.SettingsFields.ToImmutableDictionary(f => f.Key, f => run.ContainsKey(f.Key)
+                        ? ReadValue(f,run[f.Key]) : f.MissingValue ?? ReadValue(f,null)),
                 Elements = [.. simulation["elements"]!.AsArray().Select(e => ReadElement(e!.AsObject()))]
             };
             if (doc.Elements.DistinctBy(e => e.Id).Count() != doc.Elements.Count) throw Damaged("two elements have the same id");
@@ -123,12 +132,12 @@ public static class ModelFile
         {
             Breakdowns = station && (bool)o["breakdowns"]!,
             Changeovers = station && (bool)o["changeovers"]!,
-            Values = kind.Fields.ToImmutableDictionary(f => f.Key, f => values.ContainsKey(f.Key) ? ReadValue(f, values[f.Key]) : f.Key switch
+            Values = kind.Fields.ToImmutableDictionary(f => f.Key, f => values.ContainsKey(f.Key) ? ReadValue(f, values[f.Key]) : f.MissingValue ?? (f.Key switch
             {
                 "firstArrival" or "resourceMode" => Value.Choice(f.Options[0].Code),
                 "resourceMembers" => Value.Blank,
                 _ => throw Damaged($"no \"{f.Key}\"")
-            }),
+            })),
             To = [.. to.Select(t => (string?)t)]
         };
     }
@@ -146,7 +155,7 @@ public static class ModelFile
         }
         if (n == null) return new(null, "", unit);
         bool isText = n.GetValueKind() == JsonValueKind.String;
-        if (f.Kind is FieldKind.Choice or FieldKind.Reference && !isText) throw Damaged(f.Key);
+        if (f.Kind is FieldKind.Choice or FieldKind.Reference or FieldKind.Distribution && !isText) throw Damaged(f.Key);
         return isText ? new(null, (string)n!, unit) : new((double)n, "", unit);
     }
 

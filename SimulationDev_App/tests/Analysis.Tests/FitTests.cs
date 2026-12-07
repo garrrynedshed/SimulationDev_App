@@ -1,7 +1,9 @@
 using System.IO;
 using System.Globalization;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Threading;
 using LineSimulator.App;
 using LineSimulator.Model;
 
@@ -143,11 +145,43 @@ internal static class FitTests
         Target("process");
         ClickApply();
         Check(ws.Doc.Find("e3")!.Choice("work") == "120", "Minutes converted to seconds");
+        SaveFit("Recorded minutes");
+        var minutes = ws.Doc.Distributions.Single();
+        Check(minutes.Seconds.Single() == 120, "Catalog stores minutes in seconds");
         window.Column.SelectedIndex = 4;
         Target("process");
         Check(panel.Units.IsEnabled && !panel.Apply.IsEnabled, "Unknown units need explicit assignment");
         panel.Units.SelectedItem = "ms";
         Check(panel.Apply.IsEnabled, "Explicit unit");
+        SaveFit("Recorded milliseconds");
+        Check(ws.Doc.Distributions.Length == 2 && Math.Abs(ws.Doc.Distributions[1].Seconds.Single() - .0015) < 1e-15,
+            "Independent millisecond fit in catalog");
+        var view = new SimulationView(ws);
+        view.Select("e1");
+        Select(view.Properties.Input("arrivals"), "Saved distribution");
+        Select(view.Properties.Input("distributionId"), "Recorded minutes");
+        view.Select("e3");
+        Select(view.Properties.Input("workVaries"), "Saved distribution");
+        Select(view.Properties.Input("distributionId"), "Recorded milliseconds");
+        Check(ws.Doc.Find("e1")!.Choice("distributionId") == minutes.Id && ws.Doc.Find("e3")!.Choice("distributionId") == ws.Doc.Distributions[1].Id,
+            "Create and Process pick saved fits by ID");
+        Dispatcher.CurrentDispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () =>
+        {
+            var catalog = Application.Current.Windows.OfType<Window>().Single(item => item.Title == "Saved distributions");
+            Click(FindButton(catalog, "Delete"));
+            Check(Descendants(catalog).OfType<TextBlock>().Any(text => text.Text.Contains("used by Demand")), "Referenced deletion reports the Create block");
+            Dispatcher.CurrentDispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () =>
+            {
+                var dialog = Application.Current.Windows.OfType<Window>().Single(item => item.Title == "Rename distribution");
+                Field(dialog, "Distribution name").Text = "Renamed minutes";
+                Click(FindButton(dialog, "Rename"));
+            });
+            Click(FindButton(catalog, "Rename…"));
+            Click(FindButton(catalog, "Close"));
+        });
+        Click(FindButton(window, "Saved distributions…"));
+        Check(ws.Doc.Distributions[0].Name == "Renamed minutes" && ws.Doc.Find("e1")!.Choice("distributionId") == minutes.Id,
+            "Renaming a referenced saved fit preserves its ID");
         window.Column.SelectedIndex = 5;
         Check(!panel.Apply.IsEnabled && panel.Families.Items.IsEmpty, "Negative durations");
         window.Column.SelectedIndex = 6;
@@ -157,6 +191,70 @@ internal static class FitTests
         Check(ReferenceEquals(ws.Doc, beforeZero) && panel.Status.Text.Contains("microsecond"), "Zero Create rejected visibly");
         ws.New();
         Check(!panel.Apply.IsEnabled && panel.Targets.Items.IsEmpty, "Stale target after New");
+        var sets = Descendants(view).OfType<ShiftSetsPanel>().Single();
+        Click(FindButton(sets, "New shift set"));
+        Field(sets, "Shift set name").Text = "Discard on New";
+        ws.New();
+        Check(Field(sets, "Shift set name").Text == "", "A new model clears a pending shift draft even with an empty catalog");
+        Click(FindButton(sets, "New shift set"));
+        Field(sets, "Shift set name").Text = "Clinical shifts";
+        Field(sets, "Shift name").Text = "Day";
+        Field(sets, "Start time").Text = "06:00";
+        Field(sets, "End time").Text = "22:00";
+        Click(FindButton(sets, "Add shift"));
+        Field(sets, "Shift name", 1).Text = "Overnight";
+        Field(sets, "Start time", 1).Text = "21:00";
+        Field(sets, "End time", 1).Text = "06:00";
+        Click(FindButton(sets, "Save shift set"));
+        Check(ws.Doc.ShiftSets.Count == 0 && Descendants(sets).OfType<TextBlock>().Any(text => text.Text.Contains("overlap")) &&
+            Field(sets, "Shift name", 1).Text == "Overnight", "Invalid shift rows stay editable with overlap feedback");
+        Field(sets, "Start time", 1).Text = "22:00";
+        Click(FindButton(sets, "Save shift set"));
+        var shiftSet = ws.Doc.ShiftSets.Single();
+        view.AddFromToolbox(ElementTypes.ShiftClock);
+        string clockId = view.Selected!;
+        Select(view.Properties.Input("shiftSet"), "Clinical shifts");
+        view.AddFromToolbox(ElementTypes.Decide);
+        string decisionId = view.Selected!;
+        Select(view.Properties.Input("decideMode"), "Current shift");
+        Select(view.Properties.Input("shiftMember"), "Overnight");
+        Check(ws.Doc.Find(clockId)!.Choice("shiftSet") == shiftSet.Id && ws.Doc.Find(clockId)!.To.Length == 0 &&
+            ws.Doc.Find(decisionId)!.Choice("shiftMember") == shiftSet.Members[1].Id, "Portless clock and shift Decide use model IDs");
+        Select(view.Properties.Input("decideMode"), "Clock hour range");
+        ((TextBox)view.Properties.Input("hourStart")!).Text = "22";
+        ((TextBox)view.Properties.Input("hourEnd")!).Text = "6";
+        Check(ws.Doc.Find(decisionId)!["hourStart"].Number == 22 && ws.Doc.Find(decisionId)!["hourEnd"].Number == 6, "Hour Decide wraps overnight");
+        ws.New();
+        Console.WriteLine("WPF catalog saves minute and millisecond fits, block pickers retain IDs, and Shift Sets preserve an invalid draft for correction.");
         Console.WriteLine("WPF fit ranking, parameter edits, unit conversion, explicit Apply to both targets, errors, undo, save/reopen and worker sampling passed.");
+
+        void SaveFit(string name)
+        {
+            Check(panel.SaveFit.IsEnabled, "Save to model needs valid parameters and units");
+            Dispatcher.CurrentDispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () =>
+            {
+                var dialog = Application.Current.Windows.OfType<Window>().Single(item => item.Title == "Save fit to model");
+                Field(dialog, "Distribution name").Text = name;
+                Click(FindButton(dialog, "Save fit"));
+            });
+            Click(panel.SaveFit);
+        }
     }
+
+    private static void Select(Control? control, string label)
+    {
+        var picker = (ComboBox)control!;
+        picker.SelectedItem = picker.Items.Cast<object>().Single(item => item.ToString() == label);
+    }
+
+    private static TextBox Field(DependencyObject parent, string label, int occurrence = 0) =>
+        Descendants(parent).OfType<TextBox>().Where(box => AutomationProperties.GetName(box) == label).ElementAt(occurrence);
+
+    private static Button FindButton(DependencyObject parent, string caption) =>
+        Descendants(parent).OfType<Button>().Single(button => button.Content as string == caption);
+
+    private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+    private static IEnumerable<DependencyObject> Descendants(DependencyObject parent) => LogicalTreeHelper.GetChildren(parent)
+        .OfType<DependencyObject>().SelectMany(child => new[] { child }.Concat(Descendants(child)));
 }

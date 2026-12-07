@@ -67,6 +67,7 @@ internal sealed partial class AnimationWorkspace : UserControl, IDisposable
             else host(AnimationMode.Split,new[]{Dock.Right,Dock.Left,Dock.Bottom,Dock.Top}[i-2]);
         };
         head.Children.Add(views);
+        InstallAreaZoom(head);
 
         NameControl(objects,"Animation objects and unplaced elements");
         objects.SelectionChanged += (_,_) =>
@@ -79,9 +80,9 @@ internal sealed partial class AnimationWorkspace : UserControl, IDisposable
         NameControl(x,"Horizontal position percent");
         NameControl(y,"Vertical position percent");
         NameControl(label,"Artwork label");
-        Add(editing,Ui.Say("Object"),objects,Ui.Say("X %"),x,Ui.Say("Y %"),y,Button("Place / move",Place),
+        Add(editing,Ui.Say("Object"),objects,Ui.Say("X %"),x,Ui.Say("Y %"),y,Button("Place / move",Place),Button("Toggle compact anchor",ToggleAnchor),
             Ui.Say("Symbol"),symbols,Ui.Say("Label"),label,Button("Add artwork",AddArtwork),Button("Add image…",() => ImportImage(false)),
-            Button("Floor plan…",() => ImportImage(true)),Button("Clear floor",() => Save(scene with { FloorPlan = null })),
+            Button("Remove reference",() => Save(scene with { FloorPlan = null })),
             Button("Draw path",() => { CancelFloorTool(); drawing = true; points.Clear(); status.Text = "Click path vertices, or enter X and Y and choose Add point."; Render(); }),
             Button("Add point",() => { if (drawing && Coordinates() is {} p) AddPoint(p); }),
             Button("Finish path",FinishPath),Button("Cancel path",CancelPath),Button("Remove",Remove));
@@ -103,6 +104,8 @@ internal sealed partial class AnimationWorkspace : UserControl, IDisposable
         Add(transport,play,pause,step,speed,seek,clock);
         var bottom = new StackPanel();
         bottom.Children.Add(BuildMotionTools());
+        bottom.Children.Add(BuildLayoutStudyTools());
+        bottom.Children.Add(BuildAlternativesTools());
         bottom.Children.Add(new Expander { Header = "Layout tools", IsExpanded = true, Content = new ScrollViewer
             { Content = editing, MaxHeight = 155, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled } });
         bottom.Children.Add(transport);
@@ -113,7 +116,9 @@ internal sealed partial class AnimationWorkspace : UserControl, IDisposable
         var floorEditor = BuildFloorEditor();
         DockPanel.SetDock(floorEditor,Dock.Top); frame.Children.Add(floorEditor);
         InstallToolbox(frame);
-        frame.Children.Add(canvas); Content = frame;
+        var viewport = new Grid { ClipToBounds = true };
+        viewport.Children.Add(canvas);
+        frame.Children.Add(viewport); Content = frame;
 
         canvas.Pick += p => { SetPosition(p); if (drawing) AddPoint(p); };
         canvas.MoveItem += (id,p) => { Select(id); SetPosition(p); Place(); };
@@ -163,6 +168,7 @@ internal sealed partial class AnimationWorkspace : UserControl, IDisposable
             catch (Exception ex) when (ex is JsonException or InvalidDataException or NotSupportedException)
             { scene = new(); readonlyLayout = true; status.Text = ex.Message; }
         }
+        RefreshStudyContext();
         if (modelChanged || sceneChanged)
         {
             var choices = doc.Elements.Select(e => new Choice(e.Id,e.DisplayName +
@@ -177,6 +183,7 @@ internal sealed partial class AnimationWorkspace : UserControl, IDisposable
             RefreshMotionTools();
             RefreshFloorControls();
             Render();
+            RefreshAreaZoom();
         }
         RefreshEditingAvailability();
         RefreshToolbox(modelChanged || sceneChanged,modelChanged);
@@ -246,6 +253,16 @@ internal sealed partial class AnimationWorkspace : UserControl, IDisposable
         selected = NewId();
         Save(scene.Put(new(selected,label.Text.Trim() is {Length:>0} name ? name : symbol,symbol,p)));
     }
+    private void ToggleAnchor()
+    {
+        if (scene.Items.FirstOrDefault(i => i.Id == selected && i.ElementId != null) is not {} item)
+        { status.Text = "Place a model element before toggling its compact anchor."; return; }
+        var position = canvas.AnchorTogglePosition(item);
+        Save(scene.Put(item with { Position = position, AnchorOnly = !item.AnchorOnly }));
+        SetPosition(position);
+        status.Text = item.AnchorOnly ? "Full object card shown." : "Compact anchor shown at its path coordinate.";
+    }
+
     private void ImportImage(bool floor)
     {
         var dialog = new OpenFileDialog { Filter = "Floor plans and artwork (*.png;*.jpg;*.jpeg)|*.png;*.jpg;*.jpeg" };
@@ -386,6 +403,7 @@ internal sealed partial class AnimationWorkspace : UserControl, IDisposable
     }
     public void Dispose()
     {
+        studySearch?.Cancel();
         disposed = true; Pause(); workspace.Changed -= Refresh;
     }
 }

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using System.Text.Json;
 
 namespace LineSimulator.Model;
 
@@ -19,7 +20,8 @@ public sealed class Structure
 
     public Structure(ModelDoc doc)
     {
-        IEnumerable<string?> Next(Element e) => e.To.Concat(e.ShownFields.Where(f => f.Kind == FieldKind.Reference).Select(f => doc.Find(e[f.Key].Text)?.Id)).Concat(e.Cyclic ? e.MemberIds : []);
+        IEnumerable<string?> Next(Element e) => e.To.Concat(e.ShownFields.Where(f => f.Kind == FieldKind.Reference)
+            .Select(f => doc.Find(e[f.Key].Text)?.Id)).Concat(e.Cyclic ? e.MemberIds : []).Concat(ResourceFields.AdditionalIds(e));
 
         // Counting what leads to each element tells apart models whose Creates look alike from where they stand.
         var leadIn = doc.Elements.SelectMany(Next).OfType<string>().CountBy(id => id).ToDictionary();
@@ -37,7 +39,14 @@ public sealed class Structure
                 order.Add(e);
                 if (t.From != null) cameFrom.TryAdd(e.Id, t.From);
                 text.Append('(').Append(e.Type).Append(e.Breakdowns ? "+b" : "").Append(e.Changeovers ? "+c" : "").Append('<').Append(leadIn.GetValueOrDefault(e.Id));
-                foreach (var f in e.ShownFields.Where(f => f.Kind != FieldKind.Reference)) text.Append('|').Append(Text(f, e[f.Key]));
+                var timing = SavedDistributions.ForSignature(doc, e);
+                foreach (var f in timing.ShownFields.Where(f => f.Kind != FieldKind.Reference && !LegacyDefault(timing, f)))
+                    text.Append('|').Append(f.Key switch
+                    {
+                        "additionalResources" => ResourceFields.AdditionalUnitSignature(e),
+                        "shiftMember" => "clock shift",
+                        _ => Text(f, timing[f.Key])
+                    });
                 text.Append(')');
                 // Pushed in reverse, so that the first exit is followed first.
                 foreach (string? id in Enumerable.Reverse(Next(e).ToList())) todo.Push((doc.Find(id), e.Id));
@@ -69,20 +78,43 @@ public sealed class Structure
         else creates = creates.OrderBy(e => Walk(e, []), StringComparer.Ordinal).ToList();
         cameFrom.Clear();
         foreach (var create in creates) signature.Append(Walk(create, order));
-        foreach (var f in ElementTypes.SettingsFields) signature.Append('|').Append(Text(f, doc.Settings[f.Key]));
+        // Standalone resources also have scheduled capacity and measurable idle time.
+        foreach (var resource in doc.Elements.Where(e => e.Type == ElementTypes.Resource && !order.Contains(e))
+                     .OrderBy(e => Walk(e, []), StringComparer.Ordinal))
+            signature.Append(Walk(resource, order));
+        foreach (var f in ElementTypes.SettingsFields)
+        {
+            var value = doc.Settings.GetValueOrDefault(f.Key,f.MissingValue ?? Value.Blank);
+            if (f.MissingValue != value) signature.Append('|').Append(Text(f,value));
+        }
         // A qualified formula reference can bind differently after an element is renamed.
         // Include the resolved target in the signature, including for names not reached from a Create.
         foreach (var e in order)
         {
             string formula = e.Type == ElementTypes.Assign ? e.Choice("lines")
+                : e.Type == ElementTypes.Decide && e.Choice("decideMode") == "formula" ? e.Choice("condition")
                 : e.Choice("cycleVaries") == "formula" ? e.Choice("cycle")
                 : e.Choice("workVaries") == "formula" ? e.Choice("work") : "";
-            foreach (System.Text.RegularExpressions.Match reference in System.Text.RegularExpressions.Regex.Matches(formula, @"\b([a-zA-Z_][a-zA-Z0-9_]*)\.(?:state|count)\b",System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+            formula += "\n" + e.Choice("priority");
+            foreach (System.Text.RegularExpressions.Match reference in System.Text.RegularExpressions.Regex.Matches(formula, @"\b([a-zA-Z_][a-zA-Z0-9_]*)\.(?:state|count|busy|capacity)\b",System.Text.RegularExpressions.RegexOptions.IgnoreCase))
             {
                 string name = reference.Groups[1].Value;
                 var target = doc.Find(name) ?? doc.Elements.FirstOrDefault(item => item.Name.Equals(name,StringComparison.OrdinalIgnoreCase));
                 signature.Append('|').Append(target == null ? -1 : order.IndexOf(target));
             }
+            if (e.Type == CollectionBlock.Key) formula += "\n" + e.Choice("columns");
+            foreach (System.Text.RegularExpressions.Match reference in ResourceUtilization.Reference.Matches(formula))
+            {
+                var target = ResourceUtilization.Find(doc, reference.Groups[1].Value.Replace("\"\"", "\""));
+                signature.Append("|util:").Append(target == null ? -1 : order.IndexOf(target));
+            }
+        }
+        if (ShiftSet.Active(doc) is { } shiftSet && !shiftSet.Members.IsDefault)
+        {
+            var members = shiftSet.Members.OrderBy(member => member.StartMinute).ThenBy(member => member.EndMinute).ToArray();
+            signature.Append("|shiftClock:").Append(JsonSerializer.Serialize(members.Select(member => new { member.Name, member.StartMinute, member.EndMinute })));
+            foreach (var decide in order.Where(e => e.Type == ElementTypes.Decide && e.Choice("decideMode") == "shift"))
+                signature.Append('|').Append(Array.FindIndex(members, member => member.Id == decide.Choice("shiftMember")));
         }
         Signature = signature.Append('|').Append(doc.Seed).ToString();
         InOrder = order;
@@ -98,6 +130,9 @@ public sealed class Structure
 
     private static string Text(Field f, Value v) => v.Number is not { } n ? "?" + v.Text
         : (f.Kind == FieldKind.Time ? n * ElementTypes.SecondsPerUnit[v.Unit] : n).ToString("R", CultureInfo.InvariantCulture);
+
+    private static bool LegacyDefault(Element element, Field field) =>
+        field.MissingValue is {} value && (element[field.Key] == value || !element.Values.ContainsKey(field.Key));
 
     /// True if parts pass "before" on their first way to "element", so that a move from "element" to "before" goes back.
     public bool IsBefore(Element before, Element element)

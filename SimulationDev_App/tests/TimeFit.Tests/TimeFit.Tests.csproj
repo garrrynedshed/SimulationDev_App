@@ -8,6 +8,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/LineSimulator.Model/LineSimulator.Model.csproj" />
+    <ProjectReference Include="../../src/LineSimulator.Worker/LineSimulator.Worker.csproj" />
     <None Include="../../samples/distribution-fit.model" Link="distribution-fit.model" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

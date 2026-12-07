@@ -14,15 +14,32 @@ internal sealed partial class AnimationCanvas
     private Image? floorReference;
     private static readonly Brush AreaFill = Ui.Brush("#466C9DCE");
     private static readonly Brush WallStroke = Ui.Brush("#344357");
+    private static readonly Brush SnapGridStroke = Ui.Brush("#5576A4B8");
+    private FloorArea? focusedArea;
+
+    internal void FocusArea(FloorArea? area)
+    {
+        if (focusedArea == area) return;
+        focusedArea = area;
+        Draw();
+    }
 
     internal Rect PlanBounds
     {
         get
         {
             double width = Math.Max(1, ActualWidth), height = Math.Max(1, ActualHeight);
-            if ((draftAspect ?? layout.PlanAspectRatio) is not {} aspect) return new(0, 0, width, height);
+            double aspect = draftAspect ?? layout.PlanAspectRatio ?? studyAspect ?? width / height;
             double planWidth = Math.Min(width, height * aspect), planHeight = Math.Min(height, width / aspect);
-            return new((width - planWidth) / 2, (height - planHeight) / 2, planWidth, planHeight);
+            if (focusedArea is not {} area)
+                return new((width - planWidth) / 2, (height - planHeight) / 2, planWidth, planHeight);
+            double areaWidth = Math.Abs(area.Second.X - area.First.X) * planWidth / 100;
+            double areaHeight = Math.Abs(area.Second.Y - area.First.Y) * planHeight / 100;
+            double scale = Math.Clamp(.9 * Math.Min(width / Math.Max(1, areaWidth), height / Math.Max(1, areaHeight)), 1, 12);
+            planWidth *= scale;
+            planHeight *= scale;
+            return new(width / 2 - (area.First.X + area.Second.X) * planWidth / 200,
+                height / 2 - (area.First.Y + area.Second.Y) * planHeight / 200, planWidth, planHeight);
         }
     }
 
@@ -80,6 +97,7 @@ internal sealed partial class AnimationCanvas
             Children.Add(picture);
             floorReference = picture;
         }
+        if (layout.SnapGrid) DrawSnapGrid();
         foreach (var area in layout.Areas)
         {
             var a = FloorPoint(area.First);
@@ -100,6 +118,43 @@ internal sealed partial class AnimationCanvas
             Children.Add(box);
         }
         foreach (var wall in layout.Walls) DrawWall(wall, bounds.Width);
+        DrawShapeHandles();
+    }
+
+    private void DrawSnapGrid()
+    {
+        var grid = new StreamGeometry();
+        using (var pen = grid.Open())
+        {
+            for (double tick = AnimationWorkspace.FloorGridInterval; tick < 100; tick += AnimationWorkspace.FloorGridInterval)
+            {
+                pen.BeginFigure(FloorPoint(new(tick,0)),false,false);
+                pen.LineTo(FloorPoint(new(tick,100)),true,false);
+                pen.BeginFigure(FloorPoint(new(0,tick)),false,false);
+                pen.LineTo(FloorPoint(new(100,tick)),true,false);
+            }
+        }
+        grid.Freeze();
+        Children.Add(new System.Windows.Shapes.Path { Data = grid, Stroke = SnapGridStroke, StrokeThickness = 1, IsHitTestVisible = false });
+    }
+
+    private void DrawShapeHandles()
+    {
+        AnimationPoint[] handles = [];
+        if (layout.Areas.FirstOrDefault(a=>a.Id==planSelection) is {} area)
+            handles = [area.First,area.Second,new(area.First.X,area.Second.Y),new(area.Second.X,area.First.Y)];
+        else if (layout.Walls.FirstOrDefault(w=>w.Id==planSelection) is {} wall)
+            handles = [wall.Start,wall.End];
+        else if (layout.Openings.FirstOrDefault(o=>o.Id==planSelection) is {} opening &&
+            layout.Walls.FirstOrDefault(w=>w.Id==opening.WallId) is {} host)
+            handles = [new(host.Start.X+(host.End.X-host.Start.X)*opening.Position,host.Start.Y+(host.End.Y-host.Start.Y)*opening.Position)];
+        foreach (var point in handles)
+        {
+            var pixel = FloorPoint(point);
+            var handle = new Ellipse { Width = 8, Height = 8, Fill = Ui.White, Stroke = Ui.Action, StrokeThickness = 2, IsHitTestVisible = false };
+            SetLeft(handle,pixel.X-4); SetTop(handle,pixel.Y-4);
+            Children.Add(handle);
+        }
     }
 
     private void DrawWall(FloorWall wall, double planWidth)

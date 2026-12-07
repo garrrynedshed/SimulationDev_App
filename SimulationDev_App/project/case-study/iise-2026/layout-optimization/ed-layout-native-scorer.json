@@ -1,0 +1,227 @@
+{
+  "studySha256": "fb6cee3228f2e8a223b4c9f7a5d450c7497db9e805d238ed42808c6f2772e849",
+  "Source": "Study aspect ratio, normalized width 100",
+  "CostUnit": "trip\u00B7plan-units",
+  "ProvedOptimal": true,
+  "Explored": 19,
+  "Limit": 100000,
+  "currentCost": 456234.156061647,
+  "proposedCost": 430938.596027564,
+  "assignment": {
+    "walk_entry": "walk_entry_current",
+    "external_wait": "external_wait_current",
+    "triage": "triage_current",
+    "approach": "approach_current",
+    "dock": "dock_current",
+    "resuscitation": "resuscitation_current",
+    "urgent": "urgent_current",
+    "boarding": "boarding_current",
+    "xray": "xray_current",
+    "public_exit": "public_exit_current",
+    "ward_exit": "ward_exit_current",
+    "internal_wait": "wait_northeast",
+    "exam": "exam_southwest"
+  },
+  "directedFlowContributions": [
+    {
+      "From": "Internal seating module",
+      "To": "Pooled examination module",
+      "Trips": 4368,
+      "CurrentDistance": 30.880374665,
+      "ProposedDistance": 26.138447814,
+      "CurrentCost": 134885.476536720,
+      "ProposedCost": 114172.740051552,
+      "Reduction": 20712.736485168
+    },
+    {
+      "From": "Pooled examination module",
+      "To": "Public discharge exit",
+      "Trips": 2093,
+      "CurrentDistance": 39.169134701,
+      "ProposedDistance": 39.969313113,
+      "CurrentCost": 81980.998929193,
+      "ProposedCost": 83655.772345509,
+      "Reduction": -1674.773416316
+    },
+    {
+      "From": "Pooled examination module",
+      "To": "Internal seating module",
+      "Trips": 1619,
+      "CurrentDistance": 30.880374665,
+      "ProposedDistance": 26.138447814,
+      "CurrentCost": 49995.326582635,
+      "ProposedCost": 42318.147010866,
+      "Reduction": 7677.179571769
+    },
+    {
+      "From": "Triage suite",
+      "To": "Internal seating module",
+      "Trips": 2101,
+      "CurrentDistance": 20.997948260,
+      "ProposedDistance": 22.456199822,
+      "CurrentCost": 44116.689294260,
+      "ProposedCost": 47180.475826022,
+      "Reduction": -3063.786531762
+    },
+    {
+      "From": "External waiting",
+      "To": "Triage suite",
+      "Trips": 2200,
+      "CurrentDistance": 14.879661017,
+      "ProposedDistance": 14.879661017,
+      "CurrentCost": 32735.254237400,
+      "ProposedCost": 32735.254237400,
+      "Reduction": 0.000000000
+    },
+    {
+      "From": "Public entry",
+      "To": "External waiting",
+      "Trips": 2200,
+      "CurrentDistance": 13.267975022,
+      "ProposedDistance": 13.267975022,
+      "CurrentCost": 29189.545048400,
+      "ProposedCost": 29189.545048400,
+      "Reduction": 0.000000000
+    },
+    {
+      "From": "X-ray suite",
+      "To": "Internal seating module",
+      "Trips": 656,
+      "CurrentDistance": 23.852140946,
+      "ProposedDistance": 21.110392507,
+      "CurrentCost": 15647.004460576,
+      "ProposedCost": 13848.417484592,
+      "Reduction": 1798.586975984
+    },
+    {
+      "From": "Pooled examination module",
+      "To": "X-ray suite",
+      "Trips": 656,
+      "CurrentDistance": 21.671766280,
+      "ProposedDistance": 22.471944692,
+      "CurrentCost": 14216.678679680,
+      "ProposedCost": 14741.595717952,
+      "Reduction": -524.917038272
+    },
+    {
+      "From": "Boarding bed zone",
+      "To": "Public discharge exit",
+      "Trips": 238,
+      "CurrentDistance": 54.058831401,
+      "ProposedDistance": 54.058831401,
+      "CurrentCost": 12866.001873438,
+      "ProposedCost": 12866.001873438,
+      "Reduction": 0.000000000
+    },
+    {
+      "From": "Internal seating module",
+      "To": "Boarding bed zone",
+      "Trips": 91,
+      "CurrentDistance": 76.690677966,
+      "ProposedDistance": 73.948929527,
+      "CurrentCost": 6978.851694906,
+      "ProposedCost": 6729.352586957,
+      "Reduction": 249.499107949
+    },
+    {
+      "From": "Ambulance approach",
+      "To": "Ambulance dock",
+      "Trips": 256,
+      "CurrentDistance": 26.172301517,
+      "ProposedDistance": 26.172301517,
+      "CurrentCost": 6700.109188352,
+      "ProposedCost": 6700.109188352,
+      "Reduction": 0.000000000
+    },
+    {
+      "From": "Boarding bed zone",
+      "To": "Internal ward transfer",
+      "Trips": 119,
+      "CurrentDistance": 47.875557538,
+      "ProposedDistance": 47.875557538,
+      "CurrentCost": 5697.191347022,
+      "ProposedCost": 5697.191347022,
+      "Reduction": 0.000000000
+    },
+    {
+      "From": "P2 urgent care",
+      "To": "Boarding bed zone",
+      "Trips": 172,
+      "CurrentDistance": 32.952007136,
+      "ProposedDistance": 32.952007136,
+      "CurrentCost": 5667.745227392,
+      "ProposedCost": 5667.745227392,
+      "Reduction": 0.000000000
+    },
+    {
+      "From": "Triage suite",
+      "To": "P2 urgent care",
+      "Trips": 86,
+      "CurrentDistance": 46.359277431,
+      "ProposedDistance": 46.359277431,
+      "CurrentCost": 3986.897859066,
+      "ProposedCost": 3986.897859066,
+      "Reduction": 0.000000000
+    },
+    {
+      "From": "Ambulance dock",
+      "To": "Internal seating module",
+      "Trips": 83,
+      "CurrentDistance": 44.563559322,
+      "ProposedDistance": 43.105307761,
+      "CurrentCost": 3698.775423726,
+      "ProposedCost": 3577.740544163,
+      "Reduction": 121.034879563
+    },
+    {
+      "From": "Ambulance dock",
+      "To": "P1 resuscitation",
+      "Trips": 87,
+      "CurrentDistance": 41.498572703,
+      "ProposedDistance": 41.498572703,
+      "CurrentCost": 3610.375825161,
+      "ProposedCost": 3610.375825161,
+      "Reduction": 0.000000000
+    },
+    {
+      "From": "Ambulance dock",
+      "To": "P2 urgent care",
+      "Trips": 86,
+      "CurrentDistance": 19.202230152,
+      "ProposedDistance": 19.202230152,
+      "CurrentCost": 1651.391793072,
+      "ProposedCost": 1651.391793072,
+      "Reduction": 0.000000000
+    },
+    {
+      "From": "P1 resuscitation",
+      "To": "Boarding bed zone",
+      "Trips": 94,
+      "CurrentDistance": 16.255664585,
+      "ProposedDistance": 16.255664585,
+      "CurrentCost": 1528.032470990,
+      "ProposedCost": 1528.032470990,
+      "Reduction": 0.000000000
+    },
+    {
+      "From": "Triage suite",
+      "To": "P1 resuscitation",
+      "Trips": 13,
+      "CurrentDistance": 64.062934880,
+      "ProposedDistance": 64.062934880,
+      "CurrentCost": 832.818153440,
+      "ProposedCost": 832.818153440,
+      "Reduction": 0.000000000
+    },
+    {
+      "From": "P1 resuscitation",
+      "To": "Ambulance dock",
+      "Trips": 6,
+      "CurrentDistance": 41.498572703,
+      "ProposedDistance": 41.498572703,
+      "CurrentCost": 248.991436218,
+      "ProposedCost": 248.991436218,
+      "Reduction": 0.000000000
+    }
+  ]
+}

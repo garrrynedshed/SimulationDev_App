@@ -153,7 +153,7 @@ internal sealed partial class AnimationWorkspace
             cursorVisual = new PlacementCursor(canvas) { IsHitTestVisible = false };
             layer.Add(cursorVisual);
         }
-        cursorVisual.CursorPoint = PixelCursor;
+        cursorVisual.CursorPoint = floorTool != null && floorPointer != null ? canvas.FloorPoint(floorPointer) : PixelCursor;
         cursorVisual.InvalidateVisual();
     }
 
@@ -189,7 +189,8 @@ internal sealed partial class AnimationWorkspace
         toolbox.ReleaseTool();
         ShowToolCursor(false);
         SetToolCursor(pixel);
-        var position = canvas.ToolboxPosition(pixel, tool.Kind == AnimationToolKind.Path);
+        var position = canvas.ToolboxPosition(pixel, tool.Kind == AnimationToolKind.Path ||
+            tool.Kind == AnimationToolKind.Linked && scene.Items.Any(i => i.Id == tool.Key && i.AnchorOnly));
         if (tool.Kind == AnimationToolKind.Linked) Select(tool.Key);
         SetPosition(position);
         status.Text = "";

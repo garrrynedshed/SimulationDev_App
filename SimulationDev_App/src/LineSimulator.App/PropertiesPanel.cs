@@ -82,7 +82,8 @@ public sealed class PropertiesPanel : ScrollViewer
         if (view.Selected == Editor.SettingsId)
         {
             panel.Children.Add(Ui.Heading("Run settings"));
-            foreach (var f in ElementTypes.SettingsFields) AddField(panel, Editor.SettingsId, f, doc.Settings[f.Key]);
+            foreach (var f in ElementTypes.SettingsFields)
+                AddField(panel,Editor.SettingsId,f,doc.Settings.GetValueOrDefault(f.Key,f.MissingValue ?? Value.Blank));
             panel.Children.Add(Ui.Say("The warm-up lets the empty model fill with parts before counting starts. Repeats show how much results vary.", 12, Ui.Muted).With(new(0, 10, 0, 0)));
             return;
         }
@@ -176,6 +177,41 @@ public sealed class PropertiesPanel : ScrollViewer
     private void AddField(Panel panel, string id, Field f, Value value)
     {
         var culture = CultureInfo.CurrentCulture;
+        if (f.Kind == FieldKind.Distribution)
+        {
+            bool arrival = workspace.Doc.Find(id)?.Type == ElementTypes.Create;
+            var all = workspace.Doc.Distributions;
+            var choices = all.Where(fit => !arrival || fit.IsValidForCreate).Select(fit => new Choice(fit.Id, fit.Name)).ToArray();
+            AddReference(choices, "Choose a saved distribution", choice =>
+            {
+                var error = workspace.Editor.SelectDistribution(id, choice);
+                if (error != null) view.Say(error);
+            });
+            if (all.FirstOrDefault(fit => fit.Id == value.Text) is { } fit)
+            {
+                panel.Children.Add(Ui.Say(DistributionCatalog.Describe(fit), 12, Ui.Muted));
+                if (!arrival && fit.ServiceWarning.Length > 0) panel.Children.Add(Ui.Say(fit.ServiceWarning, 12, Ui.Error));
+            }
+            if (choices.Length == 0) panel.Children.Add(Ui.Say(arrival && all.Length > 0
+                ? "Save a fit with a positive arrival gap in Data Analysis."
+                : "Save a fit to this model from Data Analysis.", 12, Ui.Muted));
+            return;
+        }
+        if (f.Key == "shiftSet")
+        {
+            AddReference(workspace.Doc.ShiftSets.Select(set => new Choice(set.Id, set.Name)).ToArray(), "Choose a shift set", SaveChoice);
+            panel.Children.Add(Ui.Say("Updates Clock.Hour and Clock.Shift even when no parts arrive. Set the starting time in Run settings.", 12, Ui.Muted));
+            if (workspace.Doc.ShiftSets.Count == 0) panel.Children.Add(Ui.Say("Add a shift set in the Sets tab.", 12, Ui.Muted));
+            return;
+        }
+        if (f.Key == "shiftMember")
+        {
+            string? setId = workspace.Doc.Elements.FirstOrDefault(e => e.Type == ElementTypes.ShiftClock)?.Choice("shiftSet");
+            var set = workspace.Doc.ShiftSets.Find(item => item.Id == setId);
+            AddReference(set?.Members.Select(member => new Choice(member.Id, member.Name)).ToArray() ?? [], "Choose a shift", SaveChoice);
+            if (set == null) panel.Children.Add(Ui.Say("Choose a set on the Shift Clock first.", 12, Ui.Muted));
+            return;
+        }
         if (f.Kind is FieldKind.Choice or FieldKind.Reference)
         {
             Choice[] choices = f.Kind == FieldKind.Choice ? [.. f.Options.Select(o => new Choice(o.Code, o.Label))]
@@ -190,11 +226,21 @@ public sealed class PropertiesPanel : ScrollViewer
         {
             var script = TextField(f.Key, value.Show(CultureInfo.InvariantCulture), 218, 32000,
                 t => workspace.Editor.SetValue(id,f.Key,new(null,t,formula ? "s" : "")));
-            script.AcceptsReturn = !formula && f.Key != "csvFile";
+            script.AcceptsReturn = !formula && f.Key is not ("csvFile" or "scheduleClockStart");
             script.MinHeight = script.AcceptsReturn ? 80 : 28;
             script.TextWrapping = TextWrapping.Wrap;
             AddInput(panel,f.Key,arrivalDistribution ? "Interarrival distribution (s)" : formula ? f.Label+" formula (s)" : f.Label,script);
             if (arrivalDistribution) return;
+            if (f.Key == "staffingSchedule")
+            {
+                panel.Children.Add(Ui.Say("One shift per line, for example 07:00-15:00 3 or 23:00-07:00 2. Overlaps add to always-available units. Work already underway keeps its units until it finishes.",12,Ui.Muted));
+                return;
+            }
+            if (f.Key == "scheduleClockStart")
+            {
+                panel.Children.Add(Ui.Say("Leave blank for 00:00. The Shift Clock and resource staffing use this start time, including during warm-up.",12,Ui.Muted));
+                return;
+            }
             if (f.Key == "resourceMembers")
             {
                 var members = workspace.Doc.Elements.Where(e => e.Type == ElementTypes.Resource && e["count"].Number == 1);
@@ -214,6 +260,13 @@ public sealed class PropertiesPanel : ScrollViewer
                 string[] names;
                 try { names = ModelFormulas.Names(workspace.Doc).ToArray(); }
                 catch (FormatException) { names = []; }
+                if (formula || f.Key is "columns" or "lines" or "condition" or "priority")
+                {
+                    var expressions = workspace.Doc.Elements.Where(e => e.Type == ElementTypes.Resource)
+                        .Select(e => $"ResourceUtilization(\"{e.Name.Replace("\"", "\"\"")}\")");
+                    names = [.. names, .. expressions];
+                    panel.Children.Add(Ui.Say("ResourceUtilization(\"Staff\") gives percent busy since warm-up. Add a model clock hour, e.g. ResourceUtilization(\"Staff\", 18), for 18:00–19:00 across measured days so far. No staffed time gives a blank CSV value. In arithmetic, COALESCE(value, 0) supplies a fallback.",12,Ui.Muted));
+                }
                 var insert = Combo([new("","Insert a name"), .. names.Select(n => new Choice(n,n))],"", n => {
                     if (n.Length == 0) return;
                     script.SelectedText = n;
@@ -221,6 +274,19 @@ public sealed class PropertiesPanel : ScrollViewer
                 });
                 insert.DropDownOpened += (_,_) => insert.SelectedIndex = 0;
                 panel.Children.Add(insert);
+                if (formula && f.Key == "cycle" && workspace.Doc.Distributions.Length > 0)
+                {
+                    var fits = workspace.Doc.Distributions;
+                    var insertFit = Combo([new("", "Insert a fitted distribution"), .. fits.Select(fit => new Choice(fit.Id, fit.Name))], "", selected =>
+                    {
+                        if (fits.FirstOrDefault(fit => fit.Id == selected) is not { } fit) return;
+                        script.SelectedText = fit.TimingExpression;
+                        script.Focus();
+                    });
+                    insertFit.ToolTip = "Insert the fitted parameters in seconds at the cursor, including inside an IF branch.";
+                    insertFit.DropDownOpened += (_, _) => insertFit.SelectedIndex = 0;
+                    panel.Children.Add(insertFit);
+                }
             }
             return;
         }
@@ -237,7 +303,25 @@ public sealed class PropertiesPanel : ScrollViewer
             row.Children.Add(units);
         }
         row.Children.Add(Ui.Say(f.Suffix).With(new(7, 3, 0, 0)));
-        AddInput(panel, f.Key, f.Label, box, row);
+        AddInput(panel, f.Key, f.Key == "count" ? "Always available" : f.Label, box, row);
+        if (f.Key == "hourEnd") panel.Children.Add(Ui.Say("End before start to wrap through midnight. For example, 22 to 6 covers 22:00 through 05:59.", 12, Ui.Muted));
+
+        void SaveChoice(string choice) => workspace.Editor.SetValue(id, f.Key, Value.Choice(choice));
+
+        void AddReference(Choice[] choices, string prompt, Action<string> chosen)
+        {
+            Choice[] options = [new("", prompt), .. choices];
+            if (!string.IsNullOrEmpty(value.Text) && !choices.Any(choice => choice.Code == value.Text))
+                options = [.. options, new(value.Text, "Unavailable selection")];
+            var picker = Combo(options, value.Text ?? "", choice =>
+            {
+                if (choice.Length > 0 && choices.Any(item => item.Code == choice)) chosen(choice);
+                else if (choice.Length == 0 && f.Kind == FieldKind.Distribution) workspace.Editor.SelectDistribution(id, null);
+                else if (choice.Length == 0) SaveChoice(choice);
+            });
+            picker.IsEnabled = choices.Length > 0;
+            AddInput(panel, f.Key, f.Label, picker);
+        }
     }
 
     private void AddInput(Panel panel, string key, string label, Control input, UIElement? row = null)

@@ -1,11 +1,12 @@
 namespace LineSimulator.Model;
 
-public enum FieldKind { Time, Number, Whole, Percent, Choice, Reference, Script }
+public enum FieldKind { Time, Number, Whole, Percent, Choice, Reference, Script, Distribution }
 public sealed record Option(string Code, string Label, string? Hint = null);
 
 /// One value the user can enter. Times carry their own unit; Suffix is the rest of the unit, shown after the field.
 public sealed record Field(string Key, string Label, FieldKind Kind, string Suffix = "")
 {
+    public Value? MissingValue { get; init; }
     public string DefaultUnit { get; init; } = "";
     public Option[] Options { get; init; } = [];
     /// For Reference: the element type to choose from.
@@ -31,7 +32,8 @@ public sealed record ElementType(string Key, string Name, string Group, string D
 public static class ElementTypes
 {
     public const string Create = "create", Process = "process", Decide = "decide", Dispose = "dispose", Resource = "resource",
-        Assign = "assign", Travel = "travel", Station = "station", Buffer = "buffer", Breakdown = "breakdown", Changeover = "changeover";
+        Assign = "assign", Travel = "travel", Station = "station", Buffer = "buffer", Breakdown = "breakdown", Changeover = "changeover",
+        Seize = "seize", TrySeize = "trySeize", Release = "release", ShiftClock = "shiftClock";
     public const string Same = "same", Random = "random", Always = "always", Output = "output", Scrap = "scrap", Neither = "neither";
 
     public static readonly IReadOnlyDictionary<string, double> SecondsPerUnit =
@@ -40,11 +42,19 @@ public static class ElementTypes
     private static Field Varying(string key, string label, string same, Func<Element, bool>? shown = null) =>
         new(key, label, FieldKind.Choice)
         {
-            Options = [new(Same, same), new(Random, "Random, on average", "Many short times and a few long ones (exponential)."), .. (key is "workVaries" or "cycleVaries" ? new Option[] { new("formula","Formula (seconds)") } : [])],
+            Options = [new(Same, same), new(Random, "Random, on average", "Many short times and a few long ones (exponential)."),
+                .. (key is "workVaries" or "cycleVaries" ? new Option[] { new("formula","Formula (seconds)") } : []),
+                .. (key is "cycleVaries" or "workVaries" ? new Option[] { new(SavedDistributions.Mode,"Saved distribution") } : [])],
             Shown = shown ?? (_ => true)
         };
     private static Field Time(string key, string label, string unit, string suffix = "", Func<Element, bool>? shown = null) =>
         new(key, label, FieldKind.Time, suffix) { DefaultUnit = unit, Shown = shown ?? (_ => true) };
+    private static Field ResourceChoice(string label) => new("resource", label, FieldKind.Reference) { ReferenceTo = Resource };
+    private static Field ResourceUnits(Func<Element,bool>? shown = null) => new("units", "Units requested", FieldKind.Whole)
+        { MissingValue = new Value(1), Shown = shown ?? (_ => true) };
+    private static Field Priority() => new("priority", "Queue priority formula (lower goes first)", FieldKind.Script) { MissingValue = Value.Blank };
+    private static Field Distribution(string label) => new(SavedDistributions.Field, label, FieldKind.Distribution)
+        { MissingValue = Value.Blank, Shown = SavedDistributions.IsActive };
 
     public static readonly ElementType[] All =
     [
@@ -53,9 +63,11 @@ public static class ElementTypes
             Exits = [""], HasEntry = false,
             Fields = [
                 new("arrivals", "Parts arrive", FieldKind.Choice) { Options = [new(Always, "Always available"),
-                    new(Random, "At random times", "Many short gaps and a few long ones (exponential)."), new("distribution","Specified distribution","Enter a constant, EXPONENTIAL(mean), UNIFORM(min,max) or TRIANGULAR(min,mode,max), in seconds.")] },
+                    new(Random, "At random times", "Many short gaps and a few long ones (exponential)."), new("distribution","Specified distribution","Enter a constant, EXPONENTIAL(mean), UNIFORM(min,max) or TRIANGULAR(min,mode,max), in seconds."),
+                    new(SavedDistributions.Mode,"Saved distribution")] },
                 new("firstArrival","First arrival",FieldKind.Choice) { Options = [new("interval","After the first interval"),new("zero","At time zero")], Shown = e => e.Choice("arrivals") != Always },
-                Time("interval", "One part every", "min", "on average", e => e.Choice("arrivals") != Always)]
+                Time("interval", "One part every", "min", "on average", e => e.Choice("arrivals") != Always && !SavedDistributions.IsActive(e)),
+                Distribution("Interarrival distribution")]
         },
         new(Process, "Process", "Flow", "Work done by a shared resource. Parts wait in a queue until it is free. The resource stays with a finished part that cannot move on.",
             "M10 3a7 7 0 1 0 .01 0M10 6v4l3 2")
@@ -65,14 +77,54 @@ public static class ElementTypes
                 new("resourceMode", "Resource selection", FieldKind.Choice) { Options = [new("single","One resource"),new("cyclic","Cyclic ordered set")] },
                 new("resource", "Done by", FieldKind.Reference) { ReferenceTo = Resource, Shown = e => !e.Cyclic },
                 new("resourceMembers","Ordered Resource IDs (one per line)",FieldKind.Script) { Shown = e => e.Cyclic },
-                Time("work", "Work takes", "min", "per part"),
-                Varying("workVaries", "That time is", "The same for every part")]
+                ResourceUnits(e => !e.Cyclic),
+                new("additionalResources", "Additional resources (one ID or ID:units per line)", FieldKind.Script) { MissingValue = Value.Blank },
+                Priority(),
+                new("preemption", "When this request is blocked", FieldKind.Choice)
+                    { Options = [new("wait", "Wait for all needed resources"), new("interrupt", "Can interrupt lower-priority work")],
+                        MissingValue = Value.Choice("wait") },
+                new("interruptible", "Can its work be interrupted?", FieldKind.Choice)
+                    { Options = [new("no","No"),new("yes","Yes, resume remaining work")], MissingValue = Value.Choice("no") },
+                new("startTimeAttribute", "Record first service start in attribute (seconds)", FieldKind.Script) { MissingValue = Value.Blank },
+                Time("work", "Work takes", "min", "per part", e => !SavedDistributions.IsActive(e)),
+                Varying("workVaries", "That time is", "The same for every part"),
+                Distribution("Service distribution")]
+        },
+        new(Seize, "Seize", "Flow", "Reserves units of a resource until this part reaches its Release block.",
+            "M3 10h6m4 0h4M7 6l4 4-4 4M12 6h4v8h-4")
+        {
+            Exits = [""], Fields = [ResourceChoice("Reserve"), ResourceUnits(), Priority()]
+        },
+        new(TrySeize, "Try Seize", "Flow", "If the resource is free, reserves it and takes Yes. If it is busy, takes No immediately.",
+            "M3 10h6l7-5M8 10l7 5M12 4.5l3.5.3-.8 3.4M12 15.5l3.5-.3-.8-3.4")
+        {
+            Exits = ["Reserved", "Unavailable"], Fields = [ResourceChoice("Try to reserve"), ResourceUnits()]
+        },
+        new(Release, "Release", "Flow", "Returns units this part previously reserved with Seize or Try Seize.",
+            "M3 6h4v8H3M8 10h9m-4-4 4 4-4 4")
+        {
+            Exits = [""], Fields = [ResourceChoice("Return"), ResourceUnits()]
         },
         new(Decide, "Decide", "Flow", "Sends each part one of two ways. If that way is full, the part waits. It does not switch.",
             "M2 10h6l7-5M8 10l7 5M12 4.5l3.5.3-.8 3.4M12 15.5l3.5-.3-.8-3.4")
         {
             Exits = ["Yes", "No"],
-            Fields = [new("yes", "Parts that go to Yes", FieldKind.Percent, "%") { Min = 0, Max = 100 }]
+            Fields = [
+                new("decideMode", "Branch by", FieldKind.Choice) { Options = [new("percent", "Percent"), new("formula", "Condition"),
+                    new("shift", "Current shift"), new("hour", "Clock hour range")],
+                    MissingValue = Value.Choice("percent") },
+                new("yes", "Parts that go to Yes", FieldKind.Percent, "%") { Min = 0, Max = 100,
+                    Shown = e => e.Choice("decideMode") is "" or "percent", MissingValue = Value.Blank },
+                new("condition", "Yes if nonzero", FieldKind.Script) { Shown = e => e.Choice("decideMode") == "formula", MissingValue = Value.Blank },
+                new("shiftMember", "Shift for Yes", FieldKind.Script) { Shown = e => e.Choice("decideMode") == "shift", MissingValue = Value.Blank },
+                new("hourStart", "From hour (included)", FieldKind.Whole) { Shown = e => e.Choice("decideMode") == "hour", MissingValue = Value.Blank, Min = 0, Max = 23 },
+                new("hourEnd", "To hour (excluded)", FieldKind.Whole) { Shown = e => e.Choice("decideMode") == "hour", MissingValue = Value.Blank, Min = 0, Max = 23 }]
+        },
+        new(ShiftClock, "Shift Clock", "Control", "Updates Clock.Shift and Clock.Hour on the simulation clock.",
+            "M10 3a7 7 0 1 0 .01 0M10 6v4l3 2")
+        {
+            IsShared = true, HasEntry = false,
+            Fields = [new("shiftSet", "Shift set", FieldKind.Script) { MissingValue = Value.Blank }]
         },
         new(Assign, "Assign", "Flow", "Set values in order when a part moves on. Formula times are in seconds.", "M3 7h14M3 12h14")
         {
@@ -87,15 +139,18 @@ public static class ElementTypes
             "M10 3a3 3 0 1 0 .01 0M4 17c0-9 12-9 12 0z")
         {
             IsShared = true,
-            Fields = [new("count", "How many", FieldKind.Whole, "people or tools")]
+            Fields = [
+                new("count", "How many", FieldKind.Whole, "units"),
+                new("staffingSchedule", "Daily staffing shifts", FieldKind.Script) { MissingValue = Value.Blank }]
         },
         new(Station, "Station", "Production", "A machine that works on one part at a time. It stops when the next element is full.",
             "M2 17.5h16M4.5 17V7h11v10M8 7V3h4v4M8 11.5h4")
         {
             Exits = [""],
             Fields = [
-                Time("cycle", "Cycle time", "s", "per part"),
+                Time("cycle", "Cycle time", "s", "per part", e => !SavedDistributions.IsActive(e)),
                 Varying("cycleVaries", "That time is", "The same for every part"),
+                Distribution("Cycle time distribution"),
                 Time("breakdownEvery", "Breaks down every", "min", "of running, average", e => e.Breakdowns),
                 Time("repair", "Repair takes", "min", "on average", e => e.Breakdowns),
                 new("changeoverEvery", "Changeover every", FieldKind.Whole, "parts") { Shown = e => e.Changeovers },
@@ -121,6 +176,7 @@ public static class ElementTypes
     public static readonly Field[] SettingsFields =
     [
         new("declarations", "Model names (one declaration per line)", FieldKind.Script),
+        new("scheduleClockStart", "Clock at simulation start (HH:mm)", FieldKind.Script) { MissingValue = Value.Blank },
         new("hours", "Simulated time, each repeat", FieldKind.Number, "h of production") { Min = 0.001, Max = 100_000 },
         new("warmup", "Warm-up, not counted", FieldKind.Number, "h") { Min = 0, Max = 100_000 },
         new("repeats", "Repeats", FieldKind.Whole, "runs") { Min = 1, Max = 1000 },

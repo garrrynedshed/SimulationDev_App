@@ -1,0 +1,266 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <DrawingImage x:Key="bed-empty"><DrawingImage.Drawing><DrawingGroup>
+    <GeometryDrawing Brush="Transparent" Geometry="M0,0H48V48H0Z"/>
+    <GeometryDrawing Brush="{x:Null}">
+      <GeometryDrawing.Geometry>
+        <PathGeometry Figures="M9 34v5m29-5v5"/>
+      </GeometryDrawing.Geometry>
+      <GeometryDrawing.Pen><Pen Brush="#203945" Thickness="3" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen>
+    </GeometryDrawing>
+    <GeometryDrawing Brush="#fff">
+      <GeometryDrawing.Geometry>
+        <RectangleGeometry Rect="4,13,40,21" RadiusX="3" RadiusY="3"/>
+      </GeometryDrawing.Geometry>
+      <GeometryDrawing.Pen><Pen Brush="#203945" Thickness="2" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen>
+    </GeometryDrawing>
+    <GeometryDrawing Brush="#c9e4ee">
+      <GeometryDrawing.Geometry>
+        <RectangleGeometry Rect="7,16,9,14" RadiusX="2" RadiusY="2"/>
+      </GeometryDrawing.Geometry>
+      <GeometryDrawing.Pen><Pen Brush="#203945" Thickness="2" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen>
+    </GeometryDrawing>
+    <GeometryDrawing Brush="#edf5f7">
+      <GeometryDrawing.Geometry>
+        <PathGeometry Figures="M21 17h18v12H21z"/>
+      </GeometryDrawing.Geometry>
+      <GeometryDrawing.Pen><Pen Brush="#203945" Thickness="2" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen>
+    </GeometryDrawing>
+    <GeometryDrawing Brush="{x:Null}">
+      <GeometryDrawing.Geometry>
+        <PathGeometry Figures="M4 12v23m40-9v9"/>
+      </GeometryDrawing.Geometry>
+      <GeometryDrawing.Pen><Pen Brush="#203945" Thickness="3" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen>
+    </GeometryDrawing>
+  </DrawingGroup></DrawingImage.Drawing></DrawingImage>
+  <DrawingImage x:Key="bed-occupied"><DrawingImage.Drawing><DrawingGroup>
+    <GeometryDrawing Brush="Transparent" Geometry="M0,0H48V48H0Z"/>
+    <GeometryDrawing Brush="{x:Null}">
+      <GeometryDrawing.Geometry>
+        <PathGeometry Figures="M9 34v5m29-5v5"/>
+      </GeometryDrawing.Geometry>
+      <GeometryDrawing.Pen><Pen Brush="#203945" Thickness="3" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen>
+    </GeometryDrawing>
+    <GeometryDrawing Brush="#fff">
+      <GeometryDrawing.Geometry>
+        <RectangleGeometry Rect="4,13,40,21" RadiusX="3" RadiusY="3"/>
+      </GeometryDrawing.Geometry>
+      <GeometryDrawing.Pen><Pen Brush="#203945" Thickness="2" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen>
+    </GeometryDrawing>
+    <GeometryDrawing Brush="#c9e4ee">
+      <GeometryDrawing.Geometry>
+        <RectangleGeometry Rect="7,16,9,14" RadiusX="2" RadiusY="2"/>
+      </GeometryDrawing.Geometry>
+      <GeometryDrawing.Pen><Pen Brush="#203945" Thickness="2" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen>
+    </GeometryDrawing>
+    <GeometryDrawing Brush="#203945">
+      <GeometryDrawing.Geometry>
+        <EllipseGeometry Center="13,23" RadiusX="4" RadiusY="4"/>
+      </GeometryDrawing.Geometry>
+      <GeometryDrawing.Pen><Pen Brush="#203945" Thickness="2" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen>
+    </GeometryDrawing>
+    <GeometryDrawing Brush="#0b5a86">
+      <GeometryDrawing.Geometry>
+        <PathGeometry Figures="M20 18q3-2 6 0l13 3v8H20z"/>
+      </GeometryDrawing.Geometry>
+      <GeometryDrawing.Pen><Pen Brush="#203945" Thickness="2" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen>
+    </GeometryDrawing>
+    <GeometryDrawing Brush="{x:Null}">
+      <GeometryDrawing.Geometry>
+        <PathGeometry Figures="M4 12v23m40-9v9"/>
+      </GeometryDrawing.Geometry>
+      <GeometryDrawing.Pen><Pen Brush="#203945" Thickness="3" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen>
+    </GeometryDrawing>
+  </DrawingGroup></DrawingImage.Drawing></DrawingImage>
+  <DrawingImage x:Key="bloodwork-active"><DrawingImage.Drawing><DrawingGroup>
+    <GeometryDrawing Brush="Transparent" Geometry="M0,0H48V48H0Z"/>
+    <GeometryDrawing Brush="#fff">
+      <GeometryDrawing.Geometry>
+        <PathGeometry Figures="M12 13h13v21q0 7-6.5 7T12 34z"/>
+      </GeometryDrawing.Geometry>
+      <GeometryDrawing.Pen><Pen Brush="#203945" Thickness="2" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen>
+    </GeometryDrawing>
+    <GeometryDrawing Brush="#8c3e57">
+      <GeometryDrawing.Geometry>
+        <PathGeometry Figures="M15 27h7v7q0 4-3.5 4T15 34z"/>
+      </GeometryDrawing.Geometry>
+      <GeometryDrawing.Pen><Pen Brush="#203945" Thickness="1" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen>
+    </GeometryDrawing>
+    <GeometryDrawing Brush="#c9e4ee">
+      <GeometryDrawing.Geometry>
+        <RectangleGeometry Rect="10,8,17,6" RadiusX="2" RadiusY="2"/>
+      </GeometryDrawing.Geometry>
+      <GeometryDrawing.Pen><Pen Brush="#203945" Thickness="2" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen>
+    </GeometryDrawing>
+    <GeometryDrawing Brush="#b75470">
+      <GeometryDrawing.Geometry>
+        <PathGeometry Figures="M35 15c-2 4-7 9-7 13a7 7 0 0 0 14 0c0-4-5-9-7-13z"/>
+      </GeometryDrawing.Geometry>
+      <GeometryDrawing.Pen><Pen Brush="#203945" Thickness="2" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen>
+    </GeometryDrawing>
+    <GeometryDrawing Brush="{x:Null}">
+      <GeometryDrawing.Geometry>
+        <PathGeometry Figures="M33 30q-2-1-1-4"/>
+      </GeometryDrawing.Geometry>
+      <GeometryDrawing.Pen><Pen Brush="#203945" Thickness="1.4" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen>
+    </GeometryDrawing>
+  </DrawingGroup></DrawingImage.Drawing></DrawingImage>
+  <DrawingImage x:Key="bloodwork-complete"><DrawingImage.Drawing><DrawingGroup>
+    <GeometryDrawing Brush="Transparent" Geometry="M0,0H48V48H0Z"/>
+    <GeometryDrawing Brush="#fff">
+      <GeometryDrawing.Geometry>
+        <PathGeometry Figures="M12 13h13v21q0 7-6.5 7T12 34z"/>
+      </GeometryDrawing.Geometry>
+      <GeometryDrawing.Pen><Pen Brush="#203945" Thickness="2" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen>
+    </GeometryDrawing>
+    <GeometryDrawing Brush="#286b61">
+      <GeometryDrawing.Geometry>
+        <PathGeometry Figures="M15 27h7v7q0 4-3.5 4T15 34z"/>
+      </GeometryDrawing.Geometry>
+      <GeometryDrawing.Pen><Pen Brush="#203945" Thickness="1" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen>
+    </GeometryDrawing>
+    <GeometryDrawing Brush="#c9e4ee">
+      <GeometryDrawing.Geometry>
+        <RectangleGeometry Rect="10,8,17,6" RadiusX="2" RadiusY="2"/>
+      </GeometryDrawing.Geometry>
+      <GeometryDrawing.Pen><Pen Brush="#203945" Thickness="2" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen>
+    </GeometryDrawing>
+    <GeometryDrawing Brush="#fff">
+      <GeometryDrawing.Geometry>
+        <EllipseGeometry Center="34,26" RadiusX="9" RadiusY="9"/>
+      </GeometryDrawing.Geometry>
+      <GeometryDrawing.Pen><Pen Brush="#203945" Thickness="2" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen>
+    </GeometryDrawing>
+    <GeometryDrawing Brush="{x:Null}">
+      <GeometryDrawing.Geometry>
+        <PathGeometry Figures="m29 26 3 3 7-8"/>
+      </GeometryDrawing.Geometry>
+      <GeometryDrawing.Pen><Pen Brush="#203945" Thickness="2.6" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen>
+    </GeometryDrawing>
+  </DrawingGroup></DrawingImage.Drawing></DrawingImage>
+  <DrawingImage x:Key="patient-ambulance"><DrawingImage.Drawing><DrawingGroup>
+    <GeometryDrawing Brush="Transparent" Geometry="M0,0H48V48H0Z"/>
+    <GeometryDrawing Brush="#fff">
+      <GeometryDrawing.Geometry>
+        <EllipseGeometry Center="24,23" RadiusX="19" RadiusY="19"/>
+      </GeometryDrawing.Geometry>
+      <GeometryDrawing.Pen><Pen Brush="#203945" Thickness="2.5" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen>
+    </GeometryDrawing>
+    <GeometryDrawing Brush="#203945">
+      <GeometryDrawing.Geometry>
+        <EllipseGeometry Center="22,17" RadiusX="5" RadiusY="5"/>
+      </GeometryDrawing.Geometry>
+      <GeometryDrawing.Pen><Pen Brush="#203945" Thickness="2" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen>
+    </GeometryDrawing>
+    <GeometryDrawing Brush="#0b5a86">
+      <GeometryDrawing.Geometry>
+        <PathGeometry Figures="M12 33q0-9 10-9t11 9z"/>
+      </GeometryDrawing.Geometry>
+      <GeometryDrawing.Pen><Pen Brush="#203945" Thickness="2" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen>
+    </GeometryDrawing>
+    <GeometryDrawing Brush="#fff">
+      <GeometryDrawing.Geometry>
+        <RectangleGeometry Rect="28,28,17,15" RadiusX="3" RadiusY="3"/>
+      </GeometryDrawing.Geometry>
+      <GeometryDrawing.Pen><Pen Brush="#203945" Thickness="2" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen>
+    </GeometryDrawing>
+    <GeometryDrawing Brush="{x:Null}">
+      <GeometryDrawing.Geometry>
+        <PathGeometry Figures="M36.5 31v9m-4.5-4.5h9"/>
+      </GeometryDrawing.Geometry>
+      <GeometryDrawing.Pen><Pen Brush="#203945" Thickness="2.8" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen>
+    </GeometryDrawing>
+  </DrawingGroup></DrawingImage.Drawing></DrawingImage>
+  <DrawingImage x:Key="patient-walkin"><DrawingImage.Drawing><DrawingGroup>
+    <GeometryDrawing Brush="Transparent" Geometry="M0,0H48V48H0Z"/>
+    <GeometryDrawing Brush="#fff">
+      <GeometryDrawing.Geometry>
+        <EllipseGeometry Center="24,23" RadiusX="19" RadiusY="19"/>
+      </GeometryDrawing.Geometry>
+      <GeometryDrawing.Pen><Pen Brush="#203945" Thickness="2.5" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen>
+    </GeometryDrawing>
+    <GeometryDrawing Brush="#203945">
+      <GeometryDrawing.Geometry>
+        <EllipseGeometry Center="22,17" RadiusX="5" RadiusY="5"/>
+      </GeometryDrawing.Geometry>
+      <GeometryDrawing.Pen><Pen Brush="#203945" Thickness="2" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen>
+    </GeometryDrawing>
+    <GeometryDrawing Brush="#0b5a86">
+      <GeometryDrawing.Geometry>
+        <PathGeometry Figures="M12 33q0-9 10-9t11 9z"/>
+      </GeometryDrawing.Geometry>
+      <GeometryDrawing.Pen><Pen Brush="#203945" Thickness="2" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen>
+    </GeometryDrawing>
+    <GeometryDrawing Brush="#fff">
+      <GeometryDrawing.Geometry>
+        <RectangleGeometry Rect="28,28,17,15" RadiusX="7" RadiusY="7"/>
+      </GeometryDrawing.Geometry>
+      <GeometryDrawing.Pen><Pen Brush="#203945" Thickness="2" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen>
+    </GeometryDrawing>
+    <GeometryDrawing Brush="{x:Null}">
+      <GeometryDrawing.Geometry>
+        <PathGeometry Figures="m31 35 5 0m-1-3 4 3-4 4"/>
+      </GeometryDrawing.Geometry>
+      <GeometryDrawing.Pen><Pen Brush="#203945" Thickness="2" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen>
+    </GeometryDrawing>
+  </DrawingGroup></DrawingImage.Drawing></DrawingImage>
+  <DrawingImage x:Key="xray-active"><DrawingImage.Drawing><DrawingGroup>
+    <GeometryDrawing Brush="Transparent" Geometry="M0,0H48V48H0Z"/>
+    <GeometryDrawing Brush="#c9e4ee">
+      <GeometryDrawing.Geometry>
+        <PathGeometry Figures="M8 34V8h23v6h-6V12H13v22z"/>
+      </GeometryDrawing.Geometry>
+      <GeometryDrawing.Pen><Pen Brush="#203945" Thickness="2" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen>
+    </GeometryDrawing>
+    <GeometryDrawing Brush="#fff">
+      <GeometryDrawing.Geometry>
+        <RectangleGeometry Rect="20,12,15,7" RadiusX="2" RadiusY="2"/>
+      </GeometryDrawing.Geometry>
+      <GeometryDrawing.Pen><Pen Brush="#203945" Thickness="2" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen>
+    </GeometryDrawing>
+    <GeometryDrawing Brush="#203945">
+      <GeometryDrawing.Geometry>
+        <PathGeometry Figures="M6 38h36v4H6z"/>
+      </GeometryDrawing.Geometry>
+      <GeometryDrawing.Pen><Pen Brush="#203945" Thickness="2" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen>
+    </GeometryDrawing>
+    <GeometryDrawing Brush="#fff">
+      <GeometryDrawing.Geometry>
+        <PathGeometry Figures="M13 32h24v6H13z"/>
+      </GeometryDrawing.Geometry>
+      <GeometryDrawing.Pen><Pen Brush="#203945" Thickness="2" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen>
+    </GeometryDrawing>
+    <GeometryDrawing Brush="{x:Null}">
+      <GeometryDrawing.Geometry>
+        <PathGeometry Figures="m23 22-3 6m8-6v6m4-6 4 6"/>
+      </GeometryDrawing.Geometry>
+      <GeometryDrawing.Pen><Pen Brush="#203945" Thickness="2.5" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen>
+    </GeometryDrawing>
+  </DrawingGroup></DrawingImage.Drawing></DrawingImage>
+  <DrawingImage x:Key="xray-idle"><DrawingImage.Drawing><DrawingGroup>
+    <GeometryDrawing Brush="Transparent" Geometry="M0,0H48V48H0Z"/>
+    <GeometryDrawing Brush="#c9e4ee">
+      <GeometryDrawing.Geometry>
+        <PathGeometry Figures="M8 34V8h23v6h-6V12H13v22z"/>
+      </GeometryDrawing.Geometry>
+      <GeometryDrawing.Pen><Pen Brush="#203945" Thickness="2" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen>
+    </GeometryDrawing>
+    <GeometryDrawing Brush="#fff">
+      <GeometryDrawing.Geometry>
+        <RectangleGeometry Rect="20,12,15,7" RadiusX="2" RadiusY="2"/>
+      </GeometryDrawing.Geometry>
+      <GeometryDrawing.Pen><Pen Brush="#203945" Thickness="2" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen>
+    </GeometryDrawing>
+    <GeometryDrawing Brush="#203945">
+      <GeometryDrawing.Geometry>
+        <PathGeometry Figures="M6 38h36v4H6z"/>
+      </GeometryDrawing.Geometry>
+      <GeometryDrawing.Pen><Pen Brush="#203945" Thickness="2" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen>
+    </GeometryDrawing>
+    <GeometryDrawing Brush="#fff">
+      <GeometryDrawing.Geometry>
+        <PathGeometry Figures="M13 32h24v6H13z"/>
+      </GeometryDrawing.Geometry>
+      <GeometryDrawing.Pen><Pen Brush="#203945" Thickness="2" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen>
+    </GeometryDrawing>
+  </DrawingGroup></DrawingImage.Drawing></DrawingImage>
+</ResourceDictionary>

@@ -376,8 +376,11 @@ public sealed class ModelCanvas : FrameworkElement
         {
             ElementTypes.Create => e.Choice("arrivals") == ElementTypes.Always ? "Unlimited" : Show("interval", e["interval"].Unit),
             ElementTypes.Process => Show("work", e["work"].Unit + " per part"),
+            ElementTypes.Decide when e.Choice("decideMode") == "formula" => "Condition",
             ElementTypes.Decide => Show("yes", "% Yes").Replace(" %", "%"),
+            ElementTypes.Seize or ElementTypes.TrySeize or ElementTypes.Release => Show("units", "units"),
             ElementTypes.Dispose => e.Choice("countAs") switch { ElementTypes.Output => "Output", ElementTypes.Scrap => "Scrap", _ => "Not counted" },
+            ElementTypes.Resource when !e["staffingSchedule"].IsBlank => "Daily shifts",
             ElementTypes.Resource => Show("count", "shared"),
             ElementTypes.Station => Show("cycle", e["cycle"].Unit + " per part"),
             _ => Show("holds", "parts")

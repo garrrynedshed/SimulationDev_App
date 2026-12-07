@@ -1,0 +1,166 @@
+{
+  "name": "ED Year 5 | INDU 421 centroid screening",
+  "unit": "trip·plan-units",
+  "baseline_score": "456234.156061647",
+  "fixed_departments": 11,
+  "patient_trips": 17224,
+  "directed_pairs": 20,
+  "unrestricted_assignments": 12,
+  "exam_pinned_assignments": 3,
+  "options": {
+    "manual-east": {
+      "name": "Manual east",
+      "score": "446330.556061647",
+      "reduction": "9903.600000000",
+      "reduction_percent": 2.17072744,
+      "assignments": {
+        "internal_wait": "wait_east"
+      },
+      "pins": [],
+      "top_directed_leg_changes": [
+        {
+          "from": "internal_wait",
+          "to": "exam",
+          "reduction": "9172.800000000"
+        },
+        {
+          "from": "triage",
+          "to": "internal_wait",
+          "reduction": "-4412.100000000"
+        },
+        {
+          "from": "exam",
+          "to": "internal_wait",
+          "reduction": "3399.900000000"
+        },
+        {
+          "from": "xray",
+          "to": "internal_wait",
+          "reduction": "1377.600000000"
+        },
+        {
+          "from": "internal_wait",
+          "to": "boarding",
+          "reduction": "191.100000000"
+        }
+      ]
+    },
+    "exam-pinned": {
+      "name": "Exam pinned",
+      "score": "440713.973731607",
+      "reduction": "15520.182330040",
+      "reduction_percent": 3.40180193,
+      "assignments": {
+        "internal_wait": "wait_northeast"
+      },
+      "pins": [
+        "exam"
+      ],
+      "top_directed_leg_changes": [
+        {
+          "from": "internal_wait",
+          "to": "exam",
+          "reduction": "11975.957177184"
+        },
+        {
+          "from": "exam",
+          "to": "internal_wait",
+          "reduction": "4438.890721122"
+        },
+        {
+          "from": "triage",
+          "to": "internal_wait",
+          "reduction": "-3063.786531762"
+        },
+        {
+          "from": "xray",
+          "to": "internal_wait",
+          "reduction": "1798.586975984"
+        },
+        {
+          "from": "internal_wait",
+          "to": "boarding",
+          "reduction": "249.499107949"
+        }
+      ]
+    },
+    "centroid-optimum": {
+      "name": "Centroid optimum",
+      "score": "430938.596027564",
+      "reduction": "25295.560034083",
+      "reduction_percent": 5.54442487,
+      "assignments": {
+        "internal_wait": "wait_northeast",
+        "exam": "exam_southwest"
+      },
+      "pins": [],
+      "top_directed_leg_changes": [
+        {
+          "from": "internal_wait",
+          "to": "exam",
+          "reduction": "20712.736485168"
+        },
+        {
+          "from": "exam",
+          "to": "internal_wait",
+          "reduction": "7677.179571769"
+        },
+        {
+          "from": "triage",
+          "to": "internal_wait",
+          "reduction": "-3063.786531762"
+        },
+        {
+          "from": "xray",
+          "to": "internal_wait",
+          "reduction": "1798.586975984"
+        },
+        {
+          "from": "exam",
+          "to": "public_exit",
+          "reduction": "-1674.773416316"
+        }
+      ]
+    },
+    "south-clearance": {
+      "name": "South clearance",
+      "score": "431847.664538048",
+      "reduction": "24386.491523599",
+      "reduction_percent": 5.34517006,
+      "assignments": {
+        "internal_wait": "wait_northeast",
+        "exam": "exam_south_clearance"
+      },
+      "pins": [
+        "exam"
+      ],
+      "top_directed_leg_changes": [
+        {
+          "from": "internal_wait",
+          "to": "exam",
+          "reduction": "19857.255307344"
+        },
+        {
+          "from": "exam",
+          "to": "internal_wait",
+          "reduction": "7360.095316527"
+        },
+        {
+          "from": "triage",
+          "to": "internal_wait",
+          "reduction": "-3063.786531762"
+        },
+        {
+          "from": "xray",
+          "to": "internal_wait",
+          "reduction": "1798.586975984"
+        },
+        {
+          "from": "exam",
+          "to": "public_exit",
+          "reduction": "-1474.155351942"
+        }
+      ]
+    }
+  }
+}

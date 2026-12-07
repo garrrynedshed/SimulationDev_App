@@ -16,23 +16,62 @@ public static class Checker
         var reached = Reached(doc);
         var names = doc.Elements.Select(e => e.Name.Trim().ToUpperInvariant()).CountBy(n => n).ToDictionary();
         bool hasCreate = doc.Elements.Any(e => e.Type == ElementTypes.Create);
+        int clockCount = doc.Elements.Count(e => e.Type == ElementTypes.ShiftClock);
+        var activeShiftSet = ShiftSet.Active(doc);
 
         ModelFormulas? formulas = null;
         try { formulas = new(doc, new(doc.Seed,0), new Structure(doc)); }
         catch (FormatException ex) { problems.Add(new(Editor.SettingsId,"Run settings",[new("declarations", ex.Message,false)])); }
+        int clockStart = 0;
+        try { clockStart = ResourceFields.ClockStart(doc); }
+        catch (FormatException ex) { problems.Add(new(Editor.SettingsId,"Run settings",[new("scheduleClockStart",ex.Message,false)])); }
+        var capacities = new Dictionary<string,int>();
+        var staffingFaults = new Dictionary<string,Fault>();
+        foreach (var resource in doc.Elements.Where(e => e.Type == ElementTypes.Resource))
+        {
+            if (resource["count"].Number is not {} count || count < 0 || count > 1_000_000 || count != Math.Floor(count)) continue;
+            try
+            {
+                int peak = ResourceFields.Staffing(resource,clockStart)?.MaximumUnits ?? (int)count;
+                if (peak > 0) capacities[resource.Id] = peak;
+            }
+            catch (FormatException ex) { staffingFaults[resource.Id] = new("staffingSchedule",ex.Message,false); }
+        }
         var destinations = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var e in doc.Elements)
         {
             var faults = new List<Fault>();
+            if (e.Type == ElementTypes.ShiftClock)
+            {
+                if (clockCount > 1) faults.Add(new("shiftSet", "Keep only one Shift Clock in the model.", false));
+                if (activeShiftSet == null) faults.Add(new("shiftSet", "Choose a shift set for the Shift Clock.", e["shiftSet"].IsBlank));
+                else
+                {
+                    try { activeShiftSet.Day(); }
+                    catch (FormatException ex) { faults.Add(new("shiftSet", ex.Message, false)); }
+                }
+            }
+            if (e.Type == ElementTypes.Decide && e.Choice("decideMode") is "shift" or "hour")
+            {
+                if (activeShiftSet == null || clockCount != 1)
+                    faults.Add(new("decideMode", "Configure a Shift Clock to use this branch mode.", true));
+                else if (e.Choice("decideMode") == "shift" && !activeShiftSet.Members.IsDefault &&
+                    !activeShiftSet.Members.Any(member => member.Id == e.Choice("shiftMember")))
+                    faults.Add(new("shiftMember", "Choose a shift from the active set.", e["shiftMember"].IsBlank));
+                if (e.Choice("decideMode") == "hour" && e["hourStart"].Number is double start && e["hourEnd"].Number == start)
+                    faults.Add(new("hourEnd", "Choose different start and end hours.", false));
+            }
+            if (staffingFaults.TryGetValue(e.Id,out var staffingFault)) faults.Add(staffingFault);
             if (e.Cyclic)
             {
                 var members = e.MemberIds;
                 if (members.Length == 0 || members.Distinct().Count() != members.Length)
                     faults.Add(new("resourceMembers","Choose at least one member and list each only once.",false));
                 foreach (string id in members)
-                    if (doc.Find(id) is not { Type: ElementTypes.Resource } member || member["count"].Number != 1)
+                    if (doc.Find(id) is not { Type: ElementTypes.Resource } || capacities.GetValueOrDefault(id) != 1)
                         faults.Add(new("resourceMembers",$"Member '{id}' must reference a Resource with capacity 1.",false));
             }
+            CheckResources(doc,e,capacities,faults);
             if (e.Type == CollectionBlock.Key) CollectionBlock.Check(e, formulas, csvDirectory, destinations, faults);
             if (e.Name.Trim() == "") faults.Add(new("name", "Enter a name.", true));
             else if (names[e.Name.Trim().ToUpperInvariant()] > 1) faults.Add(new("name", "Another element has the same name. Give each its own.", false));
@@ -40,11 +79,25 @@ public static class Checker
             {
                 try
                 {
-                    if (f.Key == "interval" && e.Choice("arrivals") == "distribution") TimeFit.ParseArrival(e["interval"],1);
+                    if (f.Key is "shiftSet" or "shiftMember") continue; // Catalog references are validated above.
+                    if (f.Kind == FieldKind.Distribution)
+                    {
+                        if (e[f.Key].IsBlank) faults.Add(new(f.Key, "Choose a saved distribution.", true));
+                        else SavedDistributions.Resolve(doc, e);
+                    }
+                    else if (f.Key == "interval" && e.Choice("arrivals") == "distribution") TimeFit.ParseArrival(e["interval"],1);
                     else if (f.Key == "lines") formulas?.Assign(e,e.Id);
+                    else if (f.Key == "condition" || f.Key == "priority" && !e[f.Key].IsBlank) formulas?.Numeric(e, e.Id, f.Key);
+                    else if (f.Key == "startTimeAttribute") formulas?.ServiceStart(e);
                     else if (f.Key is "work" or "cycle" && e.Choice(f.Key+"Varies") == "formula")
                         formulas?.Duration(e,e.Id,f.Key,1);
-                    else if (CheckField(doc,f,e[f.Key]) is {} fault) faults.Add(fault);
+                    else
+                    {
+                        var limits = f.Key == "count" && !string.IsNullOrWhiteSpace(e.Choice("staffingSchedule"))
+                            ? f with { Min = 0, Label = "Always available" } : f;
+                        if (CheckField(doc,limits,e.Values.GetValueOrDefault(f.Key,f.MissingValue ?? Value.Blank)) is {} fault)
+                            faults.Add(fault);
+                    }
                 }
                 catch (FormatException ex) { faults.Add(new(f.Key,ex.Message,false)); }
             }
@@ -65,9 +118,34 @@ public static class Checker
             if (!doc.Elements.Any(e => e.Type == ElementTypes.Dispose && e.Choice("countAs") == ElementTypes.Output))
                 problems.Add(new(null, "Model", [new("", "Add a Dispose that counts its parts as output.", true)]));
         }
-        var settings = ElementTypes.SettingsFields.Select(f => CheckField(doc, f, doc.Settings[f.Key])).OfType<Fault>().ToList();
+        var settings = ElementTypes.SettingsFields.Select(f => CheckField(doc,f,doc.Settings.GetValueOrDefault(f.Key,f.MissingValue ?? Value.Blank)))
+            .OfType<Fault>().ToList();
         if (settings.Count > 0) problems.Add(new(Editor.SettingsId, "Run settings", settings));
         return problems;
+    }
+
+    private static void CheckResources(ModelDoc doc, Element element, IReadOnlyDictionary<string,int> capacities, List<Fault> faults)
+    {
+        if (element.Type is not (ElementTypes.Process or ElementTypes.Seize or ElementTypes.TrySeize or ElementTypes.Release)) return;
+        string resource = element.Choice("resource");
+        if (!element.Cyclic && doc.Find(resource) is { Type: ElementTypes.Resource } primary &&
+            element["units"].Number is {} units && capacities.TryGetValue(resource,out int peak) && units > peak)
+            faults.Add(new("units",$"'{primary.DisplayName}' never has {units:0} units available at once.",false));
+        if (element.Type != ElementTypes.Process || element["additionalResources"].IsBlank) return;
+        try
+        {
+            var used = element.Cyclic ? element.MemberIds.ToHashSet() : new HashSet<string>([resource]);
+            foreach (var (id, required) in ResourceFields.AdditionalRequests(element))
+            {
+                if (!used.Add(id))
+                    faults.Add(new("additionalResources", $"'{id}' was already requested. List each resource once.", false));
+                else if (doc.Find(id) is not { Type: ElementTypes.Resource } pool)
+                    faults.Add(new("additionalResources", $"'{id}' does not identify a Resource.", false));
+                else if (capacities.TryGetValue(id,out int poolPeak) && poolPeak < required)
+                    faults.Add(new("additionalResources",$"'{pool.DisplayName}' never has {required} units available at once.",false));
+            }
+        }
+        catch (FormatException ex) { faults.Add(new("additionalResources", ex.Message, false)); }
     }
 
     private static Fault? CheckField(ModelDoc doc, Field f, Value v)
@@ -98,7 +176,7 @@ public static class Checker
         else if (v.Number is not { } m || m < f.Min || m > f.Max || f.Kind == FieldKind.Whole && m != Math.Floor(m))
             rule = f.Kind == FieldKind.Percent ? "a number from 0 to 100"
                 : f.Key == "repeats" ? "a whole number from 1 to 1000"
-                : f.Kind == FieldKind.Whole ? "a whole number, 1 or more"
+                : f.Kind == FieldKind.Whole ? $"a whole number, {f.Min:0} or more"
                 : f.Min == 0 ? "0 or more" : $"{f.Min} or more";
         return rule == null ? null : new(f.Key, $"\"{label}\": enter {rule}.", false);
     }

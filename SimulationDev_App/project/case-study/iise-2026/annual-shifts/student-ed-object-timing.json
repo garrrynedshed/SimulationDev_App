@@ -1,0 +1,179 @@
+﻿{
+    "Model":  "ed-shifts-year-5.model",
+    "ModelSha256":  "A87D0CF2EEF37D0497C9561C45F19AF1970B834C1BC10F9082DA3CAF76257C7F",
+    "Run":  {
+                "Hours":  1512,
+                "Seed":  2026,
+                "Outcomes":  4912,
+                "Draws":  940,
+                "Scans":  1312,
+                "TraceFrames":  1024,
+                "PlaybackEndsSeconds":  69573.124314,
+                "Truncated":  true
+            },
+    "References":  {
+                       "BloodPatient":  "5",
+                       "ScanPatient":  "6",
+                       "BedPatient":  "2"
+                   },
+    "RenderedChecks":  [
+                           {
+                               "Object":  "Walk-in patient",
+                               "Part":  "2",
+                               "Seconds":  1E-06,
+                               "Travel":  "e18",
+                               "Fraction":  0,
+                               "PositionErrorPixels":  0
+                           },
+                           {
+                               "Object":  "Walk-in patient",
+                               "Part":  "2",
+                               "Seconds":  12.500001,
+                               "Travel":  "e18",
+                               "Fraction":  0.5,
+                               "PositionErrorPixels":  0
+                           },
+                           {
+                               "Object":  "Beds",
+                               "Seconds":  3017.228927,
+                               "Displayed":  "Beds: 0 occupied / 16"
+                           },
+                           {
+                               "Object":  "Beds",
+                               "Seconds":  3017.228928,
+                               "Displayed":  "Beds: 1 occupied / 16"
+                           },
+                           {
+                               "Object":  "Bloodwork",
+                               "Seconds":  5111.438883,
+                               "Displayed":  ""
+                           },
+                           {
+                               "Object":  "Bloodwork",
+                               "Seconds":  5111.438884,
+                               "Displayed":  "Blood draw: 1 active"
+                           },
+                           {
+                               "Object":  "Bloodwork",
+                               "Seconds":  5465.995908999999,
+                               "Displayed":  "Blood draw: 1 active"
+                           },
+                           {
+                               "Object":  "Bloodwork",
+                               "Seconds":  5465.99591,
+                               "Displayed":  "Blood draw: collection complete"
+                           },
+                           {
+                               "Object":  "Bloodwork",
+                               "Seconds":  5466.995911,
+                               "Displayed":  ""
+                           },
+                           {
+                               "Object":  "Xray",
+                               "Seconds":  12787.648663,
+                               "Displayed":  "X-ray: idle"
+                           },
+                           {
+                               "Object":  "Xray",
+                               "Seconds":  12857.648662,
+                               "Displayed":  "X-ray: idle"
+                           },
+                           {
+                               "Object":  "Xray",
+                               "Seconds":  12857.648663,
+                               "Displayed":  "X-ray: scanning"
+                           },
+                           {
+                               "Object":  "Xray",
+                               "Seconds":  13499.945539,
+                               "Displayed":  "X-ray: scanning"
+                           },
+                           {
+                               "Object":  "Xray",
+                               "Seconds":  13499.94554,
+                               "Displayed":  "X-ray: idle"
+                           },
+                           {
+                               "Object":  "Ambulance patient",
+                               "Part":  "1",
+                               "Seconds":  17340,
+                               "Travel":  "e25",
+                               "Fraction":  0,
+                               "PositionErrorPixels":  0
+                           },
+                           {
+                               "Object":  "Ambulance patient",
+                               "Part":  "1",
+                               "Seconds":  17370,
+                               "Travel":  "e25",
+                               "Fraction":  0.5,
+                               "PositionErrorPixels":  0
+                           },
+                           {
+                               "Object":  "Beds",
+                               "Seconds":  28327.228927,
+                               "Displayed":  "Beds: 5 occupied / 16"
+                           },
+                           {
+                               "Object":  "Beds",
+                               "Seconds":  28327.228928,
+                               "Displayed":  "Beds: 4 occupied / 16"
+                           },
+                           {
+                               "Object":  "Xray",
+                               "Seconds":  12857.648663,
+                               "Displayed":  "X-ray: scanning"
+                           },
+                           {
+                               "Object":  "Bloodwork",
+                               "Seconds":  5111.438884,
+                               "Displayed":  "Blood draw: 1 active"
+                           },
+                           {
+                               "Object":  "Beds",
+                               "Seconds":  3017.228927,
+                               "Displayed":  "Beds: 0 occupied / 16"
+                           },
+                           {
+                               "Object":  "Walk-in patient",
+                               "Part":  "2",
+                               "Seconds":  1E-06,
+                               "Travel":  "e18",
+                               "Fraction":  0,
+                               "PositionErrorPixels":  0
+                           },
+                           {
+                               "Object":  "Walk-in patient",
+                               "Part":  "2",
+                               "Seconds":  12.500001,
+                               "Travel":  "e18",
+                               "Fraction":  0.5,
+                               "PositionErrorPixels":  0
+                           }
+                       ],
+    "ServiceBoundarySweeps":  [
+                                  {
+                                      "Object":  "Bloodwork",
+                                      "Started":  13,
+                                      "Completed":  13,
+                                      "TimeChecks":  78,
+                                      "PeakSimultaneouslyActive":  2
+                                  },
+                                  {
+                                      "Object":  "Xray",
+                                      "Started":  17,
+                                      "Completed":  17,
+                                      "TimeChecks":  64,
+                                      "PeakSimultaneouslyActive":  1
+                                  }
+                              ],
+    "VerifiedRelease":  "app/LineSimulator.exe",
+    "RuntimeSha256":  {
+                          "LineSimulator.dll":  "E1E509BDB45BAA88614435D99D97B76EC93E43D4111211CF56B44E50307386BE",
+                          "LineSimulator.Engine.dll":  "756FC2F0714C38C0CC95479E7E74982E9D4F604DFD4C9489EF6AB0EA445E3060",
+                          "LineSimulator.exe":  "D4E1AE0EA5EC3F8A07CA9AD6AFCCF3F8020CB6D9C13204D238174D52E353C021",
+                          "LineSimulator.Model.dll":  "A6322C276731495EB8A55BAFBAA36B92B9C3E2FEDD807BC58E70EE51815819C4",
+                          "LineSimulator.Worker.dll":  "D430BBCED6AE363AE9F019D3F0CCED1A4AE6C16F79291E4284C45CDC42ED1048",
+                          "LineSimulator.Worker.exe":  "F48405A1BFCA0A3D7A6641859851CF5C1DDE7DDEAD327F157D3CD4DF2FAE844E"
+                      }
+}

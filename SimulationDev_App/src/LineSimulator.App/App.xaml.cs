@@ -18,6 +18,9 @@ public partial class App : Application
                 LineSimulator.App.MainWindow.ProductName, MessageBoxButton.OK, MessageBoxImage.Error);
         };
         // The workspace belongs to the application, not to a window, so that other windows can show it too.
-        (MainWindow = new MainWindow(new Workspace(WorkerPath))).Show();
+        var window = new MainWindow(new Workspace(WorkerPath));
+        MainWindow = window;
+        window.OpenStudentExample();
+        window.Show();
     }
 }

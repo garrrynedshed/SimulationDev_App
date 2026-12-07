@@ -1,0 +1,356 @@
+{
+  "worker_sha256": "f48405a1bfca0a3d7a6641859851cf5c1dde7ddead327f157d3cd4df2fae844e",
+  "runs": {
+    "ed-native-current-all-doctor-p1.model": {
+      "model_sha256": "8ea553fbc987e19ed4d2c56a92228710c6185735a7f32610d5970da3ac8d52f5",
+      "arrivals": 2019,
+      "outcomes": 2013,
+      "triage_completed": 1803,
+      "arrival_source_counts": {
+        "walk_in": 1803,
+        "ambulance": 216
+      },
+      "timed_travel_bindings": 21,
+      "rules_verified_on_completed_visits": {
+        "blood_only_waited_for_lab": 230,
+        "nursing_rounds": 2000,
+        "repeat_stabilizations": 111,
+        "home": 1909,
+        "external_transfer": 5,
+        "internal_transfer": 99,
+        "both_tests_in_order": 151,
+        "scans": 533,
+        "escort_trips": 533,
+        "blood_draws": 381,
+        "results_reviews": 1791
+      },
+      "per_acuity_single_run": {
+        "P1": {
+          "arrivals": 84,
+          "first_doctor_passed_before_cutoff": 84,
+          "complete_visits": 83,
+          "mean_door_to_doctor_minutes": 6.6366270829366325,
+          "mean_los_hours": 7.8520209748728265,
+          "arrivals_in_target": null,
+          "all_arrivals_target_denominator": 84,
+          "p1_ready_no_bed_or_doctor_delay": 69
+        },
+        "P2": {
+          "arrivals": 142,
+          "first_doctor_passed_before_cutoff": 142,
+          "complete_visits": 139,
+          "mean_door_to_doctor_minutes": 11.107707668544505,
+          "mean_los_hours": 7.826712995703434,
+          "arrivals_in_target": 134,
+          "all_arrivals_target_denominator": 142,
+          "p1_ready_no_bed_or_doctor_delay": null
+        },
+        "P3": {
+          "arrivals": 410,
+          "first_doctor_passed_before_cutoff": 410,
+          "complete_visits": 408,
+          "mean_door_to_doctor_minutes": 16.60654030203247,
+          "mean_los_hours": 3.3279970176041678,
+          "arrivals_in_target": 404,
+          "all_arrivals_target_denominator": 410,
+          "p1_ready_no_bed_or_doctor_delay": null
+        },
+        "P4": {
+          "arrivals": 823,
+          "first_doctor_passed_before_cutoff": 823,
+          "complete_visits": 823,
+          "mean_door_to_doctor_minutes": 21.744136464682136,
+          "mean_los_hours": 1.7172861091963674,
+          "arrivals_in_target": 823,
+          "all_arrivals_target_denominator": 823,
+          "p1_ready_no_bed_or_doctor_delay": null
+        },
+        "P5": {
+          "arrivals": 560,
+          "first_doctor_passed_before_cutoff": 560,
+          "complete_visits": 560,
+          "mean_door_to_doctor_minutes": 33.53410294491075,
+          "mean_los_hours": 1.6441203934151793,
+          "arrivals_in_target": null,
+          "all_arrivals_target_denominator": 560,
+          "p1_ready_no_bed_or_doctor_delay": null
+        }
+      },
+      "trace": {
+        "frames": 168,
+        "truncated": true,
+        "playback_end_seconds": 24825.0,
+        "travel_entry_events": 84,
+        "distinct_travel_keys": 17,
+        "source_keys_on_travel": [
+          "create 1",
+          "create 2"
+        ],
+        "duration_seconds_by_travel_key": {
+          "travel 17": 25.0,
+          "travel 18": 20.0,
+          "travel 21": 30.0,
+          "travel 16": 35.0,
+          "travel 10": 35.0,
+          "travel 5": 35.0,
+          "travel 6": 55.0,
+          "travel 9": 55.0,
+          "travel 3": 70.0,
+          "travel 4": 45.0,
+          "travel 1": 60.0,
+          "travel 2": 45.0,
+          "travel 14": 55.0,
+          "travel 12": 50.0,
+          "travel 13": 40.0,
+          "travel 20": 75.0,
+          "travel 15": 85.0
+        }
+      }
+    },
+    "ed-native-year-5.model": {
+      "model_sha256": "df83e77be8ced7f708ce4d19b9d4d9d13496c968faaf4817ab8d482af3bad8c5",
+      "arrivals": 2456,
+      "outcomes": 2446,
+      "triage_completed": 2200,
+      "arrival_source_counts": {
+        "walk_in": 2200,
+        "ambulance": 256
+      },
+      "timed_travel_bindings": 21,
+      "rules_verified_on_completed_visits": {
+        "nursing_rounds": 2456,
+        "repeat_stabilizations": 139,
+        "home": 2326,
+        "external_transfer": 5,
+        "internal_transfer": 115,
+        "blood_only_waited_for_lab": 286,
+        "both_tests_in_order": 183,
+        "scans": 656,
+        "escort_trips": 656,
+        "blood_draws": 469,
+        "results_reviews": 2181
+      },
+      "per_acuity_single_run": {
+        "P1": {
+          "arrivals": 100,
+          "first_doctor_passed_before_cutoff": 100,
+          "complete_visits": 99,
+          "mean_door_to_doctor_minutes": 3.876161901666648,
+          "mean_los_hours": 7.789716943274409,
+          "arrivals_in_target": null,
+          "all_arrivals_target_denominator": 100,
+          "p1_ready_no_bed_or_doctor_delay": 69
+        },
+        "P2": {
+          "arrivals": 172,
+          "first_doctor_passed_before_cutoff": 172,
+          "complete_visits": 166,
+          "mean_door_to_doctor_minutes": 8.55178741366274,
+          "mean_los_hours": 7.907885107792837,
+          "arrivals_in_target": 169,
+          "all_arrivals_target_denominator": 172,
+          "p1_ready_no_bed_or_doctor_delay": null
+        },
+        "P3": {
+          "arrivals": 502,
+          "first_doctor_passed_before_cutoff": 502,
+          "complete_visits": 499,
+          "mean_door_to_doctor_minutes": 13.15699750710494,
+          "mean_los_hours": 3.2205361781112223,
+          "arrivals_in_target": 502,
+          "all_arrivals_target_denominator": 502,
+          "p1_ready_no_bed_or_doctor_delay": null
+        },
+        "P4": {
+          "arrivals": 1015,
+          "first_doctor_passed_before_cutoff": 1015,
+          "complete_visits": 1015,
+          "mean_door_to_doctor_minutes": 15.032487693743823,
+          "mean_los_hours": 1.4533808552846197,
+          "arrivals_in_target": 1015,
+          "all_arrivals_target_denominator": 1015,
+          "p1_ready_no_bed_or_doctor_delay": null
+        },
+        "P5": {
+          "arrivals": 667,
+          "first_doctor_passed_before_cutoff": 667,
+          "complete_visits": 667,
+          "mean_door_to_doctor_minutes": 18.49961840179915,
+          "mean_los_hours": 1.3288785679672666,
+          "arrivals_in_target": null,
+          "all_arrivals_target_denominator": 667,
+          "p1_ready_no_bed_or_doctor_delay": null
+        }
+      },
+      "trace": {
+        "frames": 168,
+        "truncated": true,
+        "playback_end_seconds": 21885.0,
+        "travel_entry_events": 80,
+        "distinct_travel_keys": 15,
+        "source_keys_on_travel": [
+          "create 1",
+          "create 2"
+        ],
+        "duration_seconds_by_travel_key": {
+          "travel 17": 25.0,
+          "travel 18": 20.0,
+          "travel 21": 30.0,
+          "travel 16": 35.0,
+          "travel 10": 35.0,
+          "travel 5": 35.0,
+          "travel 6": 55.0,
+          "travel 3": 70.0,
+          "travel 4": 45.0,
+          "travel 9": 55.0,
+          "travel 1": 60.0,
+          "travel 2": 45.0,
+          "travel 14": 55.0,
+          "travel 12": 50.0,
+          "travel 13": 40.0
+        }
+      }
+    },
+    "ed-native-playback.model": {
+      "model_sha256": "3c83c169ecb58a120a130d3db9682838d731f1b02470a5e0fc54805285ae0b36",
+      "arrivals": 6,
+      "outcomes": 6,
+      "triage_completed": 2,
+      "arrival_source_counts": {
+        "walk_in": 2,
+        "ambulance": 4
+      },
+      "timed_travel_bindings": 21,
+      "rules_verified_on_completed_visits": {
+        "nursing_rounds": 14,
+        "repeat_stabilizations": 2,
+        "home": 5,
+        "external_transfer": 0,
+        "internal_transfer": 1,
+        "both_tests_in_order": 2,
+        "scans": 4,
+        "escort_trips": 4,
+        "blood_draws": 2,
+        "results_reviews": 4
+      },
+      "per_acuity_single_run": {
+        "P1": {
+          "arrivals": 1,
+          "first_doctor_passed_before_cutoff": 1,
+          "complete_visits": 1,
+          "mean_door_to_doctor_minutes": 1.75,
+          "mean_los_hours": 7.363981950277777,
+          "arrivals_in_target": null,
+          "all_arrivals_target_denominator": 1,
+          "p1_ready_no_bed_or_doctor_delay": 1
+        },
+        "P2": {
+          "arrivals": 1,
+          "first_doctor_passed_before_cutoff": 1,
+          "complete_visits": 1,
+          "mean_door_to_doctor_minutes": 1.9166666666666667,
+          "mean_los_hours": 2.8299405197222223,
+          "arrivals_in_target": 1,
+          "all_arrivals_target_denominator": 1,
+          "p1_ready_no_bed_or_doctor_delay": null
+        },
+        "P3": {
+          "arrivals": 2,
+          "first_doctor_passed_before_cutoff": 2,
+          "complete_visits": 2,
+          "mean_door_to_doctor_minutes": 42.79405946666667,
+          "mean_los_hours": 7.405950622777778,
+          "arrivals_in_target": 2,
+          "all_arrivals_target_denominator": 2,
+          "p1_ready_no_bed_or_doctor_delay": null
+        },
+        "P4": {
+          "arrivals": 1,
+          "first_doctor_passed_before_cutoff": 1,
+          "complete_visits": 1,
+          "mean_door_to_doctor_minutes": 36.9887209,
+          "mean_los_hours": 1.5089672275000001,
+          "arrivals_in_target": 1,
+          "all_arrivals_target_denominator": 1,
+          "p1_ready_no_bed_or_doctor_delay": null
+        },
+        "P5": {
+          "arrivals": 1,
+          "first_doctor_passed_before_cutoff": 1,
+          "complete_visits": 1,
+          "mean_door_to_doctor_minutes": 64.79332886666666,
+          "mean_los_hours": 1.9077980725,
+          "arrivals_in_target": null,
+          "all_arrivals_target_denominator": 1,
+          "p1_ready_no_bed_or_doctor_delay": null
+        }
+      },
+      "trace": {
+        "frames": 104,
+        "truncated": false,
+        "playback_end_seconds": 43200.0,
+        "travel_entry_events": 39,
+        "distinct_travel_keys": 17,
+        "source_keys_on_travel": [
+          "create 1",
+          "create 2"
+        ],
+        "duration_seconds_by_travel_key": {
+          "travel 17": 25.0,
+          "travel 1": 60.0,
+          "travel 18": 20.0,
+          "travel 14": 55.0,
+          "travel 2": 45.0,
+          "travel 21": 30.0,
+          "travel 16": 35.0,
+          "travel 15": 85.0,
+          "travel 12": 50.0,
+          "travel 3": 70.0,
+          "travel 4": 45.0,
+          "travel 13": 40.0,
+          "travel 5": 35.0,
+          "travel 9": 55.0,
+          "travel 7": 60.0,
+          "travel 6": 55.0,
+          "travel 8": 55.0
+        }
+      },
+      "playback_flow_checks": {
+        "p2_first_start_seconds": 140.0,
+        "p1_preemption_seconds": 345.0,
+        "p2_resume_seconds": 2322.990168,
+        "shared_nurse_trace_key": "resource 3",
+        "escorts": [
+          {
+            "part": 6,
+            "escort_start_seconds": 3952.296969,
+            "escort_end_seconds": 4022.296969,
+            "minimum_shared_nurses_busy_during_escort": 1,
+            "scanner_queue_seconds": 223.8801880000001
+          },
+          {
+            "part": 4,
+            "escort_start_seconds": 5654.082077,
+            "escort_end_seconds": 5724.082077,
+            "minimum_shared_nurses_busy_during_escort": 1,
+            "scanner_queue_seconds": 0.0
+          },
+          {
+            "part": 2,
+            "escort_start_seconds": 3533.88028,
+            "escort_end_seconds": 3603.88028,
+            "minimum_shared_nurses_busy_during_escort": 1,
+            "scanner_queue_seconds": 0.0
+          },
+          {
+            "part": 7,
+            "escort_start_seconds": 5196.720416,
+            "escort_end_seconds": 5266.720416,
+            "minimum_shared_nurses_busy_during_escort": 1,
+            "scanner_queue_seconds": 0.0
+          }
+        ]
+      }
+    }
+  }
+}

@@ -1,21 +1,50 @@
+using System.Collections.Immutable;
+using System.Text.Json.Serialization;
+
 namespace LineSimulator.Engine;
 
 /// Playback uses frame indices. Each frame is the settled state at its recorded simulation clock.
 /// Truncated means at least one later clock (or an oversized first frame) was omitted.
-public sealed record AnimationTrace(AnimationFrame[] Frames, bool Truncated)
+public sealed record AnimationTrace
 {
+    public AnimationFrame[] Frames { get; }
+    public bool Truncated { get; }
+
+    public AnimationTrace(AnimationFrame[] frames, bool truncated)
+    {
+        (Frames, Truncated) = (frames, truncated);
+        if (!frames.Any(frame => frame.ChangedIndices != null)) return;
+        var snapshot = ImmutableList<AnimationNode>.Empty;
+        foreach (var frame in frames)
+        {
+            if (frame.ChangedIndices == null)
+            {
+                snapshot = frame.RecordedNodes.ToImmutableList();
+                continue;
+            }
+            for (int i = 0; i < frame.ChangedIndices.Length; i++)
+                snapshot = snapshot.SetItem(frame.ChangedIndices[i], frame.RecordedNodes[i]);
+            frame.Snapshot = snapshot;
+        }
+    }
     public long WarmupMicroseconds { get; init; }
     /// Complete run horizon, or the last complete frame when bounded. Null for an empty prefix or older file.
     public long? PlaybackEndMicroseconds { get; init; }
 }
 
-public sealed record AnimationFrame(long Microseconds, long Created, long Disposed, AnimationNode[] Nodes)
+public sealed record AnimationFrame(long Microseconds, long Created, long Disposed,
+    [property: JsonPropertyName("Nodes")] AnimationNode[] RecordedNodes)
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int[]? ChangedIndices { get; init; }
+    internal ImmutableList<AnimationNode>? Snapshot { get; set; }
+    /// Full settled state, including nodes unchanged since earlier clocks.
+    [JsonIgnore] public AnimationNode[] Nodes => Snapshot?.ToArray() ?? RecordedNodes;
     /// Apply in array order, once per frame, starting at frame zero. Seeking never advances the simulation.
     public AnimationMovement[] Movements { get; init; } = [];
 }
 
-public enum AnimationMovementKind { Created, Entered, Queued, Blocked, WorkStarted, Disposed }
+public enum AnimationMovementKind { Created, Entered, Queued, Blocked, WorkStarted, Disposed, WorkEnded }
 
 /// RelatedKey is the previous location on entry/disposal, the destination on blocking, or the resource on work start.
 /// TransitEndMicroseconds is physical arrival at a Travel endpoint. A blocked entity remains there until release.
@@ -23,7 +52,10 @@ public sealed record AnimationMovement(long EntityId, string CreateKey, long Mic
     AnimationMovementKind Kind, string Key, string? RelatedKey, long? TransitEndMicroseconds);
 
 /// Inside counts parts. Busy counts seized resource units. Queued counts process resource requests.
-public sealed record AnimationNode(string Key, long Inside, long? Queued, StationState? State, int? Busy);
+public sealed record AnimationNode(string Key, long Inside, long? Queued, StationState? State, int? Busy)
+{
+    public int? Staffed { get; init; }
+}
 
 internal sealed class AnimationTraceRecorder
 {
@@ -33,6 +65,7 @@ internal sealed class AnimationTraceRecorder
     private readonly List<AnimationMovement> pending = [];
     private int movementCount;
     private int samples;
+    private AnimationNode[]? previous;
     internal bool Truncated { get; private set; }
 
     internal void Record(Part part, long clock, AnimationMovementKind kind, string key,
@@ -64,11 +97,11 @@ internal sealed class AnimationTraceRecorder
             to.Key, previous, to is Travel route ? clock + route.DurationMicroseconds : null);
     }
 
-    internal void Capture(Simulation sim, bool anotherClockPending = false)
+    internal void Capture(Simulation sim, long microseconds, bool anotherClockPending = false)
     {
         if (Truncated) return;
         int width = sim.Nodes.Count + sim.Resources.Count;
-        if (frames.Count >= MaxFrames || width > MaxNodeSamples - samples)
+        if (frames.Count >= MaxFrames || previous == null && width > MaxNodeSamples - samples)
         {
             Truncated = true;
             return;
@@ -76,14 +109,28 @@ internal sealed class AnimationTraceRecorder
         var nodes = new AnimationNode[width];
         int i = 0;
         foreach (var node in sim.Nodes)
-            nodes[i++] = new(node.Key, (node as Element)?.Inside ?? 0, (node as Process)?.Queued,
+            nodes[i++] = new(node.Key, (node as Element)?.Inside ?? 0, node is Process process ? process.Queued : (node as Seize)?.Queued,
                 (node as Station)?.State, null);
         foreach (var resource in sim.Resources)
-            nodes[i++] = new(resource.Key, 0, null, null, resource.Busy);
-        frames.Add(new(sim.Now, sim.Created, sim.Disposed, nodes) { Movements = pending.ToArray() });
+            nodes[i++] = new(resource.Key, 0, null, null, resource.Busy)
+                { Staffed = resource.IsScheduled ? resource.StaffedCapacity : null };
+        // Settled state usually changes at only a few nodes. Store those changes for wide models,
+        // sharing the rest of each immutable snapshot so both reverse seeks and wire size stay bounded.
+        bool wide = width > MaxNodeSamples / MaxFrames;
+        var changed = previous != null && wide
+            ? Enumerable.Range(0, width).Where(index => nodes[index] != previous[index]).ToArray() : null;
+        var recorded = changed == null ? nodes : changed.Select(index => nodes[index]).ToArray();
+        if (recorded.Length > MaxNodeSamples - samples)
+        {
+            pending.Clear();
+            Truncated = true;
+            return;
+        }
+        frames.Add(new(microseconds, sim.Created, sim.Disposed, recorded) { ChangedIndices = changed, Movements = pending.ToArray() });
+        previous = nodes;
         pending.Clear();
-        samples += width;
-        if (anotherClockPending && (frames.Count == MaxFrames || width > MaxNodeSamples - samples))
+        samples += recorded.Length;
+        if (anotherClockPending && (frames.Count == MaxFrames || !wide && width > MaxNodeSamples - samples))
             Truncated = true;
     }
 

@@ -87,18 +87,18 @@ public sealed partial class Editor
     {
         if (Locked) return "Stop the run before applying a fit.";
         var e = Doc.Find(targetId);
-        if (e?.Type is not (ElementTypes.Create or ElementTypes.Process)) return "Choose an existing Create or Process.";
+        if (e == null || !SavedDistributions.IsTimingBlock(e)) return "Choose an existing Create, Process or Station.";
         bool arrival = e.Type == ElementTypes.Create;
         TimeFit fit;
         try { fit = TimeFit.Validate(family,seconds,arrival); }
         catch (FormatException ex) { return ex.Message; }
 
-        string mode = arrival ? "arrivals" : "workVaries";
-        string duration = arrival ? "interval" : "work";
+        string mode = SavedDistributions.ModeField(e);
+        string duration = SavedDistributions.DurationField(e);
         var newMode = Value.Choice(arrival ? "distribution" : "formula");
         var newTime = new Value(null,fit.Expression,"s");
         if (e[mode] == newMode && e[duration] == newTime) return null;
-        Update(e.Id, original => original with { Values = original.Values.SetItem(mode,newMode).SetItem(duration,newTime) });
+        Update(e.Id, original => SavedDistributions.Inline(original, fit));
         return null;
     }
 }

@@ -9,13 +9,15 @@ using LineSimulator.Model;
 namespace LineSimulator.App;
 
 /// Build, check, run and read results. Self-contained: it needs only a workspace, and any window can host it.
-public sealed class SimulationView : UserControl
+public sealed partial class SimulationView : UserControl
 {
     private readonly Workspace workspace;
     private readonly PropertiesPanel properties;
     private readonly Border answer = new() { Padding = new(14, 9, 14, 9), MinHeight = 116, BorderBrush = Ui.Line, BorderThickness = new(0, 0, 0, 1) };
     private readonly ScrollViewer details = new() { Background = Ui.White, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
     private readonly TabControl tabs = new() { BorderThickness = new(0, 1, 0, 0), Padding = new(0), Background = Ui.White };
+    private readonly TabItem resourcesTab, detailsTab;
+    private readonly ShiftSetsPanel shiftSets;
     private readonly Button undo, redo, remove, settings, run;
     private readonly StackPanel toolbox = new() { Margin = new(6) };
     private readonly TextBlock elements = Ui.Say("", 12), state = Ui.Say("", 12), setup = Ui.Say("", 12), zoom = Ui.Say("100%"), said = Ui.Say("", 14, Ui.White);
@@ -58,13 +60,19 @@ public sealed class SimulationView : UserControl
         {
             BorderBrush = Ui.Control, BorderThickness = new(2), CornerRadius = new(6), Background = Ui.White, Padding = new(28, 22, 28, 24), MaxWidth = 430, Margin = new(24, 60, 0, 0),
             HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false,
-            Child = Ui.Stack(Ui.Heading("Empty model", 18), Ui.Say("Drag Create here to start. You can also select an element in the toolbox and press Enter. To see a finished model, open the sample from the File menu."))
+            Child = Ui.Stack(Ui.Heading("Empty model", 18), Ui.Say("Drag Create here to start. You can also select an element in the toolbox and press Enter. To explore a finished model, open the Year 5 ED example from the File menu."))
         };
         legend = new() { Background = Ui.White, Padding = new(6, 2, 6, 3), Margin = new(8), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Child = Ui.Row([.. Ui.TimeKinds.Select(k => Key(k, 12))]) };
         var model = new Grid { ClipToBounds = true };
         foreach (UIElement c in new UIElement[] { Canvas, start, legend, saidBox }) model.Children.Add(c);
         tabs.Items.Add(new TabItem { Header = "Model", Content = model, Padding = new(14, 4, 14, 5) });
-        tabs.Items.Add(new TabItem { Header = "Result details", Content = details, Padding = new(14, 4, 14, 5) });
+        resourcesTab = new() { Header = "Resources", Content = BuildResources(), Padding = new(14, 4, 14, 5) };
+        detailsTab = new() { Header = "Result details", Content = details, Padding = new(14, 4, 14, 5) };
+        tabs.Items.Add(resourcesTab);
+        shiftSets = new(workspace);
+        tabs.Items.Add(new TabItem { Header = "Sets", Content = shiftSets, Padding = new(14, 4, 14, 5) });
+        tabs.Items.Add(detailsTab);
+        tabs.Items.Add(reportTab);
         zoom.Width = 46;
         (zoom.TextAlignment, zoom.VerticalAlignment) = (TextAlignment.Center, VerticalAlignment.Center);
         var zoomOut = Ui.Button("−", () => Canvas.ZoomBy(1 / 1.25));
@@ -74,7 +82,15 @@ public sealed class SimulationView : UserControl
         var zooming = Ui.Row(zoomOut, zoom, zoomIn, Ui.Button("Show all", Canvas.Fit).With(new(8, 0, 0, 0)));
         foreach (var b in zooming.Children.OfType<Button>()) b.Padding = new(9, 0, 9, 2);
         (zooming.HorizontalAlignment, zooming.VerticalAlignment, zooming.Margin) = (HorizontalAlignment.Right, VerticalAlignment.Top, new(0, 2, 8, 0));
-        tabs.SelectionChanged += (_, e) => { if (e.Source == tabs) zooming.Visibility = tabs.SelectedIndex == 0 ? Visibility.Visible : Visibility.Hidden; };
+        tabs.SelectionChanged += (_, e) =>
+        {
+            if (e.Source != tabs) return;
+            if (tabs.SelectedItem is TabItem tab)
+                workspace.RecordActivity($"Viewed the {tab.Header} tab.");
+            RefreshReport();
+            zooming.Visibility = tabs.SelectedIndex == 0 ? Visibility.Visible : Visibility.Hidden;
+            RefreshResources();
+        };
         Canvas.ZoomChanged += () => zoom.Text = $"{100 * Canvas.Zoom:0}%";
 
         var below = new Grid { Margin = new(0, 4, 0, 0) };
@@ -139,14 +155,21 @@ public sealed class SimulationView : UserControl
     }
 
     /// Adds next to the selected element, where there is space.
-    public void AddFromToolbox(string type)
+    public void AddFromToolbox(string type) => Added(AddElement(type));
+
+    private string? AddElement(string type)
     {
-        if (ElementTypes.Get(type).IsAttachment) { Attach(Selected, type); return; }
+        if (ElementTypes.Get(type).IsAttachment) { Attach(Selected, type); return null; }
         var all = workspace.Doc.Elements;
         var s = workspace.Doc.Find(Selected);
         var (x, y) = s == null ? (24, 70) : (s.X + ModelCanvas.WidthOf(s) + 30, s.Y);
-        while (all.Any(e => Math.Abs(e.X - x) < 124 && Math.Abs(e.Y - y) < 130)) { y += 140; if (y > 400) { y = 70; x += 150; } }
-        Added(workspace.Editor.Add(type, x, y));
+        if (type == ElementTypes.ShiftClock && all.Count > 0)
+        {
+            x = all.Min(e => e.X);
+            y = (int)Math.Ceiling(all.Max(e => e.Y + ModelCanvas.BoxOf(e).Height)) + 54;
+        }
+        else while (all.Any(e => Math.Abs(e.X - x) < 124 && Math.Abs(e.Y - y) < 130)) { y += 140; if (y > 400) { y = 70; x += 150; } }
+        return workspace.Editor.Add(type, x, y);
     }
     internal void Added(string? id)
     {
@@ -200,7 +223,7 @@ public sealed class SimulationView : UserControl
         UpdateLayout();
         Canvas.Fit();
     }
-    public void ShowDetails() => tabs.SelectedIndex = 1;
+    public void ShowDetails() => tabs.SelectedItem = detailsTab;
 
     // ---------------------------------------------------------------- run
     public async void RunOrStop() => await RunOrStopAsync();
@@ -235,6 +258,8 @@ public sealed class SimulationView : UserControl
         redo.IsEnabled = !running && workspace.Editor.CanRedo;
         remove.IsEnabled = !running && CanRemove;
         settings.IsEnabled = toolbox.IsEnabled = !running;
+        RefreshResources();
+        shiftSets.Refresh();
         run.Content = running ? "Stop run" : "Run simulation";
         start.Visibility = workspace.Doc.Elements.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         legend.Visibility = workspace.ResultIsCurrent && workspace.Finished!.Result.Stations.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -245,6 +270,7 @@ public sealed class SimulationView : UserControl
         var shown = (workspace.State, workspace.Finished, workspace.ResultIsCurrent);
         if (shown != lastShown || details.Content == null || workspace.ResultIsCurrent) BuildDetails();
         lastShown = shown;
+        RefreshReport();
 
         string Setting(string key) => workspace.Doc.Settings[key].Show(CultureInfo.CurrentCulture) is { Length: > 0 } s ? s : "?";
         elements.Text = Count(workspace.Doc.Elements.Count, "element");
@@ -348,6 +374,7 @@ public sealed class SimulationView : UserControl
 
     private void BuildDetails()
     {
+        ResetObsoleteComparison();
         if (workspace.State == RunState.Running || workspace.Finished == null)
         {
             details.Content = Ui.Say(workspace.State == RunState.Running ? "Results appear here when the run ends." : "No results yet. Run the simulation to see them here.").With(new(14, 10, 14, 10));
@@ -365,6 +392,34 @@ public sealed class SimulationView : UserControl
         }
         if (!workspace.ResultIsCurrent)
             page.Children.Add(new Border { Background = Ui.LimitSoft, BorderBrush = Ui.LimitEdge, BorderThickness = new(1), CornerRadius = new(4), Padding = new(10, 6, 10, 6), Margin = new(0, 8, 0, 0), Child = Ui.Say("Out of date. These results are from before the model was changed.", bold: true) });
+
+        page.Children.Add(ComparisonPanel());
+        void AddVisits(FinishedRun scenario, string scenarioName)
+        {
+            if (scenario.Result.Visits.Length == 0) return;
+            var structure = new Structure(scenario.Doc);
+            Section("Patient waiting time in the system", scenarioName);
+            foreach (var visit in scenario.Result.Visits)
+            {
+                page.Children.Add(Ui.Say(VisitDisplay.Description(structure.ByKey(visit.Key))));
+                page.Children.Add(Table(VisitDisplay.Headers, VisitDisplay.Rows(visit).Select(row => (false, row))));
+            }
+        }
+        AddVisits(workspace.Finished, workspace.Title);
+        if (comparisonRun != null) AddVisits(comparisonRun, comparisonName);
+        if (r.HourlyResources.Length > 0)
+        {
+            Section("Resource utilization summary", UtilizationDisplay.Definition);
+            var summary = Table(UtilizationDisplay.SummaryHeaders, UtilizationDisplay.SummaryRows(r, w.Name)
+                .Select(row => (false, row)));
+            System.Windows.Automation.AutomationProperties.SetName(summary, "Resource utilization summary");
+            page.Children.Add(summary);
+        }
+        if (r.HourlyResources.Length > 0 || r.HourlyWaits.Length > 0)
+        {
+            Section("Hourly staffing and waits", "");
+            page.Children.Add(BuildHourlyResults(w));
+        }
 
         if (r.Improvements.Count > 0)
         {

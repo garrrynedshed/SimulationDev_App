@@ -1,0 +1,407 @@
+{
+  "version": 1,
+  "name": "ED Year 5 | INDU 421 centroid screening",
+  "planAspectRatio": 1.7140672782874617,
+  "slots": [
+    {
+      "id": "walk_entry_current",
+      "name": "Public entry",
+      "x": 11.5,
+      "y": 13.8,
+      "width": 3.0,
+      "height": 4.2
+    },
+    {
+      "id": "external_wait_current",
+      "name": "External waiting",
+      "x": 4.5,
+      "y": 24.3,
+      "width": 11.0,
+      "height": 18.4
+    },
+    {
+      "id": "triage_current",
+      "name": "Triage suite",
+      "x": 16.9,
+      "y": 15.8,
+      "width": 8.2,
+      "height": 22.1
+    },
+    {
+      "id": "approach_current",
+      "name": "Ambulance approach",
+      "x": 74.1,
+      "y": 81.1,
+      "width": 4.4,
+      "height": 16.4
+    },
+    {
+      "id": "dock_current",
+      "name": "Ambulance dock",
+      "x": 46.2,
+      "y": 66.0,
+      "width": 30.9,
+      "height": 7.1
+    },
+    {
+      "id": "resuscitation_current",
+      "name": "P1 resuscitation",
+      "x": 77.0,
+      "y": 23.7,
+      "width": 9.3,
+      "height": 18.0
+    },
+    {
+      "id": "urgent_current",
+      "name": "P2 urgent care",
+      "x": 54.7,
+      "y": 26.7,
+      "width": 10.5,
+      "height": 25.7
+    },
+    {
+      "id": "boarding_current",
+      "name": "Boarding bed zone",
+      "x": 60.4,
+      "y": 9.0,
+      "width": 33.5,
+      "height": 7.1
+    },
+    {
+      "id": "xray_current",
+      "name": "X-ray suite",
+      "x": 28.7,
+      "y": 19.7,
+      "width": 7.5,
+      "height": 13.6
+    },
+    {
+      "id": "public_exit_current",
+      "name": "Public discharge exit",
+      "x": 25.9,
+      "y": 3.3,
+      "width": 2.2,
+      "height": 5.1
+    },
+    {
+      "id": "ward_exit_current",
+      "name": "Internal ward transfer",
+      "x": 30.3,
+      "y": 2.1,
+      "width": 6.7,
+      "height": 5.9
+    },
+    {
+      "id": "wait_current",
+      "name": "Current waiting footprint",
+      "x": 17.4,
+      "y": 47.3,
+      "width": 16.0,
+      "height": 16.0
+    },
+    {
+      "id": "wait_east",
+      "name": "Waiting module east",
+      "x": 19.5,
+      "y": 47.3,
+      "width": 16.0,
+      "height": 16.0
+    },
+    {
+      "id": "wait_northeast",
+      "name": "Waiting module northeast",
+      "x": 19.5,
+      "y": 46.2,
+      "width": 16.0,
+      "height": 16.0
+    },
+    {
+      "id": "exam_current",
+      "name": "Current exam footprint",
+      "x": 42.3,
+      "y": 27.8,
+      "width": 9.0,
+      "height": 22.5
+    },
+    {
+      "id": "exam_west",
+      "name": "Exam module west",
+      "x": 41.7,
+      "y": 27.8,
+      "width": 9.0,
+      "height": 22.5
+    },
+    {
+      "id": "exam_southwest",
+      "name": "Exam module southwest",
+      "x": 41.7,
+      "y": 30.2,
+      "width": 9.0,
+      "height": 22.5
+    }
+  ],
+  "departments": [
+    {
+      "id": "walk_entry",
+      "name": "Public entry",
+      "currentSlot": "walk_entry_current",
+      "fixed": true,
+      "allowedSlots": [
+        "walk_entry_current"
+      ],
+      "minWidth": 3.0,
+      "minHeight": 4.2,
+      "minArea": 0.126
+    },
+    {
+      "id": "external_wait",
+      "name": "External waiting",
+      "currentSlot": "external_wait_current",
+      "fixed": true,
+      "allowedSlots": [
+        "external_wait_current"
+      ],
+      "minWidth": 11.0,
+      "minHeight": 18.4,
+      "minArea": 2.024
+    },
+    {
+      "id": "triage",
+      "name": "Triage suite",
+      "currentSlot": "triage_current",
+      "fixed": true,
+      "allowedSlots": [
+        "triage_current"
+      ],
+      "minWidth": 8.2,
+      "minHeight": 22.1,
+      "minArea": 1.8122
+    },
+    {
+      "id": "approach",
+      "name": "Ambulance approach",
+      "currentSlot": "approach_current",
+      "fixed": true,
+      "allowedSlots": [
+        "approach_current"
+      ],
+      "minWidth": 4.4,
+      "minHeight": 16.4,
+      "minArea": 0.7216
+    },
+    {
+      "id": "dock",
+      "name": "Ambulance dock",
+      "currentSlot": "dock_current",
+      "fixed": true,
+      "allowedSlots": [
+        "dock_current"
+      ],
+      "minWidth": 30.9,
+      "minHeight": 7.1,
+      "minArea": 2.1939
+    },
+    {
+      "id": "resuscitation",
+      "name": "P1 resuscitation",
+      "currentSlot": "resuscitation_current",
+      "fixed": true,
+      "allowedSlots": [
+        "resuscitation_current"
+      ],
+      "minWidth": 9.3,
+      "minHeight": 18.0,
+      "minArea": 1.674
+    },
+    {
+      "id": "urgent",
+      "name": "P2 urgent care",
+      "currentSlot": "urgent_current",
+      "fixed": true,
+      "allowedSlots": [
+        "urgent_current"
+      ],
+      "minWidth": 10.5,
+      "minHeight": 25.7,
+      "minArea": 2.6985
+    },
+    {
+      "id": "boarding",
+      "name": "Boarding bed zone",
+      "currentSlot": "boarding_current",
+      "fixed": true,
+      "allowedSlots": [
+        "boarding_current"
+      ],
+      "minWidth": 33.5,
+      "minHeight": 7.1,
+      "minArea": 2.3785
+    },
+    {
+      "id": "xray",
+      "name": "X-ray suite",
+      "currentSlot": "xray_current",
+      "fixed": true,
+      "allowedSlots": [
+        "xray_current"
+      ],
+      "minWidth": 7.5,
+      "minHeight": 13.6,
+      "minArea": 1.02
+    },
+    {
+      "id": "public_exit",
+      "name": "Public discharge exit",
+      "currentSlot": "public_exit_current",
+      "fixed": true,
+      "allowedSlots": [
+        "public_exit_current"
+      ],
+      "minWidth": 2.2,
+      "minHeight": 5.1,
+      "minArea": 0.1122
+    },
+    {
+      "id": "ward_exit",
+      "name": "Internal ward transfer",
+      "currentSlot": "ward_exit_current",
+      "fixed": true,
+      "allowedSlots": [
+        "ward_exit_current"
+      ],
+      "minWidth": 6.7,
+      "minHeight": 5.9,
+      "minArea": 0.3953
+    },
+    {
+      "id": "internal_wait",
+      "name": "Internal seating module",
+      "currentSlot": "wait_current",
+      "fixed": false,
+      "allowedSlots": [
+        "wait_current",
+        "wait_east",
+        "wait_northeast"
+      ],
+      "minWidth": 16.0,
+      "minHeight": 16.0,
+      "minArea": 2.5
+    },
+    {
+      "id": "exam",
+      "name": "Pooled examination module",
+      "currentSlot": "exam_current",
+      "fixed": false,
+      "allowedSlots": [
+        "exam_current",
+        "exam_west",
+        "exam_southwest"
+      ],
+      "minWidth": 9.0,
+      "minHeight": 22.0,
+      "minArea": 2.0
+    }
+  ],
+  "flows": [
+    {
+      "from": "approach",
+      "to": "dock",
+      "trips": 256
+    },
+    {
+      "from": "boarding",
+      "to": "public_exit",
+      "trips": 238
+    },
+    {
+      "from": "boarding",
+      "to": "ward_exit",
+      "trips": 119
+    },
+    {
+      "from": "dock",
+      "to": "internal_wait",
+      "trips": 83
+    },
+    {
+      "from": "dock",
+      "to": "resuscitation",
+      "trips": 87
+    },
+    {
+      "from": "dock",
+      "to": "urgent",
+      "trips": 86
+    },
+    {
+      "from": "exam",
+      "to": "internal_wait",
+      "trips": 1619
+    },
+    {
+      "from": "exam",
+      "to": "public_exit",
+      "trips": 2093
+    },
+    {
+      "from": "exam",
+      "to": "xray",
+      "trips": 656
+    },
+    {
+      "from": "external_wait",
+      "to": "triage",
+      "trips": 2200
+    },
+    {
+      "from": "internal_wait",
+      "to": "boarding",
+      "trips": 91
+    },
+    {
+      "from": "internal_wait",
+      "to": "exam",
+      "trips": 4368
+    },
+    {
+      "from": "resuscitation",
+      "to": "boarding",
+      "trips": 94
+    },
+    {
+      "from": "resuscitation",
+      "to": "dock",
+      "trips": 6
+    },
+    {
+      "from": "triage",
+      "to": "internal_wait",
+      "trips": 2101
+    },
+    {
+      "from": "triage",
+      "to": "resuscitation",
+      "trips": 13
+    },
+    {
+      "from": "triage",
+      "to": "urgent",
+      "trips": 86
+    },
+    {
+      "from": "urgent",
+      "to": "boarding",
+      "trips": 172
+    },
+    {
+      "from": "walk_entry",
+      "to": "external_wait",
+      "trips": 2200
+    },
+    {
+      "from": "xray",
+      "to": "internal_wait",
+      "trips": 656
+    }
+  ]
+}

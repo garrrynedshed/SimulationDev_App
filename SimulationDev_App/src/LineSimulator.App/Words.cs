@@ -54,7 +54,7 @@ public sealed class Words
                 LimitKind.Station => $"It is working, down or in changeover about {100 * Result.Stations.First(s => s.Key == First.Key).Busy:0}% of the time.",
                 LimitKind.Process when structure.ByKey(First.Key)!.Cyclic => $"Shortening work at {Name(First.Key)} raised output the most.",
                 LimitKind.Arrivals => "More parts arriving would raise output more than faster work.",
-                _ => $"{Name(ResourceKey(First))}: in use about {100 * Result.Measures.First(m => m.Kind == MeasureKind.ResourceInUse && m.Key == ResourceKey(First)).Value.Mean:0}% of the time."
+                _ => $"{Name(ResourceKey(First))} used about {100 * Result.Measures.First(m => m.Kind == MeasureKind.ResourceInUse && m.Key == ResourceKey(First)).Value.Mean:0}% of peak capacity on average."
             };
         }
     }
@@ -89,6 +89,9 @@ public sealed class Words
             _ => (structure.ByKey(i.Key)!.Type == ElementTypes.Station ? "cycle" : "work", Experiment.Shorter)
         };
         if (structure.ByKey(i.Key) is not { } e || e.Type == ElementTypes.Resource) return "All of them";
+        if (field is "work" or "cycle" && e.Choice(field + "Varies") == "savedDistribution" &&
+            doc.Distributions.FirstOrDefault(fit => fit.Id == e.Choice("distributionId")) is {} saved)
+            return $"({saved.TimingExpression}) × {factor} s";
         var v = e[field];
         if (v.Number == null) return $"({v.Text}) × {factor} s";
         string Show(double n) => $"{Value.ShowNumber(Math.Round(n, 4), Culture)} {v.Unit}";
@@ -103,7 +106,7 @@ public sealed class Words
             if (!Result.Output.HasInterval) return "Only the original model was run.";
             const string rule = "The element whose 10% shorter time raises output most is the one that limits output.";
             if (!Result.IsClear || First.Kind != LimitKind.Station) return rule;
-            if (Result.Stations.Any(s => structure.ByKey(s.Key)!.Choice("cycleVaries") == "formula")) return rule;
+            if (Result.Stations.Any(s => structure.ByKey(s.Key)!.Choice("cycleVaries") is "formula" or "savedDistribution")) return rule;
             var stations = Result.Stations.Select(s => (Time: s, Cycle: structure.ByKey(s.Key)!.Seconds("cycle"))).ToList();
             var slowest = stations.MaxBy(s => s.Cycle);
             var limit = stations.First(s => s.Time.Key == First.Key);
@@ -125,7 +128,8 @@ public sealed class Words
             MeasureKind.PartsInBuffer => ($"{name}: parts in it, at any moment", Show(m.Value.Mean), Both(Show)),
             MeasureKind.PartsWaitingToEnter => ($"{name}: parts waiting to enter, at any moment", Show(m.Value.Mean), Both(Show)),
             MeasureKind.ResourceSeizures => ($"{name}: seizures per repeat", m.Value.Mean.ToString("0.###", Culture), Both(Show)),
-            MeasureKind.ResourceInUse => ($"{name}: in use, % of time", Percent(m.Value.Mean), Both(Percent)),
+            MeasureKind.ResourceInUse => ($"{name}: mean use (% of peak capacity)", Percent(m.Value.Mean), Both(Percent)),
+            MeasureKind.ScheduledCapacity => ($"{name}: staffed units on average", Show(m.Value.Mean), Both(Show)),
             _ => ($"{name}: wait before work starts, min", Show(m.Value.Mean / 60), Both(x => Show(x / 60)))
         };
     }

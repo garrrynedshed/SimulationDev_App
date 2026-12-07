@@ -1,4 +1,4 @@
-﻿namespace LineSimulator.Model;
+namespace LineSimulator.Model;
 
 public enum RunState { Idle, Running, Stopped, Failed }
 public enum SaveChoice { Save, DontSave, Cancel }
@@ -11,16 +11,47 @@ public sealed record FinishedRun(RunResult Result, ModelDoc Doc);
 public sealed class Workspace
 {
     private readonly WorkerClient worker;
+    private readonly string workerPath;
     private CancellationTokenSource? stopping;
     private string? savedText;
+    private string? exampleOutputDirectory;
     private Structure? structure;
     private List<Problem>? problems;
+    private readonly List<string> reportActivity = ["Started a new model."];
+    public IReadOnlyList<string> ReportActivity => reportActivity.AsReadOnly();
+
+    public void RecordActivity(string action)
+    {
+        if (reportActivity.LastOrDefault() != action) reportActivity.Add(action);
+    }
 
     public Workspace(string workerPath)
     {
+        this.workerPath = workerPath;
         worker = new(workerPath);
         savedText = ModelFile.Write(Editor.Doc);
-        Editor.Changed += () => { structure = null; problems = null; if (State != RunState.Running) (State, Failure) = (RunState.Idle, null); Changed?.Invoke(); };
+        lastReportedDoc = Doc;
+        Editor.Changed += () =>
+        {
+            if (Doc != lastReportedDoc) RecordActivity(DescribeEdit(lastReportedDoc, Doc));
+            lastReportedDoc = Doc;
+            structure = null;
+            problems = null;
+            if (State != RunState.Running) (State, Failure) = (RunState.Idle, null);
+            Changed?.Invoke();
+        };
+    }
+
+    private ModelDoc lastReportedDoc;
+
+    private static string DescribeEdit(ModelDoc before, ModelDoc after)
+    {
+        if (before.Elements.Count < after.Elements.Count) return "Added model elements.";
+        if (before.Elements.Count > after.Elements.Count) return "Removed model elements.";
+        if (before.Settings != after.Settings) return "Changed the simulation run settings.";
+        if (before.Animation != after.Animation) return "Edited the animation layout.";
+        var changes = after.Elements.Where((e, i) => before.Elements[i] != e).Take(2).ToArray();
+        return changes.Length == 1 ? $"Edited {changes[0].DisplayName}." : "Edited the model.";
     }
 
     /// Something a window shows has changed.
@@ -29,7 +60,7 @@ public sealed class Workspace
     public Editor Editor { get; } = new();
     public ModelDoc Doc => Editor.Doc;
     public Structure Structure => structure ??= new(Doc);
-    private string CsvDirectory => FilePath == null ? Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments) : Path.GetDirectoryName(Path.GetFullPath(FilePath))!;
+    public string CsvDirectory => FilePath == null ? exampleOutputDirectory ?? Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments) : Path.GetDirectoryName(Path.GetFullPath(FilePath))!;
     public IReadOnlyList<Problem> Problems => problems ??= Checker.Check(Doc, CsvDirectory);
 
     // ---------------------------------------------------------------- file
@@ -37,21 +68,34 @@ public sealed class Workspace
     public string Title { get; private set; } = "New model";
     public bool HasUnsavedWork => ModelFile.Write(Doc) != savedText;
 
-    private void Load(ModelDoc doc, string? path, string title, bool imported = false)
+    private void Load(ModelDoc doc, string? path, string title, bool imported = false, string? outputDirectory = null)
     {
         if (State == RunState.Running) return;
+        exampleOutputDirectory = outputDirectory;
         (FilePath, Title, Finished, savedText) = (path, title, null, imported ? null : ModelFile.Write(doc));
+        lastReportedDoc = doc;
+        reportActivity.Clear();
+        RecordActivity(title == "New model" && path == null && !imported ? "Started a new model." :
+            imported ? $"Imported {title}." : $"Opened {title}.");
         Editor.Load(doc);
     }
     public void New() => Load(new(), null, "New model");
     public void Import(ModelDoc doc, string title) => Load(doc, null, title, imported: true);
     public void OpenSample() => Load(ModelFile.OpenSample(), null, "Five-station line (sample)");
+    public void OpenExample(string path, string title)
+    {
+        if (State == RunState.Running) return;
+        var doc = ModelFile.Open(path);
+        var directory = Directory.CreateTempSubdirectory("LineSimulator-example-");
+        Load(doc, null, title, outputDirectory: directory.FullName);
+    }
     /// Throws ModelFileException or IOException and keeps the current model if the file cannot be opened.
     public void Open(string path) => Load(ModelFile.Open(path), path, Path.GetFileName(path));
     public void Save(string path)
     {
         ModelFile.Save(Doc, path);
         (FilePath, Title, savedText) = (path, Path.GetFileName(path), ModelFile.Write(Doc));
+        RecordActivity($"Saved {Title}.");
         problems = null;
         Changed?.Invoke();
     }
@@ -81,6 +125,7 @@ public sealed class Workspace
         var doc = Doc;
         using var stop = stopping = new();
         (State, Progress, Failure, Editor.Locked) = (RunState.Running, null, null, true);
+        RecordActivity("Started the simulation.");
         Changed?.Invoke();
         var end = RunState.Idle;
         var context = SynchronizationContext.Current;
@@ -94,9 +139,10 @@ public sealed class Workspace
                 else context.Post(_ => { if (State == RunState.Running) Show(p); }, null);
             }, stop.Token, CsvDirectory));
             Finished = new(result, doc);
+            RecordActivity($"Completed the simulation with seed {doc.Seed}.");
         }
-        catch (OperationCanceledException) { end = RunState.Stopped; }
-        catch (RunProblemException e) { (end, Failure) = (RunState.Failed, e.Problem); }
+        catch (OperationCanceledException) { end = RunState.Stopped; RecordActivity("Stopped the simulation."); }
+        catch (RunProblemException e) { (end, Failure) = (RunState.Failed, e.Problem); RecordActivity("The simulation failed to complete."); }
         finally
         {
             stopping = null;
@@ -104,5 +150,17 @@ public sealed class Workspace
             Changed?.Invoke();
         }
     }
+    public Task<FinishedRun> CompareFileAsync(string path, CancellationToken stop) => Task.Run(async () =>
+    {
+        stop.ThrowIfCancellationRequested();
+        var doc = ModelFile.Open(path);
+        var problems = Checker.Check(doc, Path.GetDirectoryName(Path.GetFullPath(path)));
+        if (problems.Count > 0)
+            throw new ModelFileException(problems[0].Name + ": " + problems[0].Faults[0].Fix);
+        var client = new WorkerClient(workerPath);
+        var result = await client.RunAsync(doc, _ => { }, stop, exportCsv: false);
+        return new FinishedRun(result, doc);
+    }, stop);
+
     public void StopRun() => stopping?.Cancel();
 }

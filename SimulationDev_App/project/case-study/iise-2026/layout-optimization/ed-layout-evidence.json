@@ -1,0 +1,556 @@
+{
+  "source_model": "ed-shifts-year-5.model",
+  "source_model_sha256": "5ae56dc9aab1b9d16b28a23dbd6c2fd7e0fdfb4ccb585beefc35765612d05032",
+  "worker_assemblies_sha256": {
+    "LineSimulator.Worker.dll": "33b6ca65e4ebf0d15afc83d61948137e06ced43be289614d1b3004aca67a90d3",
+    "LineSimulator.Model.dll": "c2768298f6b0fd5c55293f4fe4896205b3e69b677b4573d6dbf391cc2e43d10c",
+    "LineSimulator.Engine.dll": "8a0147380ad8ad73dec0a151a6ebdecd3df2f8fe4c68663158904b3ec82ef19a"
+  },
+  "layout_study_sha256": "fb6cee3228f2e8a223b4c9f7a5d450c7497db9e805d238ed42808c6f2772e849",
+  "floor_plan": {
+    "embedded_plan_sha256": "67d4aa000d661a364ab3cd68c51cef82778e904d79f4df5dc0be74b1b23db80e",
+    "bitmap_width_pixels": 1121,
+    "bitmap_height_pixels": 654,
+    "plan_aspect_ratio": 1.7140672782874617
+  },
+  "cohort": {
+    "measured_arrivals": 2456,
+    "walk_in": 2200,
+    "ambulance_arrivals": 256,
+    "completed_visits_after_drain": 2456,
+    "arrival_cutoff_hours": [
+      672,
+      1344
+    ],
+    "cohort_drain_hours": 168,
+    "timed_patient_trips": 17224,
+    "native_travel_blocks": 22,
+    "directed_department_pairs": 20,
+    "trips_from_each_native_block": {
+      "Entrance and ticket to external waiting": {
+        "from": "walk_entry",
+        "to": "external_wait",
+        "trips": 2200,
+        "walk_in_trips": 2200,
+        "ambulance_arrival_trips": 0
+      },
+      "External waiting to triage": {
+        "from": "external_wait",
+        "to": "triage",
+        "trips": 2200,
+        "walk_in_trips": 2200,
+        "ambulance_arrival_trips": 0
+      },
+      "Ambulance approach and dock": {
+        "from": "approach",
+        "to": "dock",
+        "trips": 256,
+        "walk_in_trips": 0,
+        "ambulance_arrival_trips": 256
+      },
+      "Triage to internal waiting": {
+        "from": "triage",
+        "to": "internal_wait",
+        "trips": 2101,
+        "walk_in_trips": 2101,
+        "ambulance_arrival_trips": 0
+      },
+      "Dock to internal waiting": {
+        "from": "dock",
+        "to": "internal_wait",
+        "trips": 83,
+        "walk_in_trips": 0,
+        "ambulance_arrival_trips": 83
+      },
+      "Triage to resuscitation": {
+        "from": "triage",
+        "to": "resuscitation",
+        "trips": 13,
+        "walk_in_trips": 13,
+        "ambulance_arrival_trips": 0
+      },
+      "Triage to urgent beds": {
+        "from": "triage",
+        "to": "urgent",
+        "trips": 86,
+        "walk_in_trips": 86,
+        "ambulance_arrival_trips": 0
+      },
+      "Dock to resuscitation": {
+        "from": "dock",
+        "to": "resuscitation",
+        "trips": 87,
+        "walk_in_trips": 0,
+        "ambulance_arrival_trips": 87
+      },
+      "Dock to urgent beds": {
+        "from": "dock",
+        "to": "urgent",
+        "trips": 86,
+        "walk_in_trips": 0,
+        "ambulance_arrival_trips": 86
+      },
+      "Waiting to examination": {
+        "from": "internal_wait",
+        "to": "exam",
+        "trips": 2184,
+        "walk_in_trips": 2101,
+        "ambulance_arrival_trips": 83
+      },
+      "Exam to internal waiting": {
+        "from": "exam",
+        "to": "internal_wait",
+        "trips": 1528,
+        "walk_in_trips": 1491,
+        "ambulance_arrival_trips": 37
+      },
+      "Nurse escort to X-ray": {
+        "from": "exam",
+        "to": "xray",
+        "trips": 656,
+        "walk_in_trips": 610,
+        "ambulance_arrival_trips": 46
+      },
+      "X-ray to internal waiting": {
+        "from": "xray",
+        "to": "internal_wait",
+        "trips": 656,
+        "walk_in_trips": 610,
+        "ambulance_arrival_trips": 46
+      },
+      "Waiting to diagnosis room": {
+        "from": "internal_wait",
+        "to": "exam",
+        "trips": 2184,
+        "walk_in_trips": 2101,
+        "ambulance_arrival_trips": 83
+      },
+      "Internal waiting to ED bed": {
+        "from": "internal_wait",
+        "to": "boarding",
+        "trips": 91,
+        "walk_in_trips": 76,
+        "ambulance_arrival_trips": 15
+      },
+      "Exam to public exit": {
+        "from": "exam",
+        "to": "public_exit",
+        "trips": 2093,
+        "walk_in_trips": 2025,
+        "ambulance_arrival_trips": 68
+      },
+      "Resuscitation to ED boarding beds": {
+        "from": "resuscitation",
+        "to": "boarding",
+        "trips": 94,
+        "walk_in_trips": 13,
+        "ambulance_arrival_trips": 81
+      },
+      "Resuscitation to ambulance dock": {
+        "from": "resuscitation",
+        "to": "dock",
+        "trips": 6,
+        "walk_in_trips": 0,
+        "ambulance_arrival_trips": 6
+      },
+      "Urgent treatment to ED boarding beds": {
+        "from": "urgent",
+        "to": "boarding",
+        "trips": 172,
+        "walk_in_trips": 86,
+        "ambulance_arrival_trips": 86
+      },
+      "ED bed to internal ward transfer": {
+        "from": "boarding",
+        "to": "ward_exit",
+        "trips": 119,
+        "walk_in_trips": 67,
+        "ambulance_arrival_trips": 52
+      },
+      "ED bed to public exit": {
+        "from": "boarding",
+        "to": "public_exit",
+        "trips": 238,
+        "walk_in_trips": 108,
+        "ambulance_arrival_trips": 130
+      },
+      "Diagnosis to internal bed waiting": {
+        "from": "exam",
+        "to": "internal_wait",
+        "trips": 91,
+        "walk_in_trips": 76,
+        "ambulance_arrival_trips": 15
+      }
+    }
+  },
+  "independent_scorer": {
+    "unit": "trip·plan-width-unit (width 100, image aspect ratio preserved)",
+    "method": "Directed trips × rectilinear distance between approved rectangular slot centroids",
+    "candidates_tested": 9,
+    "all_feasible_candidate_scores": [
+      {
+        "total": 456234.15606601245,
+        "assignment": {
+          "walk_entry": "walk_entry_current",
+          "external_wait": "external_wait_current",
+          "triage": "triage_current",
+          "approach": "approach_current",
+          "dock": "dock_current",
+          "resuscitation": "resuscitation_current",
+          "urgent": "urgent_current",
+          "boarding": "boarding_current",
+          "xray": "xray_current",
+          "public_exit": "public_exit_current",
+          "ward_exit": "ward_exit_current",
+          "internal_wait": "wait_current",
+          "exam": "exam_current"
+        }
+      },
+      {
+        "total": 450992.55606601253,
+        "assignment": {
+          "walk_entry": "walk_entry_current",
+          "external_wait": "external_wait_current",
+          "triage": "triage_current",
+          "approach": "approach_current",
+          "dock": "dock_current",
+          "resuscitation": "resuscitation_current",
+          "urgent": "urgent_current",
+          "boarding": "boarding_current",
+          "xray": "xray_current",
+          "public_exit": "public_exit_current",
+          "ward_exit": "ward_exit_current",
+          "internal_wait": "wait_current",
+          "exam": "exam_west"
+        }
+      },
+      {
+        "total": 446458.778367529,
+        "assignment": {
+          "walk_entry": "walk_entry_current",
+          "external_wait": "external_wait_current",
+          "triage": "triage_current",
+          "approach": "approach_current",
+          "dock": "dock_current",
+          "resuscitation": "resuscitation_current",
+          "urgent": "urgent_current",
+          "boarding": "boarding_current",
+          "xray": "xray_current",
+          "public_exit": "public_exit_current",
+          "ward_exit": "ward_exit_current",
+          "internal_wait": "wait_current",
+          "exam": "exam_southwest"
+        }
+      },
+      {
+        "total": 446330.5560660125,
+        "assignment": {
+          "walk_entry": "walk_entry_current",
+          "external_wait": "external_wait_current",
+          "triage": "triage_current",
+          "approach": "approach_current",
+          "dock": "dock_current",
+          "resuscitation": "resuscitation_current",
+          "urgent": "urgent_current",
+          "boarding": "boarding_current",
+          "xray": "xray_current",
+          "public_exit": "public_exit_current",
+          "ward_exit": "ward_exit_current",
+          "internal_wait": "wait_east",
+          "exam": "exam_current"
+        }
+      },
+      {
+        "total": 441088.9560660125,
+        "assignment": {
+          "walk_entry": "walk_entry_current",
+          "external_wait": "external_wait_current",
+          "triage": "triage_current",
+          "approach": "approach_current",
+          "dock": "dock_current",
+          "resuscitation": "resuscitation_current",
+          "urgent": "urgent_current",
+          "boarding": "boarding_current",
+          "xray": "xray_current",
+          "public_exit": "public_exit_current",
+          "ward_exit": "ward_exit_current",
+          "internal_wait": "wait_east",
+          "exam": "exam_west"
+        }
+      },
+      {
+        "total": 436555.178367529,
+        "assignment": {
+          "walk_entry": "walk_entry_current",
+          "external_wait": "external_wait_current",
+          "triage": "triage_current",
+          "approach": "approach_current",
+          "dock": "dock_current",
+          "resuscitation": "resuscitation_current",
+          "urgent": "urgent_current",
+          "boarding": "boarding_current",
+          "xray": "xray_current",
+          "public_exit": "public_exit_current",
+          "ward_exit": "ward_exit_current",
+          "internal_wait": "wait_east",
+          "exam": "exam_southwest"
+        }
+      },
+      {
+        "total": 440713.9737288135,
+        "assignment": {
+          "walk_entry": "walk_entry_current",
+          "external_wait": "external_wait_current",
+          "triage": "triage_current",
+          "approach": "approach_current",
+          "dock": "dock_current",
+          "resuscitation": "resuscitation_current",
+          "urgent": "urgent_current",
+          "boarding": "boarding_current",
+          "xray": "xray_current",
+          "public_exit": "public_exit_current",
+          "ward_exit": "ward_exit_current",
+          "internal_wait": "wait_northeast",
+          "exam": "exam_current"
+        }
+      },
+      {
+        "total": 435472.3737288136,
+        "assignment": {
+          "walk_entry": "walk_entry_current",
+          "external_wait": "external_wait_current",
+          "triage": "triage_current",
+          "approach": "approach_current",
+          "dock": "dock_current",
+          "resuscitation": "resuscitation_current",
+          "urgent": "urgent_current",
+          "boarding": "boarding_current",
+          "xray": "xray_current",
+          "public_exit": "public_exit_current",
+          "ward_exit": "ward_exit_current",
+          "internal_wait": "wait_northeast",
+          "exam": "exam_west"
+        }
+      },
+      {
+        "total": 430938.5960303301,
+        "assignment": {
+          "walk_entry": "walk_entry_current",
+          "external_wait": "external_wait_current",
+          "triage": "triage_current",
+          "approach": "approach_current",
+          "dock": "dock_current",
+          "resuscitation": "resuscitation_current",
+          "urgent": "urgent_current",
+          "boarding": "boarding_current",
+          "xray": "xray_current",
+          "public_exit": "public_exit_current",
+          "ward_exit": "ward_exit_current",
+          "internal_wait": "wait_northeast",
+          "exam": "exam_southwest"
+        }
+      }
+    ],
+    "baseline": {
+      "total": 456234.15606601245,
+      "assignment": {
+        "walk_entry": "walk_entry_current",
+        "external_wait": "external_wait_current",
+        "triage": "triage_current",
+        "approach": "approach_current",
+        "dock": "dock_current",
+        "resuscitation": "resuscitation_current",
+        "urgent": "urgent_current",
+        "boarding": "boarding_current",
+        "xray": "xray_current",
+        "public_exit": "public_exit_current",
+        "ward_exit": "ward_exit_current",
+        "internal_wait": "wait_current",
+        "exam": "exam_current"
+      }
+    },
+    "optimum_over_approved_slots": {
+      "total": 430938.5960303301,
+      "assignment": {
+        "walk_entry": "walk_entry_current",
+        "external_wait": "external_wait_current",
+        "triage": "triage_current",
+        "approach": "approach_current",
+        "dock": "dock_current",
+        "resuscitation": "resuscitation_current",
+        "urgent": "urgent_current",
+        "boarding": "boarding_current",
+        "xray": "xray_current",
+        "public_exit": "public_exit_current",
+        "ward_exit": "ward_exit_current",
+        "internal_wait": "wait_northeast",
+        "exam": "exam_southwest"
+      }
+    },
+    "score_reduction": 25295.56003568234,
+    "score_reduction_percent": 5.544424874673857,
+    "directed_leg_deltas": [
+      {
+        "from": "internal_wait",
+        "to": "exam",
+        "trips": 4368,
+        "before_distance": 30.88037466547725,
+        "after_distance": 26.138447814451386,
+        "reduction": 20712.736485280984
+      },
+      {
+        "from": "exam",
+        "to": "internal_wait",
+        "trips": 1619,
+        "before_distance": 30.88037466547725,
+        "after_distance": 26.138447814451386,
+        "reduction": 7677.179571810877
+      },
+      {
+        "from": "triage",
+        "to": "internal_wait",
+        "trips": 2101,
+        "before_distance": 20.99794826048171,
+        "after_distance": 22.45619982158787,
+        "reduction": -3063.786529884041
+      },
+      {
+        "from": "xray",
+        "to": "internal_wait",
+        "trips": 656,
+        "before_distance": 23.852140945584303,
+        "after_distance": 21.11039250669046,
+        "reduction": 1798.5869759143611
+      },
+      {
+        "from": "exam",
+        "to": "public_exit",
+        "trips": 2093,
+        "before_distance": 39.16913470115968,
+        "after_distance": 39.96931311329171,
+        "reduction": -1674.7734165923473
+      },
+      {
+        "from": "exam",
+        "to": "xray",
+        "trips": 656,
+        "before_distance": 21.671766280107043,
+        "after_distance": 22.471944692239077,
+        "reduction": -524.9170383586144
+      },
+      {
+        "from": "internal_wait",
+        "to": "boarding",
+        "trips": 91,
+        "before_distance": 76.6906779661017,
+        "after_distance": 73.94892952720787,
+        "reduction": 249.4991079393391
+      },
+      {
+        "from": "dock",
+        "to": "internal_wait",
+        "trips": 83,
+        "before_distance": 44.563559322033896,
+        "after_distance": 43.10530776092774,
+        "reduction": 121.03487957181125
+      },
+      {
+        "from": "approach",
+        "to": "dock",
+        "trips": 256,
+        "before_distance": 26.17230151650312,
+        "after_distance": 26.17230151650312,
+        "reduction": 0.0
+      },
+      {
+        "from": "boarding",
+        "to": "public_exit",
+        "trips": 238,
+        "before_distance": 54.05883140053524,
+        "after_distance": 54.05883140053524,
+        "reduction": 0.0
+      },
+      {
+        "from": "boarding",
+        "to": "ward_exit",
+        "trips": 119,
+        "before_distance": 47.875557537912584,
+        "after_distance": 47.875557537912584,
+        "reduction": 0.0
+      },
+      {
+        "from": "dock",
+        "to": "resuscitation",
+        "trips": 87,
+        "before_distance": 41.4985727029438,
+        "after_distance": 41.4985727029438,
+        "reduction": 0.0
+      },
+      {
+        "from": "dock",
+        "to": "urgent",
+        "trips": 86,
+        "before_distance": 19.202230151650305,
+        "after_distance": 19.202230151650305,
+        "reduction": 0.0
+      },
+      {
+        "from": "external_wait",
+        "to": "triage",
+        "trips": 2200,
+        "before_distance": 14.879661016949148,
+        "after_distance": 14.879661016949148,
+        "reduction": 0.0
+      },
+      {
+        "from": "resuscitation",
+        "to": "boarding",
+        "trips": 94,
+        "before_distance": 16.2556645851918,
+        "after_distance": 16.2556645851918,
+        "reduction": 0.0
+      },
+      {
+        "from": "resuscitation",
+        "to": "dock",
+        "trips": 6,
+        "before_distance": 41.498572702943804,
+        "after_distance": 41.498572702943804,
+        "reduction": 0.0
+      },
+      {
+        "from": "triage",
+        "to": "resuscitation",
+        "trips": 13,
+        "before_distance": 64.06293487957181,
+        "after_distance": 64.06293487957181,
+        "reduction": 0.0
+      },
+      {
+        "from": "triage",
+        "to": "urgent",
+        "trips": 86,
+        "before_distance": 46.3592774308653,
+        "after_distance": 46.3592774308653,
+        "reduction": 0.0
+      },
+      {
+        "from": "urgent",
+        "to": "boarding",
+        "trips": 172,
+        "before_distance": 32.95200713648528,
+        "after_distance": 32.95200713648528,
+        "reduction": 0.0
+      },
+      {
+        "from": "walk_entry",
+        "to": "external_wait",
+        "trips": 2200,
+        "before_distance": 13.267975022301517,
+        "after_distance": 13.267975022301517,
+        "reduction": 0.0
+      }
+    ]
+  },
+  "preservation": "Original vs observer-instrumented worker runs matched exact arrival, first-doctor and outcome records."
+}

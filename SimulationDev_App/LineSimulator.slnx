@@ -7,5 +7,6 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/LineSimulator.Tests/LineSimulator.Tests.csproj" />
+    <Project Path="tests/LayoutOptimization.Tests/LayoutOptimization.Tests.csproj" />
   </Folder>
 </Solution>

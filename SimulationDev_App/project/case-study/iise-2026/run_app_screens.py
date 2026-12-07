@@ -37,9 +37,9 @@ def read_rows(path):
     return values
 
 
-def projected_rows(rows):
+def projected_rows(rows, growth=GROWTH):
     rng = random.Random(2026)
-    added = round(len(rows) * (GROWTH - 1))
+    added = round(len(rows) * (growth - 1))
     sampled = rng.choices(rows, k=added)
     # Preserve the sampled day and hour while avoiding exact cloned arrival times.
     return sorted([*rows, *((row[0], row[1].replace(minute=0, second=0)

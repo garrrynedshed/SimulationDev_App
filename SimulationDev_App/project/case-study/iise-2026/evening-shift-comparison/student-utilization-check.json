@@ -1,0 +1,112 @@
+{
+  "Resources": [
+    {
+      "Scenario": "Current",
+      "Resource": "Doctors by shift",
+      "SummaryPercent": 40.020770670618745,
+      "PeakHour": 10,
+      "PeakPercent": 54.19330938874189,
+      "VerifiedHourlyRows": 24,
+      "PatientRows": 4912,
+      "LastPatientSimulatedHours": 1366.2327011783334,
+      "CollectionColumns": [
+        {
+          "Column": "Doctors utilization to date (%)",
+          "LastPatientPercent": 44.28702,
+          "IndependentExpected": 44.287020231664115
+        },
+        {
+          "Column": "Doctors 18h utilization to date (%)",
+          "LastPatientPercent": 59.566867,
+          "IndependentExpected": 59.56686671832374
+        }
+      ]
+    },
+    {
+      "Scenario": "Current",
+      "Resource": "General nurses by shift",
+      "SummaryPercent": 14.961071683230456,
+      "PeakHour": 3,
+      "PeakPercent": 33.5087077255291,
+      "VerifiedHourlyRows": 24,
+      "PatientRows": 4912,
+      "LastPatientSimulatedHours": 1366.2327011783334,
+      "CollectionColumns": [
+        {
+          "Column": "General nurses utilization to date (%)",
+          "LastPatientPercent": 16.556747,
+          "IndependentExpected": 16.556747478380192
+        },
+        {
+          "Column": "General nurses 18h utilization to date (%)",
+          "LastPatientPercent": 12.06432,
+          "IndependentExpected": 12.064319517543861
+        }
+      ]
+    },
+    {
+      "Scenario": "Alternative",
+      "Resource": "Doctors by shift",
+      "SummaryPercent": 40.022899033597255,
+      "PeakHour": 10,
+      "PeakPercent": 53.56663348508229,
+      "VerifiedHourlyRows": 24,
+      "PatientRows": 4912,
+      "LastPatientSimulatedHours": 1366.2327011783334,
+      "CollectionColumns": [
+        {
+          "Column": "Doctors utilization to date (%)",
+          "LastPatientPercent": 44.289375,
+          "IndependentExpected": 44.28937548001915
+        },
+        {
+          "Column": "Doctors 18h utilization to date (%)",
+          "LastPatientPercent": 52.616901,
+          "IndependentExpected": 52.616901100877136
+        }
+      ]
+    },
+    {
+      "Scenario": "Alternative",
+      "Resource": "General nurses by shift",
+      "SummaryPercent": 14.965271551804086,
+      "PeakHour": 5,
+      "PeakPercent": 33.98954066093475,
+      "VerifiedHourlyRows": 24,
+      "PatientRows": 4912,
+      "LastPatientSimulatedHours": 1366.2327011783334,
+      "CollectionColumns": [
+        {
+          "Column": "General nurses utilization to date (%)",
+          "LastPatientPercent": 16.561395,
+          "IndependentExpected": 16.56139528469302
+        },
+        {
+          "Column": "General nurses 18h utilization to date (%)",
+          "LastPatientPercent": 11.831321,
+          "IndependentExpected": 11.831321112146693
+        }
+      ]
+    }
+  ],
+  "CompletedVisits": [
+    {
+      "Scenario": "Current",
+      "CompletedVisits": 4912,
+      "MeanDoorToDoctorMinutes": 12.669958968692304,
+      "MeanTotalWaitMinutes": 26.114166277215567,
+      "MeanQueueMinutes": 4.442082498459563,
+      "MeanResidualLabMinutes": 21.672083778755997,
+      "MeanArrivalToExitMinutes": 147.75528322733103
+    },
+    {
+      "Scenario": "Alternative",
+      "CompletedVisits": 4912,
+      "MeanDoorToDoctorMinutes": 12.678450705269398,
+      "MeanTotalWaitMinutes": 26.052992137384493,
+      "MeanQueueMinutes": 4.384123826947616,
+      "MeanResidualLabMinutes": 21.66886831043692,
+      "MeanArrivalToExitMinutes": 147.73167022278113
+    }
+  ]
+}

@@ -25,28 +25,48 @@ public static class Experiment
     public static Simulation Build(ModelDoc doc, int replication, ISimulationListener? listener = null, CancellationToken stop = default) =>
         Build(doc, new Structure(doc), null, replication, listener, stop);
 
-    private static Simulation Build(ModelDoc doc, Structure structure, Change? change, int replication, ISimulationListener? listener, CancellationToken stop, CollectionRepeat? recording = null)
+    private static Simulation Build(ModelDoc doc, Structure structure, Change? change, int replication, ISimulationListener? listener, CancellationToken stop, CollectionRepeat? recording = null, HourlyObservations? hourly = null)
     {
         var sim = new Simulation(doc.Seed, replication, listener, stop);
         var formulas = new ModelFormulas(doc,sim,structure);
-        var resources = structure.InOrder.Where(e => e.Type == T.Resource).ToDictionary(e => e.Id, e => new Resource(sim, structure.KeyOf(e.Id), (int)e.Number("count")));
+        int clockStart = ResourceFields.ClockStart(doc);
+        ShiftSet.Active(doc)?.SetClock(sim, clockStart);
+        var resources = structure.InOrder.Where(e => e.Type == T.Resource).ToDictionary(e => e.Id,e =>
+            e["staffingSchedule"].IsBlank || ResourceFields.Staffing(e,clockStart) is not {} schedule
+                ? new Resource(sim,structure.KeyOf(e.Id),(int)e.Number("count")) : new Resource(sim,structure.KeyOf(e.Id),schedule));
         var nodes = new Dictionary<string, Node>();
-        foreach (var e in structure.InOrder.Where(e => e.Type != T.Resource))
+        if (hourly != null)
+            foreach (var resource in resources.Values)
+                hourly.Resources.Add(resource.Key, resource.MeasureByClockHour(clockStart));
+        foreach (var element in structure.InOrder.Where(e => e.Type != T.Resource))
         {
+            var e = SavedDistributions.EffectiveElement(doc, element);
             string key = structure.KeyOf(e.Id);
             double Factor(string field) => change?.Field == field && change.ElementIds.Contains(e.Id) ? change.Factor : 1;
             double Seconds(string field) => e.Seconds(field) * Factor(field);
             Func<Part,long>? FormulaTime(string field) => e.Choice(field+"Varies") == "formula" ? formulas.Duration(e,key,field,change?.Field == field && change.ElementIds.Contains(e.Id) ? change.Factor : 1) : null;
             Duration Time(string field, string varies) => e.Choice(varies) == "formula" ? default : new(Seconds(field), e.Choice(varies) == T.Random);
+            Func<Part,double>? Priority() => e["priority"].IsBlank ? null : formulas.Numeric(e,key,"priority");
+            ProcessOptions ProcessUse() => new(e.Cyclic ? 1 : ResourceFields.Units(e),
+                [.. ResourceFields.AdditionalRequests(e).Select(r => new ResourceDemand(resources[r.Id], r.Units))],
+                Priority(),e.Choice("preemption") == "interrupt",e.Choice("interruptible") == "yes",formulas.ServiceStart(e));
             nodes[e.Id] = e.Type switch
             {
-                CollectionBlock.Key => new Assign(sim, key, recording?.Observe(e, sim, formulas) ?? (_ => { })),
+                CollectionBlock.Key => new Assign(sim, key, (recording?.Observe(e, sim, formulas) + hourly?.Observe(e,key,sim,formulas,clockStart)) ?? (_ => { })),
                 T.Assign => new Assign(sim,key,formulas.Assign(e,key)),
                 T.Create when e.Choice("arrivals") == "distribution" => new Create(sim,key,null,e.Choice("firstArrival") == "zero",
                     TimeFit.ParseArrival(e["interval"],Factor("interval")).ArrivalClock(sim,key,e.DisplayName,Factor("interval"))),
                 T.Create => new Create(sim, key, e.Choice("arrivals") == T.Always ? null : Duration.Random(Seconds("interval")), e.Choice("firstArrival") == "zero"),
-                T.Process when e.Cyclic => new Process(sim,key,e.MemberIds.Select(id => resources[id]).ToArray(),Time("work","workVaries"),FormulaTime("work")),
-                T.Process => new Process(sim, key, resources[e["resource"].Text], Time("work", "workVaries"),FormulaTime("work")),
+                T.Process when e.Cyclic => new Process(sim,key,e.MemberIds.Select(id => resources[id]).ToArray(),Time("work","workVaries"),FormulaTime("work"),ProcessUse()),
+                T.Process => new Process(sim, key, resources[e["resource"].Text], Time("work", "workVaries"),FormulaTime("work"),ProcessUse()),
+                T.Seize => new Seize(sim,key,new(resources[e.Choice("resource")],ResourceFields.Units(e)),Priority()),
+                T.TrySeize => new TrySeize(sim,key,new(resources[e.Choice("resource")],ResourceFields.Units(e))),
+                T.Release => new Release(sim,key,new(resources[e.Choice("resource")],ResourceFields.Units(e))),
+                T.Decide when e.Choice("decideMode") == "formula" => new FormulaDecide(sim, key, formulas.Numeric(e,key,"condition")),
+                T.Decide when e.Choice("decideMode") == "shift" => new FormulaDecide(sim, key,
+                    _ => sim.Clock?.ShiftId == e.Choice("shiftMember") ? 1 : 0),
+                T.Decide when e.Choice("decideMode") == "hour" => new FormulaDecide(sim, key,
+                    _ => ShiftSet.InHourRange(sim.Clock!.Value.Hour, (int)e.Number("hourStart"), (int)e.Number("hourEnd")) ? 1 : 0),
                 T.Decide => new Decide(sim, key, e.Number("yes") / 100),
                 T.Dispose => new Dispose(sim, key),
                 T.Travel => new Travel(sim, key, e.Seconds("travelTime")),
@@ -80,6 +100,7 @@ public static class Experiment
         // Step 1: the unchanged model, and everything that could limit it 10% shorter.
         var candidates = repeats == 1 ? [] : Candidates(structure);
         var baseRuns = new Detail[repeats];
+        var hourly = new HourlyObservations[repeats];
         AnimationTrace? animationTrace = null;
         var cases = RunCases([null, .. candidates.Select(c => c.Change)], 1);
         var baseline = cases[0].Output;
@@ -111,7 +132,15 @@ public static class Experiment
         {
             Signature = structure.Signature,
             AnimationTrace = animationTrace,
+            HourlyResources = [.. hourly[0].Resources.Keys.SelectMany(key => Enumerable.Range(0,24).Select(h =>
+                new HourlyResource(key,h,hourly.Sum(r=>r.Resources[key].ObservedHours[h]),
+                    hourly.Sum(r=>r.Resources[key].BusyUnitHours[h]),hourly.Sum(r=>r.Resources[key].StaffedUnitHours[h]))))],
+            HourlyWaits = [.. hourly[0].Waits.Keys.SelectMany(key => Enumerable.Range(0,24).Select(h =>
+                new HourlyWait(key,h,hourly.Sum(r=>r.Waits[key][h].Count),hourly.Sum(r=>r.Waits[key][h].Seconds))))],
             CsvErrors = csvErrors.ToDictionary(),
+            Visits = [.. hourly.SelectMany(r => r.Visits.Values).GroupBy(v => v.Key).Select(g =>
+                new CompletedVisits(g.Key, g.Sum(v => v.Count), g.Sum(v => v.WaitSeconds), g.Sum(v => v.StaySeconds),
+                    g.Sum(v => v.FirstContactCount), g.Sum(v => v.FirstContactSeconds)))],
             ResourceSeizures = baseRuns[0].Seizures.Keys.ToDictionary(key => key, key => baseRuns.Select(run => run.Seizures[key]).ToArray()),
             Output = output, LowestRun = baseline.Min(), HighestRun = baseline.Max(),
             IsClear = clear, Limiting = [.. limiting.OrderByDescending(l => l.Gain.Mean).Select(l => l.Change.Key)],
@@ -145,7 +174,8 @@ public static class Experiment
                 try
                 {
                     using var recording = changes[c] == null && csvStaging != null ? new CollectionRepeat(csvStaging, csvErrors) : null;
-                    var sim = Build(doc, structure, changes[c], r, null, stop, recording);
+                    var observation = changes[c] == null ? hourly[r] = new HourlyObservations() : null;
+                    var sim = Build(doc, structure, changes[c], r, null, stop, recording, observation);
                     if (changes[c] == null && r == 0)
                         animationTrace = sim.RunWithAnimationTrace(warmup * 3600, hours * 3600);
                     else
@@ -219,6 +249,11 @@ public static class Experiment
                     case Process p:
                         Measures.Add((MeasureKind.WaitSeconds, p.Key, p.WaitSeconds.Mean));
                         break;
+                    case Seize hold:
+                        Measures.Add((MeasureKind.WaitSeconds, hold.Key, hold.WaitSeconds.Mean));
+                        break;
+                    case Release:
+                        break;
                     case Create c:
                         if (structure.ByKey(c.Key)!.Choice("arrivals") != T.Always) Measures.Add((MeasureKind.PartsWaitingToEnter, c.Key, c.Content.Mean));
                         break;
@@ -229,6 +264,7 @@ public static class Experiment
             foreach (var r in sim.Resources)
             {
                 Measures.Add((MeasureKind.ResourceInUse, r.Key, r.InUse.Mean / r.Capacity));
+                if (r.IsScheduled) Measures.Add((MeasureKind.ScheduledCapacity,r.Key,r.MeanStaffedCapacity));
                 Seizures.Add(r.Key,r.Seizures);
                 Measures.Add((MeasureKind.ResourceSeizures,r.Key,r.Seizures));
             }

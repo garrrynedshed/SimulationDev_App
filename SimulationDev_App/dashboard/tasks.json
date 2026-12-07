@@ -183,8 +183,192 @@
       "owner": "Bernoulli",
       "role": "Programmer",
       "title": "Implement and test the native Animation floor plan editor",
+      "status": "complete",
+      "evidence": "tests/AnimationWorkspace.Tests/FloorPlan.cs and the native ED walkthrough at project/case-study/iise-2026/ed-floor-plan-walkthrough.model. Released build reopened the drawing and stepped the trace."
+    },
+    {
+      "id": "r8-ed-patient-paths",
+      "owner": "Bernoulli",
+      "role": "Programmer",
+      "title": "Implement native ED patient travel and resource flows",
+      "status": "complete",
+      "evidence": "Final ED build and project/case-study/iise-2026/native-ed-verification.json. Three worker runs passed and the final native Animation window showed both recorded entrance markers. Engine regression suite passed 210 checks."
+    },
+    {
+      "id": "r8-ed-capacity-shifts",
+      "owner": "Bernoulli",
+      "role": "Programmer",
+      "title": "Add scheduled resources and waiting-room chair capacity",
+      "status": "complete",
+      "evidence": "R8-ed-shifts-verified native executable, focused staffing/seat tests, and desktop inspection of Year 5 schedules and Animation."
+    },
+    {
+      "id": "r8-ed-five-year-test",
+      "owner": "Peirce",
+      "role": "Student",
+      "title": "Run the five-year ED chair and shift scenarios",
+      "status": "complete",
+      "evidence": "project/case-study/iise-2026/annual-shifts/annual-shift-results.json. Five seeded demand cohorts and two paired seating variants completed."
+    },
+    {
+      "id": "r8-indu421-layout-optimization",
+      "owner": "Bernoulli",
+      "role": "Programmer",
+      "title": "Build the INDU 421 layout study in Animation",
+      "status": "complete",
+      "evidence": "R8-layout-optimization-release, 34 solver checks, native ED Animation overlay test and desktop verification."
+    },
+    {
+      "id": "r8-ed-layout-optimization-test",
+      "owner": "Peirce",
+      "role": "Student",
+      "title": "Compare ED layout assignments with measured native flows",
+      "status": "complete",
+      "evidence": "project/case-study/iise-2026/layout-optimization/ed-layout-evidence.json and ed-layout-native-scorer.json. Student enumeration and native scores agreed."
+    },
+    {
+      "id": "r8-layout-alternatives-design",
+      "owner": "Gauss",
+      "role": "Designer",
+      "title": "Design the Animation layout alternatives workflow",
+      "status": "complete",
+      "evidence": "design/R8-layout-alternatives/mockup.html and notes.md. Edge verified duplicate, edit/trace, solver option, comparison, archive/restore and persistence."
+    },
+    {
+      "id": "r8-native-layout-alternatives",
+      "owner": "Bernoulli",
+      "role": "Programmer",
+      "title": "Build native layout alternatives, shape editing and snapping",
+      "status": "complete",
+      "evidence": "R5-R8-integrated release, native ED acceptance and 40 layout optimization checks."
+    },
+    {
+      "id": "r8-saved-ed-alternatives",
+      "owner": "Peirce",
+      "role": "Student",
+      "title": "Create and compare several saved ED layout alternatives",
+      "status": "complete",
+      "evidence": "project/case-study/iise-2026/layout-optimization/ed-layout-alternatives-native-evidence.json. Four alternatives saved and reopened."
+    },
+    {
+      "id": "r5-resources-tab",
+      "owner": "Bernoulli",
+      "role": "Programmer",
+      "title": "Add Resources between Model and Result details",
+      "status": "complete",
+      "evidence": "R5-R8-integrated release and ResourceWorkspace.Tests against the Year 5 ED model."
+    },
+    {
+      "id": "r5-hourly-results",
+      "owner": "Bernoulli",
+      "role": "Programmer",
+      "title": "Show hourly staffing and wait times in Result details",
+      "status": "complete",
+      "evidence": "R5-hourly-staffing-final and ResourceWorkspace.Tests --hourly."
+    },
+    {
+      "id": "r5-hourly-ed-comparison",
+      "owner": "Peirce",
+      "role": "Student",
+      "title": "Compare evening waits under two Year 5 ED rosters",
+      "status": "complete",
+      "evidence": "project/case-study/iise-2026/evening-shift-comparison/hourly-results.json"
+    },
+    {
+      "id": "r5-scenario-comparison",
+      "owner": "Bernoulli",
+      "role": "Programmer",
+      "title": "Compare scenarios side by side and package the student ED example",
+      "status": "complete",
+      "evidence": "Published app/LineSimulator.exe and evening-shift-comparison/student-comparison-check.json. Desktop verified current vs relief."
+    },
+    {
+      "id": "r5-word-report-analyzer",
+      "owner": "Bernoulli",
+      "role": "Programmer",
+      "title": "Export a Word report with model flow, session actions and simulation graphs",
+      "status": "complete",
+      "evidence": "Year-5-ED-student-report.docx and Microsoft Word edit/save/reopen verification."
+    },
+    {
+      "id": "r8-ed-area-zoom",
+      "owner": "Peirce",
+      "role": "Student",
+      "title": "Add and verify ten selectable ED floor areas across both rosters",
+      "status": "complete",
+      "evidence": "tests/AnimationWorkspace.Tests/AreaZoom.cs checked 20 area selections during recorded scanning."
+    },
+    {
+      "id": "r9-resource-utilization",
+      "owner": "Bernoulli",
+      "role": "Programmer",
+      "title": "Expose resource utilization in formulas, data collection and reports",
+      "status": "awaiting customer review",
+      "evidence": "project/case-study/iise-2026/evening-shift-comparison/student-utilization-check.json"
+    },
+    {
+      "id": "r7-saved-fit-catalog",
+      "owner": "Distribution programmer",
+      "role": "Programmer",
+      "title": "Save fitted distributions and bind Create and Process timing",
+      "status": "complete",
+      "evidence": "tests/TimeFit.Tests/Program.cs reports 55 passing Release checks including worker replay and seeded equivalence."
+    },
+    {
+      "id": "r5-shift-routing",
+      "owner": "Shift programmer",
+      "role": "Programmer",
+      "title": "Implement daily shift sets, the automatic clock, and Decide routing",
+      "status": "complete",
+      "evidence": "tests/LineSimulator.Tests/ShiftClockTests.cs and the integrated shifts-only suite report 59 passing checks."
+    },
+    {
+      "id": "r5-r7-fit-and-shift-controls",
+      "owner": "Designer",
+      "role": "Designer",
+      "title": "Build the native fit picker, Sets editor, and Shift Clock workflow",
+      "status": "complete",
+      "evidence": "tests/Analysis.Tests/FitTests.cs native STA acceptance passed for fit management, Shift Sets, Shift Clock and both Decide modes."
+    },
+    {
+      "id": "student-r2-validation",
+      "owner": "Meitner",
+      "role": "Student / process reviewer",
+      "title": "Prepare the offline twin throughput validation procedure and worked example",
+      "status": "complete",
+      "evidence": "project/student-r2-validation.md documents the plant records, two-week holdout and worked pass and fail examples"
+    },
+    {
+      "id": "student-r5-reference-case",
+      "owner": "Meitner",
+      "role": "Student / process reviewer",
+      "title": "Find an uncovered no-code Arena reference case and calculate expected results",
+      "status": "complete",
+      "evidence": "project/student-r2-validation.md gives the Batch and Separate fixture and expected event times. Native execution awaits toolbox support."
+    },
+    {
+      "id": "student-r8-playback-checks",
+      "owner": "Meitner",
+      "role": "Student / process reviewer",
+      "title": "Prepare the ten paused animation checks and 500-part performance procedure",
+      "status": "complete",
+      "evidence": "project/student-r2-validation.md gives ten trace comparisons and a 30 fps measurement procedure. Execution is pending."
+    },
+    {
+      "id": "student-application-changelog",
+      "owner": "Meitner",
+      "role": "Student / process reviewer",
+      "title": "Maintain the application changelog after verified deliveries",
       "status": "in progress",
-      "evidence": "project/briefs/R8-programmer-floor-plan-editor.md"
+      "evidence": "Initial changelog saved in project/application-changelog.md. Update it after verified deliveries and rerun the examples on the latest app build."
+    },
+    {
+      "id": "student-basic-use-examples",
+      "owner": "Meitner",
+      "role": "Student / process reviewer",
+      "title": "Write and verify beginner examples for the Windows app",
+      "status": "complete",
+      "evidence": "project/basic-use-examples.md records six successful headless runs across two worker builds, with model hashes and expected outputs."
     }
   ]
 }

@@ -54,6 +54,17 @@ internal static partial class Program
         try
         {
             window.Show(); Pump();
+            if (args is ["--student-area-zoom", var current, var relief])
+            {
+                CheckAreaZoom(window, ws, current);
+                CheckAreaZoom(window, ws, relief);
+                return;
+            }
+            if (args is ["--student-ed-objects", var model, var evidence])
+            {
+                CheckStudentEdObjects(window, ws, temp.FullName, model, evidence);
+                return;
+            }
             window.New();
             Click(window,"Animation");
             var animation = Controls<AnimationWorkspace>(window).Single();
@@ -82,7 +93,7 @@ internal static partial class Program
             Must(AnimationLayout.Decode(layout.FloorPlan!).PixelWidth == 2,"Missing embedded floor plan");
             Console.WriteLine("File New: right split, editable artwork, two-vertex path, embedded image and floor plan survived save/load.");
 
-            window.OpenSample(); Pump();
+            ws.OpenSample(); Pump();
             Must(ws.Doc.Animation == null && !ws.HasUnsavedWork && Controls<AnimationWorkspace>(window).Single() == animation,
                 "Old sample with no layout was changed on open");
             var combo = Named<ComboBox>(animation,"Animation objects and unplaced elements");
@@ -163,6 +174,12 @@ internal static partial class Program
             Console.WriteLine("Detached window retained the frame; closing it during a results run gave 14 departures across 2 repeats. View menu reopened Animation; layout edits preserved current results.");
             Named<ComboBox>(animation,"Animation workspace view").SelectedItem = "Close animation";
             CheckEntityPath(window,ws,temp.FullName,args.Contains("--demo"));
+            if (args.Length == 3 && args[0] == "--floor-plan")
+                CheckFloorPlan(window,ws,temp.FullName,args[1],args[2]);
+            if (args.Length == 3 && args[0] == "--layout-study")
+                CheckLayoutStudy(window,ws,args[1],args[2]);
+            if (args.Length == 3 && args[0] == "--native-alternatives")
+                CheckNativeAlternatives(window,ws,temp.FullName,args[1],args[2]);
         }
         finally { window.Close(); temp.Delete(true); }
     }

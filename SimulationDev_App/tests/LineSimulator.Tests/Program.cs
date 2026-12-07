@@ -16,11 +16,17 @@ internal static class Program
         Console.WriteLine($"Seed {seed}. [a, b] is a 95% confidence range. Random checks pass only if the whole range is within the tolerance.");
         try
         {
-            ResourceSetTests.Run();
-            AssignTests.Run();
-            EngineTests.Run(seed);
-            ModelTests.Run(seed);
-            WindowTests.Run(Option("--pictures"));
+            ResourceShiftTests.Run();
+            ShiftClockTests.Run();
+            if (!args.Contains("--shifts-only"))
+            {
+                ResourceSetTests.Run();
+                PriorityResourceTests.Run();
+                AssignTests.Run();
+                EngineTests.Run(seed);
+                ModelTests.Run(seed);
+                WindowTests.Run(Option("--pictures"));
+            }
         }
         catch (Exception e) { Check.That("No unexpected error", false, e.ToString()); }
         Console.WriteLine($"\n{(Check.Failures == 0 ? $"ALL {Check.Count} CHECKS PASSED" : $"{Check.Failures} OF {Check.Count} CHECKS FAILED")} in {clock.Elapsed.TotalSeconds:F0} s");

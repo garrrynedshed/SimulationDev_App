@@ -9,12 +9,47 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
 {
     private sealed record Definition(bool Variable, bool Text, object? Initial);
     private readonly Dictionary<string, Definition> names = Declarations(doc);
-    public Func<Part, object?> Reader(string name) => Resolve(name).Read;
+    public Func<Part, object?> Reader(string expression) =>
+        expression.All(c => char.IsLetterOrDigit(c) || c == '_' || c == '.') ? Resolve(expression).Read :
+            new Formula<Part>(expression, Resolve, null, Utilization).Parse().Read;
+
+    private Expr Utilization(string name, Expr? hour)
+    {
+        var element = ResourceUtilization.Find(doc, name) ?? throw new FormatException($"Unknown resource '{name}'.");
+        string key = structure.KeyOf(element.Id);
+        // During validation the simulation has no resources. During a run they are in place
+        // before formulas are bound, allowing integration to start at simulation time zero.
+        var pool = sim.Resources.FirstOrDefault(resource => resource.Key == key);
+        pool?.MeasureByClockHour(ResourceFields.ClockStart(doc));
+        return new(false, part =>
+        {
+            double? value = hour?.Number(part);
+            if (value is double h && (h < 0 || h >= 24 || h != Math.Truncate(h)))
+                throw new FormatException("ResourceUtilization needs a whole clock hour from 0 to 23.");
+            var hours = pool!.MeasuredUnitHours((int?)value);
+            return ResourceUtilization.Percent(hours.BusyUnitHours, hours.StaffedUnitHours);
+        });
+    }
+    internal Func<Part, object?> NumericReader(string name)
+    {
+        var value = Resolve(name);
+        return value.Text ? throw new FormatException($"'{name}' must be a numeric time in seconds.") : value.Read;
+    }
     private static readonly Regex Declaration = new("""^(attribute|variable)\s+([a-z_][a-z0-9_]*)\s+(number|text)(?:\s*=\s*(.*))?$""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private static readonly string[] Builtins = ["TimeNow","PartNumber","LineEntry","ElapsedInLine","WaitingTime","WorkingTime","BlockedTime","Repeat","PartsInLine"];
     public static IEnumerable<string> Names(ModelDoc doc) => Declarations(doc).Keys.Concat(Builtins)
-        .Concat(doc.Elements.Where(e => e.Type is "station" or "buffer" or "process").Select(e =>
-            (Regex.IsMatch(e.Name, "^[a-zA-Z_][a-zA-Z0-9_]*$") ? e.Name : e.Id) + (e.Type == "station" ? ".State" : ".Count")));
+        .Concat(ShiftSet.Active(doc) != null ? ["Clock.Hour", "Clock.Shift"] : Array.Empty<string>())
+        .Concat(doc.Elements.SelectMany(e =>
+        {
+            string key = Regex.IsMatch(e.Name,"^[a-zA-Z_][a-zA-Z0-9_]*$") ? e.Name : e.Id;
+            return e.Type switch
+            {
+                ElementTypes.Station => new[] { key+".State" },
+                ElementTypes.Process or ElementTypes.Buffer or ElementTypes.Seize => new[] { key+".Count" },
+                ElementTypes.Resource => new[] { key+".Busy", key+".Capacity" },
+                _ => []
+            };
+        }));
     private static Dictionary<string, Definition> Declarations(ModelDoc doc)
     {
         var result = new Dictionary<string, Definition>(StringComparer.OrdinalIgnoreCase);
@@ -48,6 +83,11 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
     }
     private Expr Resolve(string name)
     {
+        if (name.Equals("Clock.Hour", StringComparison.OrdinalIgnoreCase) || name.Equals("Clock.Shift", StringComparison.OrdinalIgnoreCase))
+        {
+            if (ShiftSet.Active(doc) == null) throw new FormatException($"Configure a Shift Clock to use '{name}'.");
+            return new(name.Equals("Clock.Shift", StringComparison.OrdinalIgnoreCase), _ => sim.Variables[name]);
+        }
         if (names.TryGetValue(name, out var d))
         {
             string key = name.ToUpperInvariant();
@@ -67,8 +107,16 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
             Node Node() => sim[structure.KeyOf(element.Id)];
             if (path[1].Equals("State",StringComparison.OrdinalIgnoreCase) && element.Type == "station")
                 return new(true,_ => ((Station)Node()).State.ToString());
-            if (path[1].Equals("Count",StringComparison.OrdinalIgnoreCase) && element.Type is "buffer" or "process")
-                return new(false,_ => (double)(Node() is Process process ? process.Queued : ((PartBuffer)Node()).Inside));
+            if (path[1].Equals("Count",StringComparison.OrdinalIgnoreCase) && element.Type is "buffer" or "process" or "seize")
+                return new(false,_ => (double)(Node() switch { Process process => process.Queued, Seize seize => seize.Queued,
+                    PartBuffer buffer => buffer.Inside, _ => throw new FormatException($"'{name}' does not have a part count.") }));
+            if (element.Type == ElementTypes.Resource)
+            {
+                Resource? pool = null;
+                Resource Pool() => pool ??= sim.Resources.First(r => r.Key == structure.KeyOf(element.Id));
+                if (path[1].Equals("Busy",StringComparison.OrdinalIgnoreCase)) return new(false,_ => (double)Pool().Busy);
+                if (path[1].Equals("Capacity",StringComparison.OrdinalIgnoreCase)) return new(false,_ => (double)Pool().StaffedCapacity);
+            }
         }
         throw new FormatException($"Unknown value '{name}'.");
     }
@@ -88,7 +136,7 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
                 if (equals < 1) throw new FormatException("Expected name = formula.");
                 string target = raw[..equals].Trim().ToUpperInvariant();
                 if (!names.TryGetValue(target,out var d)) throw new FormatException($"Unknown target '{target}'.");
-                var expression = new Formula<Part>(raw[(equals+1)..],Resolve,rng.NextUnit).Parse();
+                var expression = new Formula<Part>(raw[(equals+1)..],Resolve,rng.NextUnit,Utilization).Parse();
                 if (d.Text != expression.Text) throw new FormatException("Target and value types differ.");
                 actions.Add(p => {
                     try
@@ -108,7 +156,7 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
     public Func<Part,long> Duration(Element element,string key,string field,double factor)
     {
         var rng = sim.Stream(key+"/formula");
-        var expression = new Formula<Part>(element[field].Show(CultureInfo.InvariantCulture),Resolve,rng.NextUnit).Parse();
+        var expression = new Formula<Part>(element[field].Show(CultureInfo.InvariantCulture),Resolve,rng.NextUnit,Utilization).Parse();
         if (expression.Text) throw new FormatException($"{element.DisplayName}: work time must be numeric (seconds).");
         return p => {
             try
@@ -119,5 +167,32 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
             }
             catch (FormatException ex) { throw new FormatException($"{element.DisplayName}, {field} '{element.Choice(field)}': {ex.Message}"); }
         };
+    }
+
+    public Func<Part, double> Numeric(Element element, string key, string field)
+    {
+        string detail = $"{element.DisplayName}, {field}";
+        try
+        {
+            var rng = sim.Stream(key + "/" + field);
+            var expression = new Formula<Part>(element[field].Show(CultureInfo.InvariantCulture), Resolve, rng.NextUnit,Utilization).Parse();
+            if (expression.Text) throw new FormatException("Expected a numeric formula.");
+            return part =>
+            {
+                try { return expression.Number(part); }
+                catch (FormatException ex) { throw new FormatException($"{detail}: {ex.Message}"); }
+            };
+        }
+        catch (FormatException ex) { throw new FormatException($"{detail}: {ex.Message}"); }
+    }
+
+    public Action<Part>? ServiceStart(Element element)
+    {
+        string name = element.Choice("startTimeAttribute").Trim();
+        if (name == "") return null;
+        if (!names.TryGetValue(name, out var definition) || definition.Variable || definition.Text)
+            throw new FormatException($"{element.DisplayName}: '{name}' must be a declared numeric attribute.");
+        string key = name.ToUpperInvariant();
+        return part => part.SetAttribute(key, sim.Seconds);
     }
 }

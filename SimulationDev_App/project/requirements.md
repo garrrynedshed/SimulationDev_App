@@ -43,6 +43,13 @@ R3, R4 and R7 do not count toward project confidence while they are Later.
 
 ## R5: Arena-style elements in one Windows application
 
+- **Shift routing extension, 2026-12-06.** A model author creates named daily shift sets and places a standalone automatic Shift Clock. It publishes the current shift and hour for formulas and Decide routing even when no entities arrive. It uses the model clock start and publishes before staffing or flow at tied timestamps. Resource staffing stays independently configured. The customer approved implementation of the reviewed plan. The PM reran all 59 integrated shift checks, including the 06:00 staffing and Day routing tie, overnight and no-arrival updates, replication reset and identical animation trace with an unused clock. The native STA test also verified correction of invalid overnight rows, draft reset on model load, selecting a set from Shift Clock, and both Decide modes. Awaiting customer review.
+
+- **Report analyzer.** Export an editable Microsoft Word report that explains how the model was used and how entities flow through the simulation, with graphs from the simulation results.
+
+- **Result details extension, 2026-12-06.** Show hourly staffing and patient waits with general-purpose headers and built-in plain-language interpretations. Use the chart to compare the current Year 5 ED roster with an alternative that reduces evening waits.
+- **Scenario comparison, 2026-12-06.** Compare two models side by side in Result details, describe when waits improve or worsen, and ship the student Year 5 ED model as the suggested example with its evening relief companion.
+
 - **Customer's words** (2026-12-06): "I would like a fully integrated windows app that gives the option for different type of elements like Arena Simulation software". Selected: "Add material handling".
 - **Confirmed wording**: In one Windows application, the user builds a model by dragging elements onto a canvas and connecting them, then runs it, watches it and reads the results. First release elements: Create, Process, Decide, Batch, Separate, Assign, Record, Dispose, resources, queues, stations, buffers, breakdowns, changeovers, conveyors, forklifts and routes. One installer, with nothing else to set up.
 - **Agreed acceptance test**: Ten reference models that together use every element are built without code. Results are within 2% of the known answer, or within 5% of Arena where no known answer exists.
@@ -61,6 +68,8 @@ R3, R4 and R7 do not count toward project confidence while they are Later.
 
 ## R7: Upload and transform data, starting with time studies
 
+- **Saved fit extension, 2026-12-06.** A model author saves a fitted distribution from Data Analysis as a named entry in the model and selects it in Create or Process. Every refit saves a separate entry. The customer approved implementation of the reviewed plan. The PM reran all 55 Release fit checks, including saved fit persistence, seeded equivalence and the separate worker's three eight-hour repetitions. The worker recorded 8,640 arrivals and 8,637 completed services with the expected ten-second gaps and three-second service durations. The native STA test also verified minute and millisecond conversion, block selection, stable references through rename, and referenced deletion feedback. Awaiting customer review.
+
 - **Customer's words** (2026-12-06): "i have time study data that should be able to be uploaded to the software and have fully query options for transforming the data"; then "the data files can have their own names and the user can describe the reference from the entries in formulas and variables"
 - **Draft wording, awaiting confirmation**: The user uploads Excel or CSV files and transforms them inside the application: filter, sort, clean, split, calculate, convert units, join, group and pivot, through visual steps or SQL. The steps are saved and can be rerun on a new file, and the original file is never changed. The result can set a station's times directly, as raw values or a fitted distribution. No fixed file layout is required: the user names each data set, says what its columns and entries mean (such as station, time and unit), and uses those names in formulas, variables and Python, for example `WeldStudy.CycleTime` or `Average(WeldStudy.CycleTime)`.
 - **Added by the project manager, not requested**: distribution fitting, saved steps, use of results in stations
@@ -69,6 +78,8 @@ R3, R4 and R7 do not count toward project confidence while they are Later.
 
 ## R8: Animation section to show how operations flow
 
+- **Year 5 ED playback objects.** Show bed occupancy, walk-in and ambulance patients, X-ray scanning and active blood collection using the student-reviewed designs. Verify state changes against the model’s recorded times.
+
 - **Customer's words** (2026-12-06): "can there be an animation section for the simulation designer to make visually demonstrated processes to understand the flow of the operations"; then "i would like to have the simulation window and animation windows separately so that the user can have clean separation of work"; then "the user should be able to have split screen internally to see both views at the same time. yes the first release should have the animation"
 - **Confirmed wording**: The application has an Animation section where the person building the model lays out a 2D picture of the operation: place a floor plan image, position the model's elements on it, choose pictures for parts, machines, people and forklifts, draw paths, and add labels, counters and charts. Running it shows parts moving, queues growing and machines working, waiting, blocked, down or changing over, with play, pause, step and speed controls. The animation always follows the simulation; it is not drawn separately. Runs for results work without it. The Simulation window (build, run, results) and the Animation window (layout, playback) are separate workspaces. Inside the application the user can show either one alone, or both at once in a split screen with an adjustable divider. The user can drag the animation to the right side of the main window, or to another side, and the application remembers where it was (customer request, 2026-12-06). The animation can also be opened in its own window, for example on a second screen. Both belong to the same model and file. Opening, closing or editing the animation never changes the model or its results, and an element added to the model appears in the Animation window as "not placed yet".
 - **Added by the project manager, not requested**: presentation view without editing tools, video export
@@ -76,9 +87,12 @@ R3, R4 and R7 do not count toward project confidence while they are Later.
 - **Not included**: 3D
 - **Design draft** (2026-12-06): `design/R8-animation/mockup.html`, awaiting customer review. Not ticked.
 - **Floor plan authoring extension** (2026-12-06, design draft): The customer requested an interface to create floor plans inside the simulation software. The designer's clickable draft at `design/R8-floor-plan-editor/mockup.html` covers blank and imported plans, scale, drawing, linked model objects and sample route playback. The team verified the draft in Edge. Awaiting customer review and native implementation feasibility.
+- **Native floor plan evidence** (2026-12-06): The staged Windows build imported and reopened the supplied ED plan with hand-drawn geometry and a linked triage block. Calibration, opacity, layout history, blank plan and binding persistence passed native tests. Original and edited models produced identical simulation results. This verifies the floor plan slice. The full R8 acceptance test and customer acceptance are pending.
 - **Evidence**: Clear and Testable: customer answered "yes the first release should have the animation" when asked about the 2D window as drafted, and added the split screen, 2026-12-06
 
 ## R9: Record entity data to CSV files with a data collection block
+
+- **Resource utilization.** A model author can record resource utilization with a programmable function. Simulation results reports show resource utilization summaries and hourly utilization based on staffed capacity. For the ED model, reports show cumulative patient waiting per completed visit, time to first doctor contact and arrival-to-exit time, with waiting grouped by arrival hour.
 
 - **Customer's words** (2026-12-06): "develop assignable blocks that can be used to record csv file data of the attributes and variables of an entity in the system when they pass through a data collection block"
 - **Related**: the Assign block, which sets attributes and variables, is already part of R5 (at 70) and may be built.

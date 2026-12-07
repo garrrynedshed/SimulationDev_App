@@ -48,7 +48,24 @@ Require(JsonSerializer.Serialize(prefix) == JsonSerializer.Serialize(full) && is
 var wide = Line();
 for (int i = 0; i < 100; i++) _ = new Resource(wide, $"extra{i}", 1);
 var limited = wide.RunWithAnimationTrace(0, 200)!;
-Require(limited.Truncated && limited.Frames.Sum(f => f.Nodes.Length) <= 16384, "Node budget on wide models");
+Require(!limited.Truncated && limited.Frames.Length == 201 &&
+    limited.Frames.Sum(f => f.RecordedNodes.Length) <= 16384 &&
+    limited.Frames.All(f => f.Nodes.Length == limited.Frames[0].Nodes.Length),
+    "Changing nodes on a wide model share complete snapshots within the sample budget");
+var reloaded = JsonSerializer.Deserialize<AnimationTrace>(JsonSerializer.Serialize(limited))!;
+Require(limited.Frames.Zip(reloaded.Frames).All(pair => pair.First.Nodes.SequenceEqual(pair.Second.Nodes)),
+    "Wide-model worker roundtrip reconstructs every settled node, including unchanged resources");
+var blockedProcess = new Simulation(7,0);
+var drawNurse = new Resource(blockedProcess,"nurse",1);
+new Create(blockedProcess,"patients",Duration.Fixed(2),firstAtZero:true)
+    .To(new Process(blockedProcess,"draw",drawNurse,Duration.Fixed(1)))
+    .To(new Station(blockedProcess,"slow destination",new(Duration.Fixed(10))))
+    .To(new Dispose(blockedProcess,"exit"));
+var clinical = blockedProcess.RunWithAnimationTrace(0,8)!;
+var atThree = clinical.Frames.Single(f => f.Microseconds == 3_000_000);
+Require(atThree.Movements.Any(m => m.Key == "draw" && m.Kind == AnimationMovementKind.WorkEnded && m.EntityId == 2) &&
+    atThree.Nodes.Any(n => n.Key == "draw" && n.Inside == 1),
+    "Process service completion is recorded while the patient is still blocked at the destination");
 
 var doc = ModelFile.OpenSample();
 doc = doc with { Settings = doc.Settings.SetItem("hours", new(1)).SetItem("warmup", new(0)).SetItem("repeats", new(3)) };

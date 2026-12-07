@@ -8,7 +8,7 @@ namespace LineSimulator.App;
 
 internal sealed partial class AnimationWorkspace
 {
-    private enum FloorTool { Area, Wall, Opening, Scale }
+    private enum FloorTool { Area, Wall, Opening, Scale, Move }
     private readonly WrapPanel floorTools = new(), floorInspector = new();
     private readonly ComboBox floorItems = new() { Width = 135 };
     private readonly TextBox floorName = new() { Width = 120, MaxLength = 60, Text = "New area" };
@@ -17,6 +17,7 @@ internal sealed partial class AnimationWorkspace
         SmallChange = 5, LargeChange = 10, IsSnapToTickEnabled = true, TickFrequency = 5, IsMoveToPointEnabled = true };
     private readonly TextBlock floorScale = Ui.Say("", 12, Ui.Muted), opacityLabel = Ui.Say("Reference opacity", 12);
     private Button floorUndo = null!, floorRedo = null!, editFloorItem = null!, removeFloorItem = null!, renameFloorItem = null!;
+    private Button zoomFloorArea = null!;
     private FloorTool? floorTool;
     private AnimationPoint? floorFirst, floorPointer;
     private string? floorSelected, floorChanging;
@@ -34,13 +35,15 @@ internal sealed partial class AnimationWorkspace
         floorRedo = Button("Redo layout", () => ChangeLayoutHistory(true));
         editFloorItem = Button("Redraw", ChangeSelectedFloorItem);
         renameFloorItem = Button("Rename area", RenameFloorArea);
+        zoomFloorArea = Button("Zoom to selected area", () => PickChoice(areaZoom, floorSelected ?? ""));
         removeFloorItem = Button("Remove shape", RemoveSelectedFloorItem);
-        Add(floorTools, Button("Import reference…", () => ImportImage(true)),
+        Add(floorTools, Button("Blank plan", BlankFloorPlan), Button("Import reference…", () => ImportImage(true)),
             Button("Draw area", () => StartFloorTool(FloorTool.Area)), Button("Draw wall", () => StartFloorTool(FloorTool.Wall)),
             Button("Place opening", () => StartFloorTool(FloorTool.Opening)), Button("Calibrate scale", () => StartFloorTool(FloorTool.Scale)),
             Ui.Say("Distance (m)", 12), floorDistance, floorScale);
-        Add(floorInspector, Ui.Say("Plan objects"), floorItems, Ui.Say("Area name", 12), floorName, renameFloorItem,
+        Add(floorInspector, Ui.Say("Plan objects"), floorItems, zoomFloorArea, Ui.Say("Area name", 12), floorName, renameFloorItem,
             editFloorItem, removeFloorItem, floorUndo, floorRedo, opacityLabel, floorOpacity);
+        BuildShapeTools();
 
         floorItems.SelectionChanged += (_, _) =>
         {
@@ -76,13 +79,15 @@ internal sealed partial class AnimationWorkspace
             if (floorTool == null) return;
             var pixel = e.GetPosition(canvas);
             SetToolCursor(pixel);
-            floorPointer = canvas.ToolboxPosition(pixel, true);
+            floorPointer = FloorPointer(pixel);
             ShowToolCursor(true);
             canvas.DrawFloorDraft(floorFirst, floorPointer, floorTool == FloorTool.Area);
         };
         canvas.PreviewKeyDown += OnFloorKey;
+        canvas.SizeChanged += (_, _) => canvas.DrawFloorDraft(floorFirst, floorPointer, floorTool == FloorTool.Area);
         return new Expander { Header = "Floor plan editor", IsExpanded = true,
-            Content = Ui.Stack(floorTools, floorInspector) };
+            Content = new ScrollViewer { Content = Ui.Stack(floorTools, floorInspector), MaxHeight = 130,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled } };
     }
 
     private void OnFloorKey(object sender, KeyEventArgs e)
@@ -105,11 +110,11 @@ internal sealed partial class AnimationWorkspace
                 double dx = e.Key == Key.Left ? -1 : e.Key == Key.Right ? 1 : 0;
                 double dy = e.Key == Key.Up ? -1 : e.Key == Key.Down ? 1 : 0;
                 double increment = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) ? .10 : .01;
-                point = new(Math.Clamp(point.X + dx*bounds.Width*increment, bounds.Left+.01, bounds.Right-.01),
-                    Math.Clamp(point.Y + dy*bounds.Height*increment, bounds.Top+.01, bounds.Bottom-.01));
+                point = new(Math.Clamp(point.X + dx*bounds.Width*increment, bounds.Left, bounds.Right),
+                    Math.Clamp(point.Y + dy*bounds.Height*increment, bounds.Top, bounds.Bottom));
                 SetToolCursor(point);
                 ShowToolCursor(true);
-                floorPointer = canvas.ToolboxPosition(point, true);
+                floorPointer = FloorPointer(point);
                 canvas.DrawFloorDraft(floorFirst, floorPointer, floorTool == FloorTool.Area);
                 break;
             default: return;
@@ -134,6 +139,7 @@ internal sealed partial class AnimationWorkspace
             FloorTool.Area => "Enter an area name, then choose two opposite corners.",
             FloorTool.Wall => "Choose the start and end of the wall.",
             FloorTool.Opening => "Choose a position along an existing wall.",
+            FloorTool.Move => "Choose the new position for the first endpoint. The shape keeps its dimensions.",
             _ => "Enter the known distance in meters, then choose two reference points."
         };
     }
@@ -160,7 +166,8 @@ internal sealed partial class AnimationWorkspace
         if (!canvas.PlanBounds.Contains(pixel))
         { status.Text = "Choose a point inside the floor plan."; return true; }
 
-        var point = canvas.ToolboxPosition(pixel, true);
+        var point = FloorPointer(pixel);
+        if (tool == FloorTool.Move) { MoveShapeTo(point); return true; }
         if (tool == FloorTool.Opening) return PlaceFloorOpening(pixel);
         if (floorFirst is not {} first)
         {
@@ -169,7 +176,7 @@ internal sealed partial class AnimationWorkspace
             status.Text = "Choose the second point.";
             return true;
         }
-        Vector span = canvas.FloorPoint(first)-pixel;
+        Vector span = canvas.FloorPoint(first)-canvas.FloorPoint(point);
         if (span.Length < 3 || tool == FloorTool.Area && (Math.Abs(span.X) < 3 || Math.Abs(span.Y) < 3))
         { status.Text = "Choose a second point farther from the first."; return true; }
 
@@ -221,6 +228,11 @@ internal sealed partial class AnimationWorkspace
         if (nearest == null) { status.Text = "Choose a point on the inside of a wall to place an opening."; return true; }
 
         string id = floorChanging ?? NewId();
+        var point = SnapFloorPoint(canvas.ToolboxPosition(pixel,true),floorChanging,nearest.Id);
+        double snapped = PositionOnWall(nearest,point);
+        if (snapped is > 0 and < 1) position = snapped;
+        else if (scene.SnapGrid || scene.SnapGeometry)
+        { status.Text = "The snapped point is at a wall endpoint. Choose a position inside the wall."; return true; }
         var next = scene with { Openings = PutGeometry(scene.Openings, new FloorOpening(id, nearest.Id, position), o => o.Id) };
         FinishFloorChange(next, id, "Wall opening saved.");
         return true;
@@ -271,6 +283,12 @@ internal sealed partial class AnimationWorkspace
         if (scene.FloorPlan != null) Save(scene with { FloorOpacity = floorOpacity.Value/100 });
     }
 
+    private void BlankFloorPlan()
+    {
+        FinishFloorChange(scene with { FloorPlan = null, FloorOpacity = 1, PlanWidthMeters = null,
+            Areas = [], Walls = [], Openings = [] }, "", "Blank floor plan. Placed model objects and paths are kept. Undo layout restores the drawing.");
+    }
+
     private void ChangeLayoutHistory(bool redo)
     {
         if (redo ? !workspace.Editor.CanRedoAnimation : !workspace.Editor.CanUndoAnimation) return;
@@ -297,7 +315,9 @@ internal sealed partial class AnimationWorkspace
         floorUndo.IsEnabled = workspace.Editor.CanUndoAnimation;
         floorRedo.IsEnabled = workspace.Editor.CanRedoAnimation;
         removeFloorItem.IsEnabled = editFloorItem.IsEnabled = floorSelected != null;
-        renameFloorItem.IsEnabled = scene.Areas.Any(a => a.Id == floorSelected);
+        zoomFloorArea.IsEnabled = renameFloorItem.IsEnabled = scene.Areas.Any(a => a.Id == floorSelected);
+        RefreshShapeFields();
         updatingFloor = false;
+        if (alternativesPanel != null) RefreshAlternativesTools();
     }
 }

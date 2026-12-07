@@ -16,6 +16,11 @@ internal static class CollectionBlock
         Fields = [
             new("csvFile", "Output file (.csv)", FieldKind.Script),
             new("columns", "Columns, one per line: value | heading | unit | decimals", FieldKind.Script),
+            new("hourlyArrival", "Hourly chart arrival timestamp (value in seconds)", FieldKind.Script) { MissingValue = Value.Blank },
+            new("hourlyWait", "Hourly chart wait duration (value in seconds)", FieldKind.Script) { MissingValue = Value.Blank },
+            new("completedVisit", "Record completed patient visits", FieldKind.Choice) { Options = [new("no","No"), new("yes","Yes")], MissingValue = Value.Choice("no") },
+            new("visitFirstContact", "First contact timestamp for completed visits (optional, seconds)", FieldKind.Script) { MissingValue = Value.Blank },
+            new("visitWaitDescription", "What counts as waiting in this visit (optional)", FieldKind.Script) { MissingValue = Value.Blank },
             new("csvRepeats", "Record after warm-up", FieldKind.Choice) { Options = [new("first","First repeat"), new("all","All repeats")] },
             new("csvStyle", "File style", FieldKind.Choice) { Options = [new("excel","Excel on this PC"), new("standard","Standard")] }
         ]
@@ -26,7 +31,17 @@ internal static class CollectionBlock
     {
         foreach (var line in e.Choice("columns").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
-            var fields = line.Split('|', StringSplitOptions.TrimEntries);
+            // A quoted resource name in the expression may itself contain the column delimiter.
+            int split = 0;
+            bool quoted = false;
+            while (split < line.Length)
+            {
+                if (line[split] == '"') quoted = !quoted;
+                if (!quoted && line[split] == '|') break;
+                split++;
+            }
+            string[] fields = split == line.Length ? [line.Trim()] :
+                [line[..split].Trim(), .. line[(split+1)..].Split('|', StringSplitOptions.TrimEntries)];
             if (fields.Length > 4 || fields[0] == "") throw new FormatException($"Invalid column '{line}'. Use value | heading | unit | decimals.");
             string heading = fields.ElementAtOrDefault(1) is { Length: > 0 } label ? label : fields[0];
             if (fields.ElementAtOrDefault(2) is { Length: > 0 } unit) heading += $" ({unit})";
@@ -60,6 +75,28 @@ internal static class CollectionBlock
         { faults.Add(new("csvFile", ex.Message, false)); }
         try { foreach (var c in Columns(e)) formulas?.Reader(c.Name); }
         catch (FormatException ex) { faults.Add(new("columns", ex.Message, false)); }
+        string arrival = e.Choice("hourlyArrival").Trim(), wait = e.Choice("hourlyWait").Trim();
+        if (e.Choice("completedVisit") == "yes")
+        {
+            if (arrival.Length == 0 || wait.Length == 0)
+                faults.Add(new("completedVisit", "Set the arrival timestamp and cumulative wait duration for this visit.", false));
+            string firstContact = e.Choice("visitFirstContact").Trim();
+            if (firstContact.Length > 0)
+            {
+                try { formulas?.NumericReader(firstContact); }
+                catch (FormatException ex) { faults.Add(new("visitFirstContact", ex.Message, false)); }
+            }
+        }
+        if (arrival.Length == 0 && wait.Length == 0) return;
+        foreach (var (field, name) in new[] { ("hourlyArrival", arrival), ("hourlyWait", wait) })
+        {
+            try
+            {
+                if (name.Length == 0) throw new FormatException("Set both the arrival timestamp and wait duration for an hourly chart.");
+                formulas?.NumericReader(name);
+            }
+            catch (FormatException ex) { faults.Add(new(field, ex.Message, false)); }
+        }
     }
 }
 

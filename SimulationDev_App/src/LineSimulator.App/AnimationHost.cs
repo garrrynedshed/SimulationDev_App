@@ -46,6 +46,8 @@ internal sealed class AnimationHost : Grid
             else verticalShare = Math.Clamp(animation!.ActualHeight / ActualHeight,.20,.80);
         }
         if (requestedSide != null) side = requestedSide.Value;
+        if (mode == AnimationMode.Simulation && next != AnimationMode.Simulation)
+            workspace.RecordActivity("Opened the Animation workspace.");
         mode = next;
         Children.Clear();
         ColumnDefinitions.Clear();

@@ -37,8 +37,8 @@ internal sealed record AnalysisFitSource(string Metric, bool Gaps, string Scope,
 
     internal string Warning(string targetType) => (targetType, Gaps, Meaning) switch
     {
-        ("process", false, AnalysisMeasure.QueueWait) => "Warning: queue wait measures delay before service. The model generates queue wait separately.",
-        ("process", false, AnalysisMeasure.Elapsed) => "Warning: total elapsed time includes waiting. Using it as service can count waiting twice.",
+        ("process" or "station", false, AnalysisMeasure.QueueWait) => "Warning: queue wait measures delay before service. The model generates queue wait separately.",
+        ("process" or "station", false, AnalysisMeasure.Elapsed) => "Warning: total elapsed time includes waiting. Using it as service can count waiting twice.",
         _ => ""
     };
 }

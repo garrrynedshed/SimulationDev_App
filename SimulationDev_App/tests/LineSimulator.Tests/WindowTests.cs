@@ -268,7 +268,7 @@ internal sealed class WindowTests
         string In(ModelTests.Builder b, double minutes) => b.Add("create", "In", ("arrivals", "random", ""), ("interval", minutes, "min"));
         string Work(ModelTests.Builder b, string name, string people, double minutes) => b.Add("process", name, ("resource", people, ""), ("work", minutes, "min"));
         string People(ModelTests.Builder b) => b.Add("resource", "People", ("count", 1, ""));
-        Answer("One process", b => [In(b, 1), Work(b, "Pack", People(b), 2), b.Add("dispose", "Out")], 500, "Pack limits output", "People: in use about 100% of the time.", "from 10% shorter Pack work", "2 min to 1.8 min", "Pack: wait before work starts, min");
+        Answer("One process", b => [In(b, 1), Work(b, "Pack", People(b), 2), b.Add("dispose", "Out")], 500, "Pack limits output", "People used about 100% of peak capacity on average.", "from 10% shorter Pack work", "2 min to 1.8 min", "Pack: wait before work starts, min");
         Answer("Shared people", b => { string p = People(b); return [In(b, 1), Work(b, "Sort", p, 1), Work(b, "Pack", p, 2), b.Add("dispose", "Out")]; }, 500, "People limits output", "from 10% shorter People work", "All of them");
         Answer("Arrivals", b => [In(b, 5), b.Station("Cut", 60), b.Add("dispose", "Out")], 500, "Arrivals limit output", "from 10% less time between arrivals");
         Answer("Two equal random stations", b => [b.Add("create", "In"), b.Add("station", "Cut", ("cycle", 60, "s"), ("cycleVaries", "random", "")), b.Buffer("Rack", 3), b.Add("station", "Drill", ("cycle", 60, "s"), ("cycleVaries", "random", "")), b.Add("dispose", "Out")], 80,

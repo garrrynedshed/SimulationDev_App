@@ -1,0 +1,55 @@
+{
+  "runtimeTarget": {
+    "name": ".NETCoreApp,Version=v11.0",
+    "signature": ""
+  },
+  "compilationOptions": {},
+  "targets": {
+    ".NETCoreApp,Version=v11.0": {
+      "LineSimulator.Worker/0.1.0": {
+        "dependencies": {
+          "LineSimulator.Model": "0.1.0"
+        },
+        "runtime": {
+          "LineSimulator.Worker.dll": {}
+        }
+      },
+      "LineSimulator.Engine/0.1.0": {
+        "runtime": {
+          "LineSimulator.Engine.dll": {
+            "assemblyVersion": "0.1.0.0",
+            "fileVersion": "0.1.0.0"
+          }
+        }
+      },
+      "LineSimulator.Model/0.1.0": {
+        "dependencies": {
+          "LineSimulator.Engine": "0.1.0"
+        },
+        "runtime": {
+          "LineSimulator.Model.dll": {
+            "assemblyVersion": "0.1.0.0",
+            "fileVersion": "0.1.0.0"
+          }
+        }
+      }
+    }
+  },
+  "libraries": {
+    "LineSimulator.Worker/0.1.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "LineSimulator.Engine/0.1.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "LineSimulator.Model/0.1.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    }
+  }
+}

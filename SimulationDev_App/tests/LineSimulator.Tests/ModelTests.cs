@@ -291,6 +291,24 @@ internal static class ModelTests
             && !w.MayClose(() => SaveChoice.Cancel, () => true) && w.MayClose(() => SaveChoice.DontSave, () => false) && !w.MayClose(() => SaveChoice.Save, () => false));
         w.Editor.Undo();
         Check.That("Undoing the change means nothing is unsaved", !w.HasUnsavedWork);
+
+        var example = Directory.CreateTempSubdirectory("line-example-test-");
+        try
+        {
+            var path = Path.Combine(example.FullName, "installed.model");
+            ModelFile.Save(w.Doc, path);
+            w.OpenExample(path, "Student example");
+            var output = w.CsvDirectory;
+            try
+            {
+                Check.That("Examples open clean with isolated recording output", w.Title == "Student example" &&
+                    !w.HasUnsavedWork && w.FilePath == null && Directory.Exists(output) && output != example.FullName);
+                w.Save(Path.Combine(example.FullName, "edited.model"));
+                Check.Same("Saving an example redirects recordings beside the saved model", example.FullName, w.CsvDirectory);
+            }
+            finally { Directory.Delete(output); }
+        }
+        finally { example.Delete(true); }
     }
 
     private static async Task Worker(int seed)

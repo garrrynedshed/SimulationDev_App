@@ -8,6 +8,9 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
   <ItemGroup>
+    <Content Include="../../project/case-study/iise-2026/annual-shifts/fitted-ambulance/ed-shifts-year-5-fitted-ambulance.model" Link="Samples/ed-shifts-year-5-fitted-ambulance.model" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="../../project/case-study/iise-2026/annual-shifts/ed-shifts-year-5.model" Link="Samples/ed-shifts-year-5.model" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="../../project/case-study/iise-2026/evening-shift-comparison/ed-shifts-year-5-evening-relief.model" Link="Samples/ed-shifts-year-5-evening-relief.model" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="../../samples/entity-path.model" Link="Samples/entity-path.model" CopyToOutputDirectory="PreserveNewest" />
     <Page Include="../../design/visual-identity/Geometry.xaml" Link="AnimationAssets.xaml" />
     <Content Include="../../samples/distribution-fit.model" Link="Samples/distribution-fit.model" CopyToOutputDirectory="PreserveNewest" />

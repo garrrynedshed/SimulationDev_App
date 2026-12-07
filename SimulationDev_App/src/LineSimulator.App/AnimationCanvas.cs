@@ -64,8 +64,10 @@ internal sealed partial class AnimationCanvas : Canvas
             if (dragging == null || !glyphs.TryGetValue(dragging,out var item)) return;
             Point mouse = e.GetPosition(this);
             var bounds = PlanBounds;
-            SetLeft(item,Math.Clamp(origin.X + mouse.X-down.X,bounds.Left,bounds.Left+TravelX));
-            SetTop(item,Math.Clamp(origin.Y + mouse.Y-down.Y,bounds.Top,bounds.Top+TravelY));
+            bool compact = layout.Items.First(i => i.Id == dragging).AnchorOnly;
+            double inset = compact ? AnchorSize/2.0 : 0;
+            SetLeft(item,Math.Clamp(origin.X + mouse.X-down.X,bounds.Left-inset,bounds.Left+(compact ? bounds.Width : TravelX)-inset));
+            SetTop(item,Math.Clamp(origin.Y + mouse.Y-down.Y,bounds.Top-inset,bounds.Top+(compact ? bounds.Height : TravelY)-inset));
         };
         MouseLeftButtonUp += (_,e) =>
         {
@@ -73,13 +75,17 @@ internal sealed partial class AnimationCanvas : Canvas
             dragging = null;
             ReleaseMouseCapture();
             if ((e.GetPosition(this)-down).Length >= 2)
-                MoveItem?.Invoke(id,Position(new Point(GetLeft(visual),GetTop(visual))));
+            {
+                bool compact = layout.Items.First(i => i.Id == id).AnchorOnly;
+                double inset = compact ? AnchorSize/2.0 : 0;
+                MoveItem?.Invoke(id,ToolboxPosition(new(GetLeft(visual)+inset,GetTop(visual)+inset),compact));
+            }
         };
         LostMouseCapture += (_,_) => dragging = null;
     }
 
     // Coordinates locate the upper left corner, keeping a placed item completely on the canvas.
-    private const int WidthOfItem = 112, HeightOfItem = 78;
+    private const int WidthOfItem = 112, HeightOfItem = 78, AnchorSize = 12;
     private double TravelX => Math.Max(1,PlanBounds.Width-WidthOfItem);
     private double TravelY => Math.Max(1,PlanBounds.Height-HeightOfItem);
     private AnimationPoint Position(Point p)
@@ -104,6 +110,11 @@ internal sealed partial class AnimationCanvas : Canvas
         foreach (var data in used) ImageFor(data);
         fallbackPicture = scene.DefaultEntityImage is { } fallback ? ImageFor(fallback) : defaultPart;
         sourcePictures.Clear();
+        if (scene.EdObjects is {} clinical)
+        {
+            BindPatientPicture(clinical.WalkInSourceId, "patient-walkin");
+            BindPatientPicture(clinical.AmbulanceSourceId, "patient-ambulance");
+        }
         foreach (var (source, data) in scene.SourceImages) sourcePictures[source] = ImageFor(data);
         Draw();
     }
@@ -118,6 +129,7 @@ internal sealed partial class AnimationCanvas : Canvas
         locations.Clear();
         routes.Clear();
         sprites.Clear();
+        clinicalMarkers.Clear();
         DrawFloorPlan();
         foreach (var path in layout.Paths)
         {
@@ -129,48 +141,84 @@ internal sealed partial class AnimationCanvas : Canvas
         {
             var element = doc.Find(i.ElementId);
             if (i.ElementId != null && element == null) continue;
+            string name = element?.DisplayName ?? i.Label;
+            if (i.AnchorOnly)
+            {
+                var center = FloorPoint(i.Position);
+                var activity = Ui.Say("",11,Ui.Simulated,true);
+                var dot = new Ellipse { Width = AnchorSize, Height = AnchorSize, Fill = i.Id == selected ? Ui.Action : Ui.White,
+                    Stroke = Ui.Action, StrokeThickness = 2, ToolTip = Ui.Stack(Ui.Say(name,12,bold:true),activity) };
+                if (i.ElementId != null)
+                {
+                    locations[i.ElementId] = center;
+                    badges[i.ElementId] = activity;
+                }
+                Mount(i, dot, name, new(center.X-AnchorSize/2.0,center.Y-AnchorSize/2.0));
+                continue;
+            }
             UIElement icon;
             if (i.Image != null) icon = new Image { Source = ImageFor(i.Image),Stretch = Stretch.Uniform };
             else icon = new ShapePath { Data = assets["Shiftloom."+i.Symbol] as Geometry ?? (Geometry)assets["Shiftloom.Part"],
                 Stroke = Ui.Brush("#275b4b"), StrokeThickness = 1.8, Stretch = Stretch.Uniform,
                 StrokeLineJoin = PenLineJoin.Round, StrokeEndLineCap = PenLineCap.Round, StrokeStartLineCap = PenLineCap.Round };
             var badge = Ui.Say("",11,Ui.Simulated,true);
-            var title = Ui.Say(element?.DisplayName ?? i.Label,12,bold:true);
+            var title = Ui.Say(name,12,bold:true);
             title.TextTrimming = TextTrimming.CharacterEllipsis;
             title.TextWrapping = TextWrapping.NoWrap;
             var symbol = new Grid { Height = 26 };
             symbol.Children.Add(icon);
-            var bounds = PlanBounds;
-            double left = bounds.Left+i.Position.X / 100 * TravelX, top = bounds.Top+i.Position.Y / 100 * TravelY;
+            var topLeft = CardOrigin(i);
             if (i.ElementId != null)
             {
-                locations[i.ElementId] = new(left + WidthOfItem / 2.0, top + 20);
+                locations[i.ElementId] = ItemAnchor(i);
             }
             var box = new Border { Width = WidthOfItem,Height = HeightOfItem, Background = Ui.White,
                 BorderBrush = i.Id == selected ? Ui.Action : Ui.Line,BorderThickness = new(i.Id == selected ? 2 : 1),
                 Padding = new(4), CornerRadius = new(4), ToolTip = element?.DisplayName ?? i.Label,
                 Child = Ui.Stack(symbol,title,badge) };
-            AutomationProperties.SetName(box,element?.DisplayName ?? i.Label);
-            glyphs[i.Id] = box;
             if (i.ElementId != null) badges[i.ElementId] = badge;
-            SetLeft(box,left);
-            SetTop(box,top);
-            box.MouseLeftButtonDown += (_,e) =>
-            {
-                e.Handled = true;
-                Focus();
-                if (drawingPath) { Pick?.Invoke(PointerPosition(e.GetPosition(this))); return; }
-                SelectItem?.Invoke(i.Id);
-                if (!CanMove) return;
-                dragging = i.Id;
-                down = e.GetPosition(this);
-                origin = new Point(left,top);
-                CaptureMouse();
-            };
-            Children.Add(box);
+            Mount(i,box,name,topLeft);
         }
         DrawBadges();
+        DrawClinicalObjects();
         DrawSprites();
+        DrawLayoutStudy();
+    }
+
+    private Point CardOrigin(AnimationItem item)
+    {
+        var bounds = PlanBounds;
+        return new(bounds.Left + item.Position.X/100*TravelX, bounds.Top + item.Position.Y/100*TravelY);
+    }
+
+    internal Point ItemAnchor(AnimationItem item) => item.AnchorOnly
+        ? FloorPoint(item.Position) : CardOrigin(item) + new Vector(WidthOfItem/2.0, 20);
+
+    internal AnimationPoint AnchorTogglePosition(AnimationItem item)
+    {
+        var center = ItemAnchor(item);
+        return item.AnchorOnly ? Position(center - new Vector(WidthOfItem/2.0, 20)) : ToolboxPosition(center, true);
+    }
+
+    private void Mount(AnimationItem item, FrameworkElement visual, string name, Point topLeft)
+    {
+        AutomationProperties.SetName(visual,name);
+        glyphs[item.Id] = visual;
+        SetLeft(visual,topLeft.X);
+        SetTop(visual,topLeft.Y);
+        visual.MouseLeftButtonDown += (_,e) =>
+        {
+            e.Handled = true;
+            Focus();
+            if (drawingPath) { Pick?.Invoke(PointerPosition(e.GetPosition(this))); return; }
+            SelectItem?.Invoke(item.Id);
+            if (!CanMove) return;
+            dragging = item.Id;
+            down = e.GetPosition(this);
+            origin = topLeft;
+            CaptureMouse();
+        };
+        Children.Add(visual);
     }
 
     internal bool CanMove { get; set; }
@@ -197,6 +245,7 @@ internal sealed partial class AnimationCanvas : Canvas
     internal void SetPlayback(AnimationTrace? trace, Structure? modelStructure)
     {
         motion = trace == null ? null : new(trace);
+        clinicalActivity = trace == null ? null : new(trace);
         ShowFrame(null,modelStructure);
     }
 
@@ -205,6 +254,7 @@ internal sealed partial class AnimationCanvas : Canvas
         bool changed = !ReferenceEquals(frame,next) || !ReferenceEquals(structure,modelStructure);
         (frame,structure,playbackClock) = (next,modelStructure,playbackMicroseconds ?? next?.Microseconds ?? 0);
         if (changed) DrawBadges();
+        DrawClinicalObjects();
         DrawSprites();
     }
 
@@ -216,6 +266,7 @@ internal sealed partial class AnimationCanvas : Canvas
         {
             if (structure.ByKey(node.Key) is not { } e || !badges.TryGetValue(e.Id,out var label)) continue;
             label.Text = node.State != null ? $"{node.State} · {node.Inside} inside"
+                : node.Staffed != null ? $"{node.Busy} busy / {node.Staffed} staffed"
                 : node.Busy != null ? $"{node.Busy} busy"
                 : node.Queued != null ? $"{node.Inside} inside · {node.Queued} queued"
                 : $"{node.Inside} inside";
@@ -234,7 +285,13 @@ internal sealed partial class AnimationCanvas : Canvas
                 if (structure.ByKey(entry.CreateKey) is not { } source || structure.ByKey(entry.Key) is not { } node) continue;
                 Point center;
                 if (entry.TransitEndMicroseconds is long due && routes.TryGetValue(node.Id, out var route))
-                    center = route.At(entry.Microseconds, due, Math.Min(playbackClock, motion.EndMicroseconds));
+                {
+                    long clock = Math.Min(playbackClock, motion.EndMicroseconds);
+                    if (layout.EdObjects is {} ed && !SystemParameters.ClientAreaAnimation &&
+                        (source.Id == ed.WalkInSourceId || source.Id == ed.AmbulanceSourceId) && clock < due)
+                        clock = entry.Microseconds;
+                    center = route.At(entry.Microseconds, due, clock);
+                }
                 else if (!locations.TryGetValue(node.Id, out center)) continue;
                 positions.Add((id, source, center));
                 visible.Add(id);
@@ -260,6 +317,11 @@ internal sealed partial class AnimationCanvas : Canvas
                     string identity = id.ToString(CultureInfo.InvariantCulture);
                     AutomationProperties.SetAutomationId(sprite, "EntitySprite." + identity);
                     AutomationProperties.SetName(sprite, $"Entity {identity} from {source.DisplayName}");
+                    if (layout.EdObjects is {} clinical)
+                    {
+                        if (source.Id == clinical.WalkInSourceId) AutomationProperties.SetItemStatus(sprite, "Walk-in patient");
+                        if (source.Id == clinical.AmbulanceSourceId) AutomationProperties.SetItemStatus(sprite, "Ambulance patient");
+                    }
                     sprites.Add(id, sprite);
                     Children.Add(sprite);
                 }

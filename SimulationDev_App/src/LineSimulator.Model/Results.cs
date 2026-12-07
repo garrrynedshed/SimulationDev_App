@@ -19,11 +19,18 @@ public sealed record StationTime(string Key, double Working, double Down, double
     public double Busy => Working + Down + Changeover;
 }
 
-public enum MeasureKind { ScrapPerHour, NotCountedPerHour, PartsInBuffer, WaitSeconds, ResourceInUse, PartsWaitingToEnter, ResourceSeizures }
+public enum MeasureKind { ScrapPerHour, NotCountedPerHour, PartsInBuffer, WaitSeconds, ResourceInUse, PartsWaitingToEnter, ResourceSeizures, ScheduledCapacity }
 public sealed record Measure(MeasureKind Kind, string Key, Estimate Value);
+public sealed record HourlyResource(string Key, int Hour, double ObservedHours, double BusyUnitHours, double StaffedUnitHours);
+public sealed record HourlyWait(string Key, int Hour, long Count, double TotalWaitSeconds);
+public sealed record CompletedVisits(string Key, long Count, double WaitSeconds, double StaySeconds,
+    long FirstContactCount, double FirstContactSeconds);
 
 public sealed record RunResult
 {
+    public HourlyResource[] HourlyResources { get; init; } = [];
+    public HourlyWait[] HourlyWaits { get; init; } = [];
+    public CompletedVisits[] Visits { get; init; } = [];
     public LineSimulator.Engine.AnimationTrace? AnimationTrace { get; init; }
     public Dictionary<string,string> CsvErrors { get; init; } = [];
     /// Actual measured acquisitions, in baseline replication order, keyed by resource.
