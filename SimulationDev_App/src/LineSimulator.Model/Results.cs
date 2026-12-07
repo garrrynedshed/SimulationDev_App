@@ -21,6 +21,12 @@ public sealed record StationTime(string Key, double Working, double Down, double
 
 public enum MeasureKind { ScrapPerHour, NotCountedPerHour, PartsInBuffer, WaitSeconds, ResourceInUse, PartsWaitingToEnter, ResourceSeizures, ScheduledCapacity }
 public sealed record Measure(MeasureKind Kind, string Key, Estimate Value);
+/// What Record elements collected, as Arena reports counters and tallies.
+/// <param name="Value">A counter's count per repeat, or a tally's average observation per repeat. Null if nothing was observed.</param>
+/// <param name="Minimum">The smallest count, or the smallest single observation in any repeat.</param>
+/// <param name="Observations">Tallies: observations over all repeats. Counters: the number of repeats.</param>
+/// <param name="Repeats">Repeats in Value: for a tally, those that observed anything.</param>
+public sealed record RecordedStatistic(string Name, bool IsCounter, Estimate? Value, double? Minimum, double? Maximum, long Observations, int Repeats);
 public sealed record HourlyResource(string Key, int Hour, double ObservedHours, double BusyUnitHours, double StaffedUnitHours);
 public sealed record HourlyWait(string Key, int Hour, long Count, double TotalWaitSeconds);
 public sealed record CompletedVisits(string Key, long Count, double WaitSeconds, double StaySeconds,
@@ -35,6 +41,8 @@ public sealed record RunResult
     public Dictionary<string,string> CsvErrors { get; init; } = [];
     /// Actual measured acquisitions, in baseline replication order, keyed by resource.
     public Dictionary<string,long[]> ResourceSeizures { get; init; } = [];
+    /// Counters and tallies of Record elements, counters first, each group by name.
+    public IReadOnlyList<RecordedStatistic> Statistics { get; init; } = [];
     public required string Signature { get; init; }
     public required Estimate Output { get; init; }
     public required double LowestRun { get; init; }

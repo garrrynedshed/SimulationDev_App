@@ -54,6 +54,7 @@ public static class Experiment
             {
                 CollectionBlock.Key => new Assign(sim, key, (recording?.Observe(e, sim, formulas) + hourly?.Observe(e,key,sim,formulas,clockStart)) ?? (_ => { })),
                 T.Assign => new Assign(sim,key,formulas.Assign(e,key)),
+                T.Record => new Assign(sim, key, formulas.Record(e, key)),
                 T.Create when e.Choice("arrivals") == "distribution" => new Create(sim,key,null,e.Choice("firstArrival") == "zero",
                     TimeFit.ParseArrival(e["interval"],Factor("interval")).ArrivalClock(sim,key,e.DisplayName,Factor("interval"))),
                 T.Create => new Create(sim, key, e.Choice("arrivals") == T.Always ? null : Duration.Random(Seconds("interval")), e.Choice("firstArrival") == "zero"),
@@ -145,6 +146,7 @@ public static class Experiment
                 new CompletedVisits(g.Key, g.Sum(v => v.Count), g.Sum(v => v.WaitSeconds), g.Sum(v => v.StaySeconds),
                     g.Sum(v => v.FirstContactCount), g.Sum(v => v.FirstContactSeconds)))],
             ResourceSeizures = baseRuns[0].Seizures.Keys.ToDictionary(key => key, key => baseRuns.Select(run => run.Seizures[key]).ToArray()),
+            Statistics = RecordedStatistics(baseRuns),
             Output = output, LowestRun = baseline.Min(), HighestRun = baseline.Max(),
             IsClear = clear, Limiting = [.. limiting.OrderByDescending(l => l.Gain.Mean).Select(l => l.Change.Key)],
             Candidates = [.. tested.Select(t => new Candidate(t.Change.Key, t.Kind, t.Gain))],
@@ -199,6 +201,22 @@ public static class Experiment
 
     private static double[] Difference(double[] a, double[] b) => [.. a.Zip(b, (x, y) => x - y)];
 
+    /// Counters: the count in each repeat. Tallies: the average observation in each repeat that observed anything.
+    private static RecordedStatistic[] RecordedStatistics(Detail[] runs) =>
+    [
+        .. runs[0].Counters.Keys.Order(StringComparer.OrdinalIgnoreCase).Select(name =>
+        {
+            var counts = runs.Select(r => r.Counters[name]).ToList();
+            return new RecordedStatistic(name, true, Estimate.Of(counts), counts.Min(), counts.Max(), runs.Length, runs.Length);
+        }),
+        .. runs[0].Tallies.Keys.Order(StringComparer.OrdinalIgnoreCase).Select(name =>
+        {
+            var seen = runs.Select(r => r.Tallies[name]).Where(t => t.Count > 0).ToList();
+            return new RecordedStatistic(name, false, seen.Count == 0 ? null : Estimate.Of([.. seen.Select(t => t.Mean!.Value)]),
+                seen.Count == 0 ? null : seen.Min(t => t.Minimum), seen.Count == 0 ? null : seen.Max(t => t.Maximum), seen.Sum(t => t.Count), seen.Count);
+        })
+    ];
+
     private static List<(LimitKind Kind, Change Change)> Candidates(Structure s)
     {
         var list = new List<(LimitKind, Change)>();
@@ -233,10 +251,14 @@ public static class Experiment
         public readonly List<StationTime> Stations = [];
         public readonly Dictionary<string,long> Seizures = [];
         public readonly List<(MeasureKind Kind, string Key, double? Value)> Measures = [];
+        public readonly Dictionary<string, double> Counters;
+        public readonly Dictionary<string, Observations> Tallies;
 
         public Detail(Simulation sim, Structure structure, double hours)
         {
             (In, Out, Inside) = (sim.Created, sim.Disposed, sim.Inside);
+            Counters = sim.Statistics.Counters.ToDictionary(StringComparer.OrdinalIgnoreCase);
+            Tallies = sim.Statistics.Tallies.ToDictionary(StringComparer.OrdinalIgnoreCase);
             foreach (var node in sim.Nodes)
                 switch (node)
                 {

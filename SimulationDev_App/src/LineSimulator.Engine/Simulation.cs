@@ -97,24 +97,40 @@ public sealed class Observations
     }
 }
 
-/// Named counters and tallies that Record elements collect after warm-up. Names ignore letter case.
-public sealed class UserStatistics
+/// Named counters and tallies that Record elements collect. Names ignore letter case. As in Arena, they count from
+/// the start and are cleared when the warm-up ends, so a formula can read them during the warm-up too.
+public sealed class UserStatistics(Simulation sim)
 {
     private readonly Dictionary<string, double> counters = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, Observations> tallies = new(StringComparer.OrdinalIgnoreCase);
-    public IReadOnlyDictionary<string, double> Counters => counters;
-    public IReadOnlyDictionary<string, Observations> Tallies => tallies;
+    private bool cleared;
+    public IReadOnlyDictionary<string, double> Counters { get { ClearAfterWarmup(); return counters; } }
+    public IReadOnlyDictionary<string, Observations> Tallies { get { ClearAfterWarmup(); return tallies; } }
     /// Makes the statistic exist from the start, so a run in which it never changes still reports it.
     public void DefineCounter(string name) => counters.TryAdd(name, 0);
     public void DefineTally(string name) => tallies.TryAdd(name, new());
-    public void Count(string name, double value) => counters[name] = counters.GetValueOrDefault(name) + value;
+    public void Count(string name, double value)
+    {
+        ClearAfterWarmup();
+        counters[name] = counters.GetValueOrDefault(name) + value;
+    }
     public void Observe(string name, double value)
     {
+        ClearAfterWarmup();
         if (!tallies.TryGetValue(name, out var tally)) tallies[name] = tally = new();
         tally.Add(value);
     }
-    public double CounterValue(string name) => counters.GetValueOrDefault(name);
-    public Observations? Tally(string name) => tallies.GetValueOrDefault(name);
+    public double CounterValue(string name) { ClearAfterWarmup(); return counters.GetValueOrDefault(name); }
+    public Observations? Tally(string name) { ClearAfterWarmup(); return tallies.GetValueOrDefault(name); }
+
+    /// Done on first use after the warm-up, which gives the same values as clearing at the moment it ends.
+    private void ClearAfterWarmup()
+    {
+        if (cleared || sim.Warmup == 0 || !sim.Measuring) return;
+        cleared = true;
+        foreach (string name in counters.Keys.ToList()) counters[name] = 0;
+        foreach (string name in tallies.Keys.ToList()) tallies[name] = new();
+    }
 }
 
 /// Average of a level over the measured time, such as the number of parts waiting.
@@ -158,7 +174,8 @@ public sealed class Simulation(int seed, int replication, ISimulationListener? l
     public Node this[string key] => nodes[key];
     public long Created { get; internal set; }
     public Dictionary<string,object> Variables { get; } = new(StringComparer.OrdinalIgnoreCase);
-    public UserStatistics Statistics { get; } = new();
+    private UserStatistics? statistics;
+    public UserStatistics Statistics => statistics ??= new(this);
     /// True once warm-up is over, or from the start when there is no warm-up. Statistics count only then.
     public bool Recording => Measuring || Warmup == 0;
     public ClockReading? Clock { get; private set; }

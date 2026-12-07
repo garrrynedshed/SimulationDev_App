@@ -443,6 +443,11 @@ public sealed partial class SimulationView : UserControl
             Section("Other results", "");
             page.Children.Add(Table(["Measure", "Average", "Likely average"], r.Measures.Select(m => { var d = w.Describe(m); return (false, new[] { d.What, d.Average, d.Range }); })));
         }
+        if (r.Statistics.Count > 0)
+        {
+            Section("Recorded statistics", "What the Record elements collected after the warm-up. A counter shows its count per repeat; a tally, the average of the values recorded in each repeat.");
+            page.Children.Add(Table(["Counter or tally", "Average", "Likely average", "Minimum", "Maximum", "Observations"], r.Statistics.Select(s => (false, w.Describe(s)))));
+        }
         Section("How sure is this?", w.HowSure, false);
     }
 

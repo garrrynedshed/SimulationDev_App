@@ -387,6 +387,7 @@ public sealed class ModelCanvas : FrameworkElement
             ElementTypes.Resource when !e["staffingSchedule"].IsBlank => "Daily shifts",
             ElementTypes.Resource => Show("count", "shared"),
             ElementTypes.Station => Show("cycle", e["cycle"].Unit + " per part"),
+            ElementTypes.Record => e.Choice("recordType") switch { "count" => "Count", "interval" => "Time interval", "between" => "Time between", _ => "Expression" },
             _ => Show("holds", "parts")
         };
     }

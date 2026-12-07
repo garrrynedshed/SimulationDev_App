@@ -22,7 +22,17 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
     {
         string name = Regex.Replace(target.Trim(), @"\.Queue$", "", RegexOptions.IgnoreCase);
         if (function is "NC" or "TAVG" or "TNUM")
-            throw new FormatException($"{function}({target}): no Record element collects a statistic named '{name}'.");
+        {
+            bool counter = function == "NC";
+            if (!RecordBlock.Statistics(doc).Any(s => s.IsCounter == counter && s.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
+                throw new FormatException($"{function}({target}): no Record element collects a {(counter ? "counter" : "tally")} named '{name}'.");
+            return function switch
+            {
+                "NC" => new(false, _ => sim.Statistics.CounterValue(name)),
+                "TNUM" => new(false, _ => (double)(sim.Statistics.Tally(name)?.Count ?? 0)),
+                _ => new(false, _ => sim.Statistics.Tally(name)?.Mean ?? 0d)
+            };
+        }
         var element = doc.Find(name) ?? doc.Elements.FirstOrDefault(e => e.Name.Trim().Equals(name, StringComparison.OrdinalIgnoreCase))
             ?? throw new FormatException($"{function}({target}): there is no element named '{name}'.");
         Node Node() => sim[structure.KeyOf(element.Id)];
@@ -68,6 +78,7 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
     /// Arena's entity attributes. Entity.Type is text and can be assigned.
     private static readonly string[] EntityNames = ["Entity.SerialNumber","Entity.CreateTime","Entity.WaitTime","Entity.Type"];
     public static IEnumerable<string> Names(ModelDoc doc) => Declarations(doc).Keys.Concat(Builtins).Concat(EntityNames)
+        .Concat(RecordBlock.Statistics(doc).Select(s => (s.IsCounter ? "NC(" : "TAVG(") + s.Name + ")").Distinct())
         .Concat(ShiftSet.Active(doc) != null ? ["Clock.Hour", "Clock.Shift"] : Array.Empty<string>())
         .Concat(doc.Elements.SelectMany(e =>
         {
@@ -232,6 +243,39 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
             };
         }
         catch (FormatException ex) { throw new FormatException($"{detail}: {ex.Message}"); }
+    }
+
+    /// Arena's Record: what happens as a part passes. The statistics are cleared when the warm-up ends.
+    public Action<Part> Record(Element element, string key)
+    {
+        string name = RecordBlock.NameOf(element);
+        var statistics = sim.Statistics;
+        switch (element.Choice("recordType"))
+        {
+            case RecordBlock.Count:
+            {
+                var value = element["value"].IsBlank ? null : Numeric(element, key, "value");
+                statistics.DefineCounter(name);
+                return part => statistics.Count(name, value?.Invoke(part) ?? 1);
+            }
+            case RecordBlock.Expression or RecordBlock.Interval:
+            {
+                bool interval = element.Choice("recordType") == RecordBlock.Interval;
+                var value = Numeric(element, key, interval ? "since" : "expression");
+                statistics.DefineTally(name);
+                return part => statistics.Observe(name, interval ? sim.Seconds - value(part) : value(part));
+            }
+            default:
+            {
+                statistics.DefineTally(name);
+                double? last = null;
+                return _ =>
+                {
+                    if (last is double previous) statistics.Observe(name, sim.Seconds - previous);
+                    last = sim.Seconds;
+                };
+            }
+        }
     }
 
     public Action<Part>? ServiceStart(Element element)

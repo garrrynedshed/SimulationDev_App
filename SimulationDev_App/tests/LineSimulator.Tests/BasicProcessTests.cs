@@ -11,6 +11,8 @@ internal static class BasicProcessTests
     {
         Check.Title("Basic Process: N-way Decide");
         NWayDecide();
+        Check.Title("Basic Process: Record");
+        Record();
     }
 
     private static string Output(ModelTests.Builder b, string name) => b.Add("dispose", name, ("countAs", "output", ""));
@@ -92,5 +94,100 @@ internal static class BasicProcessTests
         Check.That("A file whose connections do not match the branches is refused", Check.Throws<ModelFileException>(() => ModelFile.Read(json.ToJsonString())) != null);
         string twoWay = ModelFile.Write(doc with { Elements = [b.Editor.Doc.Find(decide)!] });
         Check.That("A two-way Decide still saves without the new fields", !twoWay.Contains("\"chances\"") && !twoWay.Contains("\"conditions\""));
+    }
+
+    private static void Record()
+    {
+        var b = new ModelTests.Builder();
+        string create = b.Add("create", "In", ("arrivals", "random", ""), ("interval", 30, "s"));
+        string count = b.Add("record", "Count in", ("recordType", "count", ""));
+        b.Editor.SetValue(count, "statistic", Value.Choice("Arrivals"));
+        string press = b.Station("Press", 20);
+        string flow = b.Add("record", "Flow time", ("recordType", "interval", ""));
+        b.Editor.SetValue(flow, "since", Value.Choice("Entity.CreateTime"));
+        string gap = b.Add("record", "Gap", ("recordType", "between", ""));
+        string weight = b.Add("record", "Weigh", ("recordType", "expression", ""));
+        b.Editor.SetValue(weight, "expression", Value.Choice("1 + MOD(Entity.SerialNumber, 2)"));
+        b.Editor.SetValue(weight, "statistic", Value.Choice("Weight"));
+        string half = b.Add("record", "Count weight", ("recordType", "count", ""));
+        b.Editor.SetValue(half, "value", Value.Choice("0.5"));
+        b.Editor.SetValue(half, "statistic", Value.Choice("Arrivals"));
+        string done = Output(b, "Done");
+        b.Line(create, count, press, flow, gap, weight, half, done);
+        var doc = b.Doc(10, 1, 3);
+        if (!Ready(doc, "Model with Record elements is ready")) return;
+
+        // One repeat, compared with values worked out independently as parts pass.
+        var structure = new Structure(doc);
+        var sim = Experiment.Build(doc, 0);
+        long passed = 0, gaps = 0;
+        double flowSum = 0, gapSum = 0, weightSum = 0;
+        double? lastPass = null;
+        sim[structure.KeyOf(half)].InsertAfter(new Assign(sim, "Watch", p =>
+        {
+            if (sim.Recording)
+            {
+                passed++;
+                flowSum += sim.Seconds - p.CreatedAt / 1e6;
+                weightSum += 1 + p.Id % 2;
+                if (lastPass is double previous) { gaps++; gapSum += sim.Seconds - previous; }
+            }
+            lastPass = sim.Seconds;
+        }));
+        long counted = 0;
+        sim[structure.KeyOf(count)].InsertAfter(new Assign(sim, "Watch count", _ => { if (sim.Recording) counted++; }));
+        sim.Run(3600, 10 * 3600);
+        var stats = sim.Statistics;
+        Check.That("A counter adds its value for each part after the warm-up", stats.CounterValue("Arrivals") == counted + 0.5 * passed,
+            $"{stats.CounterValue("Arrivals")} = {counted} + {passed}/2");
+        Check.That("Time interval records the time since Entity.CreateTime", stats.Tally("Flow time") is { } f && f.Count == passed && Math.Abs(f.Sum - flowSum) < 1e-6,
+            $"{stats.Tally("Flow time")?.Count} of {passed}");
+        Check.That("Time between records the gaps between parts", stats.Tally("Gap") is { } g && g.Count == gaps && Math.Abs(g.Sum - gapSum) < 1e-6);
+        Check.That("Expression records the formula", stats.Tally("Weight") is { } w && w.Count == passed && w.Sum == weightSum && w.Minimum == 1 && w.Maximum == 2);
+
+        var result = Experiment.Run(doc);
+        Check.Same("The result lists every counter and tally", "Arrivals,Flow time,Gap,Weight", string.Join(",", result.Statistics.Select(x => x.Name)));
+        var arrivals = result.Statistics[0];
+        Check.That("A counter's average is over the repeats", arrivals.IsCounter && arrivals.Repeats == 3 && arrivals.Value is { HasInterval: true } e
+            && e.Low <= e.Mean && e.Mean <= e.High && arrivals.Minimum <= e.Mean && e.Mean <= arrivals.Maximum);
+        var weight3 = result.Statistics.Single(x => x.Name == "Weight");
+        Check.That("A tally's average is the average of each repeat's average", !weight3.IsCounter && weight3.Value!.Mean > 1.4 && weight3.Value.Mean < 1.6
+            && weight3.Minimum == 1 && weight3.Maximum == 2 && weight3.Observations > 3000, $"{weight3.Value?.Mean} from {weight3.Observations}");
+        var copy = System.Text.Json.JsonSerializer.Deserialize<RunResult>(ModelTests.Json(result))!;
+        Check.That("Recorded statistics travel from the worker", copy.Statistics.Count == 4 && copy.Statistics[3] == result.Statistics[3]);
+
+        b.Editor.SetValue(weight, "statistic", Value.Choice("arrivals"));
+        Check.That("One name cannot be both a counter and a tally", Checker.Check(b.Editor.Doc).Any(p => p.Faults.Any(f => f.Field == "statistic" && f.Fix.Contains("already a counter"))));
+        b.Editor.SetValue(weight, "statistic", Value.Choice("Weight"));
+        b.Editor.SetValue(half, "value", Value.Choice("TAVG(Arrivals)"));
+        Check.That("TAVG needs a tally", Checker.Check(b.Editor.Doc).Any(p => p.Faults.Any(f => f.Fix.Contains("no Record element collects a tally named 'Arrivals'"))));
+        b.Editor.SetValue(half, "value", Value.Choice("TNUM(Gap) + TAVG(\"Flow time\") + NC(Arrivals) >= 0"));
+        Ready(b.Editor.Doc, "TNUM, TAVG and NC accept names of Record statistics");
+        b.Editor.SetValue(flow, "since", Value.Blank);
+        Check.That("Time interval asks for its start time", Checker.Check(b.Editor.Doc).Any(p => p.Faults.Any(f => f.Field == "since" && f.Missing)));
+        Check.That("Record names appear among the formula names", ModelFormulas.Names(doc).Contains("NC(Arrivals)") && ModelFormulas.Names(doc).Contains("TAVG(Weight)"));
+
+        // NC during the run: counters count during the warm-up too, and start again from 0 when it ends.
+        foreach (double warmup in new[] { 0.0, 1.0 })
+        {
+            b = new ModelTests.Builder();
+            create = b.Add("create", "In", ("arrivals", "random", ""), ("interval", 30, "s"));
+            count = b.Add("record", "Arrivals", ("recordType", "count", ""));
+            string decide = b.Add("decide", "First ten?", ("decideMode", "formula", ""));
+            b.Editor.SetValue(decide, "condition", Value.Choice("NC(Arrivals) <= 10"));
+            string early = Neither(b, "Early");
+            press = b.Station("Press", 20);
+            done = Output(b, "Done");
+            b.Line(create, count, decide, early);
+            b.Line(press, done);
+            b.Editor.Connect(decide, 1, press);
+            doc = b.Doc(5, warmup, 1);
+            Ready(doc, "Model reading NC is ready");
+            structure = new Structure(doc);
+            sim = Experiment.Build(doc, 0);
+            sim.Run(warmup * 3600, 5 * 3600);
+            long expected = warmup == 0 ? 10 : 20;
+            Check.Same($"NC reads the counter during the run, warm-up {warmup} h", expected, Entered(sim, structure, early));
+        }
     }
 }

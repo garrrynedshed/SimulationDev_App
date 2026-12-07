@@ -73,6 +73,7 @@ public static class Checker
             }
             CheckResources(doc,e,capacities,faults);
             if (e.Type == CollectionBlock.Key) CollectionBlock.Check(e, formulas, csvDirectory, destinations, faults);
+            if (e.Type == ElementTypes.Record) RecordBlock.Check(doc, e, formulas, faults);
             if (e.Name.Trim() == "") faults.Add(new("name", "Enter a name.", true));
             else if (names[e.Name.Trim().ToUpperInvariant()] > 1) faults.Add(new("name", "Another element has the same name. Give each its own.", false));
             foreach (var f in e.ShownFields)
@@ -80,6 +81,7 @@ public static class Checker
                 try
                 {
                     if (f.Key is "shiftSet" or "shiftMember") continue; // Catalog references are validated above.
+                    if (e.Type == ElementTypes.Record && f.Kind == FieldKind.Script) continue; // RecordBlock.Check above.
                     if (f.Kind == FieldKind.Distribution)
                     {
                         if (e[f.Key].IsBlank) faults.Add(new(f.Key, "Choose a saved distribution.", true));
@@ -207,7 +209,7 @@ public static class Checker
             foreach (var next in e.To.Select(doc.Find).OfType<Element>().Where(n => seen.Add(n.Id)))
             {
                 if (next.Type == ElementTypes.Station) return false;
-                if (next.Type is ElementTypes.Buffer or ElementTypes.Decide or ElementTypes.Assign or CollectionBlock.Key) todo.Push(next);
+                if (next.Type is ElementTypes.Buffer or ElementTypes.Decide or ElementTypes.Assign or CollectionBlock.Key or ElementTypes.Record) todo.Push(next);
             }
         return true;
     }

@@ -134,6 +134,14 @@ public sealed class Words
         };
     }
 
+    public string[] Describe(RecordedStatistic s)
+    {
+        string Show(double? x) => x is double v ? (Math.Round(v, Math.Abs(v) >= 100 ? 1 : 3) + 0.0).ToString(Math.Abs(v) >= 100 ? "0.#" : "0.###", Culture) : "-";
+        string range = s.Value is not { } e ? "nothing recorded" : !e.HasInterval ? "unavailable (one repeat)" : $"{Show(e.Low)} to {Show(e.High)}";
+        return [s.Name + (s.IsCounter ? " (counter)" : " (tally)"), Show(s.Value?.Mean), range, Show(s.Minimum), Show(s.Maximum),
+            s.IsCounter ? "" : s.Observations.ToString("N0", Culture)];
+    }
+
     public string HowSure => !Result.Output.HasInterval ? "One repeat. A confidence interval requires at least two independent repeats." : $"The model was simulated {doc.Setting("repeats").ToString(Culture)} times, {doc.Setting("hours").ToString(Culture)} h of production each, after a "
         + $"{doc.Setting("warmup").ToString(Culture)} h warm-up. \"Likely\" ranges are 95% confidence ranges for the average. A single run can differ more: these runs gave between "
         + $"{Figure(Result.LowestRun)} and {Figure(Result.HighestRun)} good parts/h. An element is named as the limit only when it beats every other with 99% confidence.";

@@ -36,7 +36,7 @@ public static class ElementTypes
 {
     public const string Create = "create", Process = "process", Decide = "decide", Dispose = "dispose", Resource = "resource",
         Assign = "assign", Travel = "travel", Station = "station", Buffer = "buffer", Breakdown = "breakdown", Changeover = "changeover",
-        Seize = "seize", TrySeize = "trySeize", Release = "release", ShiftClock = "shiftClock";
+        Seize = "seize", TrySeize = "trySeize", Release = "release", ShiftClock = "shiftClock", Record = "record";
     public const string Same = "same", Random = "random", Always = "always", Output = "output", Scrap = "scrap", Neither = "neither";
 
     public static readonly IReadOnlyDictionary<string, double> SecondsPerUnit =
@@ -138,6 +138,22 @@ public static class ElementTypes
         new(Assign, "Assign", "Flow", "Set values in order when a part moves on. Formula times are in seconds.", "M3 7h14M3 12h14")
         {
             Exits = [""], Fields = [new("lines", "Assignments (one per line)", FieldKind.Script)]
+        },
+        new(Record, "Record", "Flow", "Counts parts, or collects a statistic, as each part passes. Takes no time. The statistics are cleared when the warm-up ends.",
+            "M5 3h10v14H5zM8 7h4M8 10h4M8 13h2")
+        {
+            Exits = [""],
+            Fields = [
+                new("recordType", "Record", FieldKind.Choice) { Options = [
+                    new(RecordBlock.Count, "Count", "Adds the value to a counter."),
+                    new(RecordBlock.Interval, "Time interval", "Time since the time a value holds, such as Entity.CreateTime."),
+                    new(RecordBlock.Between, "Time between", "Time since the previous part passed here."),
+                    new(RecordBlock.Expression, "Expression", "The value of a formula.")] },
+                new("statistic", "Counter or tally name (blank: this element's name)", FieldKind.Script) { MissingValue = Value.Blank },
+                new("value", "Add (formula; blank: 1)", FieldKind.Script) { MissingValue = Value.Blank, Shown = e => e.Choice("recordType") == RecordBlock.Count },
+                new("expression", "Formula to record", FieldKind.Script) { MissingValue = Value.Blank, Shown = e => e.Choice("recordType") == RecordBlock.Expression },
+                new("since", "Start time, in seconds (such as Entity.CreateTime)", FieldKind.Script)
+                    { MissingValue = Value.Blank, Shown = e => e.Choice("recordType") == RecordBlock.Interval }]
         },
         CollectionBlock.Type,
         new(Dispose, "Dispose", "Flow", "Where parts leave the model.", "M17 4v12M3 10h10M9 6l4 4-4 4")
