@@ -169,7 +169,7 @@ public sealed class PropertiesPanel : ScrollViewer
         }
     }
 
-    private static bool IsBreakdown(Field f) => f.Key is "breakdownEvery" or "repair";
+    private static bool IsBreakdown(Field f) => f.Key is "breakdownEvery" or "repair" or "breakdownEveryVaries" or "repairVaries";
     private static bool IsChangeover(Field f) => f.Key.StartsWith("changeover");
 
     private static void Section(Panel panel, UIElement title) => panel.Children.Add(new Border

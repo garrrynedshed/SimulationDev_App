@@ -20,7 +20,7 @@ These entries record the team's verification. Customer review is pending in the 
 - Shift-aware routing with a standalone Shift Clock, named daily shift sets and formulas that receive the time before staffing or flow when events are tied. Native acceptance is pending. [R5 project record](requirements.md#r5-arena-style-elements-in-one-windows-application)
 - Offline production-line twin validation still needs matching real records for two held-out weeks. Full five-station animation acceptance still needs trace and performance measurements. [Student verification plan](student-r2-validation.md)
 - Arena modules and expressions, in development on branch `claude/intelligent-archimedes-8y3o8z`. [R5 project record](requirements.md#r5-arena-style-elements-in-one-windows-application)
-  - **Expressions:** Arena's expression language in formulas. This covers distributions such as EXPO and TRIA, math functions, and system variables such as TNOW and NREP. It also covers NQ, NR, MR, NC, TAVG, DAVG, and STATE with FAILED_RES and the other resource states.
+  - **Expressions:** Arena's expression language in formulas. This covers distributions such as EXPO and TRIA, math functions, and system variables such as TNOW and NREP. It also covers NQ, NR, MR, NC, TAVG, DAVG, and STATE with FAILED_RES and the other resource states. Every time field takes a formula, worked out each time: travel, changeover, breakdown and repair times, as well as work, cycle and arrival times.
   - **Basic Process:** N-way Decide by chance or by condition, Record, Batch, and Separate. The Create options are parts per arrival, a maximum number of arrivals, entity types, and arrivals by formula or schedule. Process actions come with queue order and resource set rules.
   - **Run setup and reports:** a stop condition, and repeats that end when nothing is left to happen. Arena's category overview covers parts by entity type, queues and units busy, value-added, non-value-added and transfer time, and half widths. Results also export to an Excel workbook.
   - **Advanced Process:** Hold (for a signal, a condition or a Remove), Signal, Search, Remove, Match, Pickup, Dropoff, Statistic, Failure and ReadWrite.
@@ -29,11 +29,11 @@ These entries record the team's verification. Customer review is pending in the 
     - ReadWrite reads the next line of a CSV file into attributes, variables or Entity.Type as each part passes. At the end of the file, parts leave by a second exit, the file starts again, parts read nothing, or the run stops. A file named without a folder is found in the model's folder.
     - Run errors from the engine name the element, such as "Machine:", instead of an internal key such as "resource 1:".
   - **Status:**
-    - The engine and model checks pass on Linux: 619 checks in the main suite, plus the 56 time-fit and 40 layout checks.
+    - The engine and model checks pass on Linux: 640 checks in the main suite, plus the 56 time-fit and 40 layout checks.
     - The Windows window, the new canvas elements and their property panels compile but have not been run. Native acceptance is pending.
     - Results are not marked out of date when a file that a ReadWrite reads changes. Run the model again after editing the file.
   - **Still to come for R5:**
-    - Arena's names for existing fields, and formulas in every time field.
+    - Arena's names for existing fields.
     - Data modules with a spreadsheet view.
     - Advanced Transfer: stations, routes, transporters and conveyors, building on the blocking-conveyor prototype.
     - Input and output analysis in Arena's style.

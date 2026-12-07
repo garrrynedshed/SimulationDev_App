@@ -24,6 +24,7 @@ internal static class Program
                 PriorityResourceTests.Run();
                 AssignTests.Run();
                 ArenaExpressionTests.Run();
+                FormulaTimeTests.Run();
                 BasicProcessTests.Run();
                 RunSetupTests.Run();
                 ReportTests.Run();

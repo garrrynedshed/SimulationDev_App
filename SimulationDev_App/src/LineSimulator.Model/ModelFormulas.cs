@@ -243,19 +243,23 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
         if (actions.Count == 0) throw new FormatException($"{element.DisplayName}: enter at least one assignment.");
         return p => { foreach (var act in actions) act(p); };
     }
+    /// A time field's formula, in seconds, worked out each time. Each field has its own random numbers.
     public Func<Part,long> Duration(Element element,string key,string field,double factor)
     {
-        var rng = sim.Stream(key+"/formula");
+        // Work and cycle times kept the stream they had before other times took formulas, so that results stay the same.
+        var rng = sim.Stream(field is "work" or "cycle" ? key+"/formula" : $"{key}/{field}/formula");
         var expression = Parse(element[field].Show(CultureInfo.InvariantCulture),rng.NextUnit);
-        if (expression.Text) throw new FormatException($"{element.DisplayName}: work time must be numeric (seconds).");
+        string label = element.Kind.Fields.FirstOrDefault(f => f.Key == field)?.Label.ToLowerInvariant() ?? field;
+        if (expression.Text) throw new FormatException($"{element.DisplayName}: the {label} must be a number of seconds, not text.");
         return p => {
             try
             {
                 double seconds = expression.Number(p)*factor;
-                if (seconds < 0 || seconds >= (long.MaxValue-sim.Now)/1e6) throw new FormatException($"Duration {seconds} s is outside the clock range.");
+                if (seconds < 0) throw new FormatException($"It came out as {seconds:0.###} s. Times cannot be negative.");
+                if (seconds >= (long.MaxValue-sim.Now)/1e6) throw new FormatException($"It came out as {seconds:0.###} s, beyond the end of the simulation clock.");
                 return Simulation.ToMicroseconds(seconds);
             }
-            catch (FormatException ex) { throw new FormatException($"{element.DisplayName}, {field} '{element.Choice(field)}': {ex.Message}"); }
+            catch (FormatException ex) { throw new FormatException($"{element.DisplayName}, {label} '{element[field].Show(CultureInfo.InvariantCulture)}': {ex.Message}"); }
         };
     }
 

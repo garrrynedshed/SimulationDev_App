@@ -107,6 +107,8 @@ public sealed class Structure
                 : e.Choice("cycleVaries") == "formula" ? e.Choice("cycle")
                 : e.Choice("workVaries") == "formula" ? e.Choice("work") : "";
             formula += "\n" + e.Choice("priority");
+            foreach (var f in e.ShownFields.Where(f => f.Kind == FieldKind.Time && f.Key is not ("work" or "cycle") && e.Choice(f.Key + "Varies") == "formula"))
+                formula += "\n" + e.Choice(f.Key);
             foreach (string field in new[] { "value", "expression", "since", "copies", "batchBy", CreateArrivals.PerArrival, CreateArrivals.Max })
                 formula += "\n" + e.Choice(field);
             if (AdvancedBlocks.Uses(e) || e.Type is ElementTypes.Statistic or ElementTypes.Failure)

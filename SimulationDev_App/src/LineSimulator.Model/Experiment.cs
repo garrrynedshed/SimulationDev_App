@@ -22,6 +22,7 @@ public static class Experiment
     private sealed record Case(double[] Output, Change? Change);
 
     // ---------------------------------------------------------------- building
+    private static readonly Part NoPart = new();
     /// <param name="fileDirectory">Where relative files that the model reads are found: the model's folder. Null: the current folder.</param>
     public static Simulation Build(ModelDoc doc, int replication, ISimulationListener? listener = null, CancellationToken stop = default, string? fileDirectory = null) =>
         Build(doc, new Structure(doc), null, replication, listener, stop, fileDirectory: fileDirectory);
@@ -48,6 +49,9 @@ public static class Experiment
             double Seconds(string field) => e.Seconds(field) * Factor(field);
             Func<Part,long>? FormulaTime(string field) => e.Choice(field+"Varies") == "formula" ? formulas.Duration(e,key,field,change?.Field == field && change.ElementIds.Contains(e.Id) ? change.Factor : 1) : null;
             Duration Time(string field, string varies) => e.Choice(varies) == "formula" ? default : new(Seconds(field), e.Choice(varies) == T.Random);
+            bool IsFormula(string field) => e.Choice(field + "Varies") == "formula";
+            // Breakdowns and repairs happen to the station, not to a part.
+            Func<long>? WithoutPart(Func<Part, long>? time) => time == null ? null : () => time(NoPart);
             Func<Part,double>? Priority()
             {
                 if (e["priority"].IsBlank) return null;
@@ -111,12 +115,20 @@ public static class Experiment
                 T.Dropoff => AdvancedBlocks.Dropoff(sim, e, key, formulas),
                 T.ReadWrite => ReadWriteBlock.Build(sim, e, key, formulas, fileDirectory ?? Environment.CurrentDirectory),
                 T.Dispose => new Dispose(sim, key),
-                T.Travel => new Travel(sim, key, e.Seconds("travelTime")),
+                T.Travel => new Travel(sim, key, Time("travelTime", "travelTimeVaries"), FormulaTime("travelTime")),
                 T.Buffer => new PartBuffer(sim, key, (int)e.Number("holds")),
                 T.Station => new Station(sim, key, new(Time("cycle", "cycleVaries"),
-                    e.Breakdowns ? Seconds("breakdownEvery") : 0, e.Breakdowns ? Duration.Random(Seconds("repair")) : default,
+                    e.Breakdowns && !IsFormula("breakdownEvery") ? Seconds("breakdownEvery") : 0,
+                    e.Breakdowns && !IsFormula("repair") ? new(Seconds("repair"), e.Choice("repairVaries") != T.Same) : default,
                     e.Changeovers ? (int)e.Number("changeoverEvery") : 0, e.Changeovers ? Time("changeover", "changeoverVaries") : default,
-                    TimeAllocations.Of(e)),FormulaTime("cycle")),
+                    TimeAllocations.Of(e))
+                {
+                    // Old models have no choice for breakdowns, which were always random.
+                    RegularBreakdowns = e.Choice("breakdownEveryVaries") == T.Same,
+                    TimeToBreakdown = e.Breakdowns ? WithoutPart(FormulaTime("breakdownEvery")) : null,
+                    RepairTime = e.Breakdowns ? WithoutPart(FormulaTime("repair")) : null,
+                    ChangeoverTime = e.Changeovers ? FormulaTime("changeover") : null
+                }, FormulaTime("cycle")),
                 _ => throw new InvalidOperationException($"No engine element for {e.Type}.")
             };
         }

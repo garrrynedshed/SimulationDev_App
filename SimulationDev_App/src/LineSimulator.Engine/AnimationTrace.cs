@@ -93,8 +93,17 @@ internal sealed class AnimationTraceRecorder
             if (Truncated) return;
             previous = via.Key;
         }
-        Record(part, clock, to is Dispose ? AnimationMovementKind.Disposed : AnimationMovementKind.Entered,
-            to.Key, previous, to is Travel route ? clock + route.DurationMicroseconds : null);
+        // The end of a trip is filled in as the part arrives in the Travel, after anything it passed on the way has set its values.
+        Record(part, clock, to is Dispose ? AnimationMovementKind.Disposed : AnimationMovementKind.Entered, to.Key, previous);
+    }
+
+    /// A part's trip in a Travel, which it has just entered, ends at this clock.
+    internal void TripStarted(Part part, string key, long transitEnd)
+    {
+        if (Truncated) return;
+        int last = pending.FindLastIndex(m => m.EntityId == part.Id);
+        if (last >= 0 && pending[last] is { Kind: AnimationMovementKind.Entered, TransitEndMicroseconds: null } entry && entry.Key == key)
+            pending[last] = entry with { TransitEndMicroseconds = transitEnd };
     }
 
     internal void Capture(Simulation sim, long microseconds, bool anotherClockPending = false)

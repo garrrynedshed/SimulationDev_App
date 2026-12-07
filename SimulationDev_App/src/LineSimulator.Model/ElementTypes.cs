@@ -44,14 +44,19 @@ public static class ElementTypes
     public static readonly IReadOnlyDictionary<string, double> SecondsPerUnit =
         new Dictionary<string, double> { ["s"] = 1, ["min"] = 60, ["h"] = 3600 };
 
-    private static Field Varying(string key, string label, string same, Func<Element, bool>? shown = null) =>
-        new(key, label, FieldKind.Choice)
+    /// How a time varies. Every time can be a formula, worked out each time, as in Arena.
+    /// <param name="randomFirst">Random is the first option, for times that have always been random, such as breakdowns.</param>
+    private static Field Varying(string key, string label, string same, Func<Element, bool>? shown = null, bool randomFirst = false)
+    {
+        Option[] usual = [new(Same, same), new(Random, "Random, on average", "Many short times and a few long ones (exponential).")];
+        return new(key, label, FieldKind.Choice)
         {
-            Options = [new(Same, same), new(Random, "Random, on average", "Many short times and a few long ones (exponential)."),
-                .. (key is "workVaries" or "cycleVaries" ? new Option[] { new("formula","Formula (seconds)") } : []),
+            Options = [.. randomFirst ? usual.Reverse() : usual,
+                new("formula", "Formula (seconds)", "An expression worked out each time, such as TRIA(5, 8, 12), NORM(10, 2) or Size * 3."),
                 .. (key is "cycleVaries" or "workVaries" ? new Option[] { new(SavedDistributions.Mode,"Saved distribution") } : [])],
             Shown = shown ?? (_ => true)
         };
+    }
     private static Field Time(string key, string label, string unit, string suffix = "", Func<Element, bool>? shown = null) =>
         new(key, label, FieldKind.Time, suffix) { DefaultUnit = unit, Shown = shown ?? (_ => true) };
     private static Field ResourceChoice(string label) => new("resource", label, FieldKind.Reference) { ReferenceTo = Resource };
@@ -246,8 +251,12 @@ public static class ElementTypes
                 Varying("cycleVaries", "That time is", "The same for every part"),
                 Distribution("Cycle time distribution"),
                 TimeAllocations.Definition(),
-                Time("breakdownEvery", "Breaks down every", "min", "of running, average", e => e.Breakdowns),
-                Time("repair", "Repair takes", "min", "on average", e => e.Breakdowns),
+                Time("breakdownEvery", "Breaks down every", "min", "of running", e => e.Breakdowns),
+                Varying("breakdownEveryVaries", "That time is", "The same every time", e => e.Breakdowns, randomFirst: true)
+                    with { MissingValue = Value.Choice(Random), OmitWhenDefault = true },
+                Time("repair", "Repair takes", "min", "", e => e.Breakdowns),
+                Varying("repairVaries", "That time is", "The same every time", e => e.Breakdowns, randomFirst: true)
+                    with { MissingValue = Value.Choice(Random), OmitWhenDefault = true },
                 new("changeoverEvery", "Changeover every", FieldKind.Whole, "parts") { Shown = e => e.Changeovers },
                 Time("changeover", "Changeover takes", "min", shown: e => e.Changeovers),
                 Varying("changeoverVaries", "That time is", "The same every time", e => e.Changeovers)]
@@ -256,7 +265,8 @@ public static class ElementTypes
             "M2 14h5l5-8h6M14 3l4 3-4 3")
         {
             Exits = [""],
-            Fields = [Time("travelTime", "Travel time", "s", "per trip")]
+            Fields = [Time("travelTime", "Travel time", "s", "per trip"),
+                Varying("travelTimeVaries", "That time is", "The same for every trip") with { MissingValue = Value.Choice(Same), OmitWhenDefault = true }]
         },
         new(Buffer, "Buffer", "Production", "Space for a limited number of waiting parts. When it is full, the element before it has to stop.",
             "M4 3v14M16 3v14M4 8h12M4 13.5h12")

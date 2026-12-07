@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace LineSimulator.Model;
 
 /// <param name="Field">Field key, "name", "to0", "to1", "in", or "" for none.</param>
@@ -128,8 +130,11 @@ public static class Checker
                         for (int i = 0; i < lines.Length; i++) formulas?.Numeric($"Condition {i + 1}", lines[i], e.Id);
                     }
                     else if (f.Key == "startTimeAttribute") formulas?.ServiceStart(e);
-                    else if (f.Key is "work" or "cycle" && e.Choice(f.Key+"Varies") == "formula")
-                        formulas?.Duration(e,e.Id,f.Key,1);
+                    else if (f.Kind == FieldKind.Time && e.Choice(f.Key+"Varies") == "formula")
+                    {
+                        if (e[f.Key].Show(CultureInfo.InvariantCulture).Trim() == "") faults.Add(new(f.Key, $"Enter the formula for \"{f.Label}\", such as TRIA(5, 8, 12).", true));
+                        else formulas?.Duration(e,e.Id,f.Key,1);
+                    }
                     else
                     {
                         var limits = f.Key == "count" && !string.IsNullOrWhiteSpace(e.Choice("staffingSchedule"))
