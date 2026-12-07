@@ -23,6 +23,7 @@ internal static class Program
                 ResourceSetTests.Run();
                 PriorityResourceTests.Run();
                 AssignTests.Run();
+                ArenaExpressionTests.Run();
                 EngineTests.Run(seed);
                 ModelTests.Run(seed);
                 WindowTests.Run(Option("--pictures"));

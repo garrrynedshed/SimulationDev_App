@@ -61,6 +61,8 @@ public sealed class Part
     public long Id { get; internal init; }
     public string CreateKey { get; internal init; } = "";
     public long CreatedAt { get; internal init; }
+    /// Arena's Entity.Type: set by the Create, changed by Assign, read by formulas and entity statistics.
+    public string EntityType { get; set; } = "";
     public Element At { get; internal set; } = null!;
     /// Set while the part is ready to leave but the next element has no room.
     public Element? WaitingFor { get; internal set; }
@@ -73,6 +75,46 @@ public sealed class Tally
     /// Null if nothing was measured.
     public double? Mean => Count == 0 ? null : Sum / Count;
     public void Add(double value) { Count++; Sum += value; }
+}
+
+/// Observations with their spread and extremes, as Arena reports a tally.
+public sealed class Observations
+{
+    public long Count { get; private set; }
+    public double Sum { get; private set; }
+    public double SumOfSquares { get; private set; }
+    public double Minimum { get; private set; } = double.PositiveInfinity;
+    public double Maximum { get; private set; } = double.NegativeInfinity;
+    /// Null if nothing was observed.
+    public double? Mean => Count == 0 ? null : Sum / Count;
+    public void Add(double value)
+    {
+        Count++;
+        Sum += value;
+        SumOfSquares += value * value;
+        Minimum = Math.Min(Minimum, value);
+        Maximum = Math.Max(Maximum, value);
+    }
+}
+
+/// Named counters and tallies that Record elements collect after warm-up. Names ignore letter case.
+public sealed class UserStatistics
+{
+    private readonly Dictionary<string, double> counters = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, Observations> tallies = new(StringComparer.OrdinalIgnoreCase);
+    public IReadOnlyDictionary<string, double> Counters => counters;
+    public IReadOnlyDictionary<string, Observations> Tallies => tallies;
+    /// Makes the statistic exist from the start, so a run in which it never changes still reports it.
+    public void DefineCounter(string name) => counters.TryAdd(name, 0);
+    public void DefineTally(string name) => tallies.TryAdd(name, new());
+    public void Count(string name, double value) => counters[name] = counters.GetValueOrDefault(name) + value;
+    public void Observe(string name, double value)
+    {
+        if (!tallies.TryGetValue(name, out var tally)) tallies[name] = tally = new();
+        tally.Add(value);
+    }
+    public double CounterValue(string name) => counters.GetValueOrDefault(name);
+    public Observations? Tally(string name) => tallies.GetValueOrDefault(name);
 }
 
 /// Average of a level over the measured time, such as the number of parts waiting.
@@ -116,6 +158,9 @@ public sealed class Simulation(int seed, int replication, ISimulationListener? l
     public Node this[string key] => nodes[key];
     public long Created { get; internal set; }
     public Dictionary<string,object> Variables { get; } = new(StringComparer.OrdinalIgnoreCase);
+    public UserStatistics Statistics { get; } = new();
+    /// True once warm-up is over, or from the start when there is no warm-up. Statistics count only then.
+    public bool Recording => Measuring || Warmup == 0;
     public ClockReading? Clock { get; private set; }
     public int Repeat => replication + 1;
     public long InLine { get; internal set; }

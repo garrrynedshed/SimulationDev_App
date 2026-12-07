@@ -9,9 +9,36 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
 {
     private sealed record Definition(bool Variable, bool Text, object? Initial);
     private readonly Dictionary<string, Definition> names = Declarations(doc);
+    /// A plain name is read directly. Anything else, including Arena's dotted comparisons such as Count.EQ.3, is a formula.
     public Func<Part, object?> Reader(string expression) =>
-        expression.All(c => char.IsLetterOrDigit(c) || c == '_' || c == '.') ? Resolve(expression).Read :
-            new Formula<Part>(expression, Resolve, null, Utilization).Parse().Read;
+        expression is [var first, ..] && (char.IsLetter(first) || first == '_') && expression.All(c => char.IsLetterOrDigit(c) || c == '_' || c == '.')
+            && !DottedOperator.IsMatch(expression) ? Resolve(expression).Read :
+            Parse(expression, null).Read;
+    private static readonly Regex DottedOperator = new(@"\.(?:EQ|NE|LT|GT|LE|GE|AND|OR)\.", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private Expr Parse(string source, Func<double>? draw) => new Formula<Part>(source, Resolve, draw, Utilization, Reference).Parse();
+
+    /// NQ, NR and MR read an element; NC, TAVG and TNUM read a statistic named by a Record element.
+    private Expr Reference(string function, string target)
+    {
+        string name = Regex.Replace(target.Trim(), @"\.Queue$", "", RegexOptions.IgnoreCase);
+        if (function is "NC" or "TAVG" or "TNUM")
+            throw new FormatException($"{function}({target}): no Record element collects a statistic named '{name}'.");
+        var element = doc.Find(name) ?? doc.Elements.FirstOrDefault(e => e.Name.Trim().Equals(name, StringComparison.OrdinalIgnoreCase))
+            ?? throw new FormatException($"{function}({target}): there is no element named '{name}'.");
+        Node Node() => sim[structure.KeyOf(element.Id)];
+        Resource? pool = null;
+        Resource Pool() => pool ??= sim.Resources.First(r => r.Key == structure.KeyOf(element.Id));
+        switch (function)
+        {
+            case "NQ" when element.Type is ElementTypes.Process or ElementTypes.Seize or ElementTypes.Buffer:
+                return new(false, _ => (double)(Node() switch { Process p => p.Queued, Seize s => s.Queued,
+                    PartBuffer b => b.Inside, _ => 0 }));
+            case "NQ": throw new FormatException($"NQ({target}): '{element.DisplayName}' has no queue. Use a Process, Seize or Buffer.");
+            case "NR" or "MR" when element.Type == ElementTypes.Resource:
+                return function == "NR" ? new(false, _ => (double)Pool().Busy) : new(false, _ => (double)Pool().StaffedCapacity);
+            default: throw new FormatException($"{function}({target}): '{element.DisplayName}' is not a Resource.");
+        }
+    }
 
     private Expr Utilization(string name, Expr? hour)
     {
@@ -36,8 +63,11 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
         return value.Text ? throw new FormatException($"'{name}' must be a numeric time in seconds.") : value.Read;
     }
     private static readonly Regex Declaration = new("""^(attribute|variable)\s+([a-z_][a-z0-9_]*)\s+(number|text)(?:\s*=\s*(.*))?$""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-    private static readonly string[] Builtins = ["TimeNow","PartNumber","LineEntry","ElapsedInLine","WaitingTime","WorkingTime","BlockedTime","Repeat","PartsInLine"];
-    public static IEnumerable<string> Names(ModelDoc doc) => Declarations(doc).Keys.Concat(Builtins)
+    private static readonly string[] Builtins = ["TimeNow","PartNumber","LineEntry","ElapsedInLine","WaitingTime","WorkingTime","BlockedTime","Repeat","PartsInLine",
+        "TNOW","NREP","MREP","TFIN"];
+    /// Arena's entity attributes. Entity.Type is text and can be assigned.
+    private static readonly string[] EntityNames = ["Entity.SerialNumber","Entity.CreateTime","Entity.WaitTime","Entity.Type"];
+    public static IEnumerable<string> Names(ModelDoc doc) => Declarations(doc).Keys.Concat(Builtins).Concat(EntityNames)
         .Concat(ShiftSet.Active(doc) != null ? ["Clock.Hour", "Clock.Shift"] : Array.Empty<string>())
         .Concat(doc.Elements.SelectMany(e =>
         {
@@ -95,12 +125,16 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
         }
         Func<Part,double>? read = name.ToUpperInvariant() switch
         {
-            "TIMENOW" => _ => sim.Seconds, "PARTNUMBER" => p => p.Id, "LINEENTRY" => p => p.LineEntry/1e6,
-            "ELAPSEDINLINE" => p => (sim.Now-p.LineEntry)/1e6, "WAITINGTIME" => p => p.Waiting/1e6,
+            "TIMENOW" or "TNOW" => _ => sim.Seconds, "PARTNUMBER" or "ENTITY.SERIALNUMBER" => p => p.Id, "LINEENTRY" => p => p.LineEntry/1e6,
+            "ELAPSEDINLINE" => p => (sim.Now-p.LineEntry)/1e6, "WAITINGTIME" or "ENTITY.WAITTIME" => p => p.Waiting/1e6,
             "WORKINGTIME" => p => p.Working/1e6, "BLOCKEDTIME" => p => p.BlockedTime/1e6,
-            "REPEAT" => _ => sim.Repeat, "PARTSINLINE" => _ => sim.InLine, _ => null
+            "REPEAT" or "NREP" => _ => sim.Repeat, "PARTSINLINE" => _ => sim.InLine,
+            "ENTITY.CREATETIME" => p => p.CreatedAt/1e6,
+            "MREP" => _ => doc.Setting("repeats"),
+            "TFIN" => _ => (doc.Setting("warmup") + doc.Setting("hours")) * 3600, _ => null
         };
         if (read != null) return new(false, p => read(p));
+        if (name.Equals("Entity.Type", StringComparison.OrdinalIgnoreCase)) return new(true, p => p.EntityType);
         var path = name.Split('.');
         if (path.Length == 2 && (doc.Find(path[0]) ?? doc.Elements.FirstOrDefault(e => e.Name.Equals(path[0],StringComparison.OrdinalIgnoreCase))) is {} element)
         {
@@ -135,8 +169,19 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
                 int equals = raw.IndexOf('=');
                 if (equals < 1) throw new FormatException("Expected name = formula.");
                 string target = raw[..equals].Trim().ToUpperInvariant();
+                if (target == "ENTITY.TYPE")
+                {
+                    // Arena's Assign of type Entity Type.
+                    var type = Parse(raw[(equals+1)..], rng.NextUnit);
+                    if (!type.Text) throw new FormatException("Entity.Type takes text, such as \"Rework\".");
+                    actions.Add(p => {
+                        try { p.EntityType = type.String(p); }
+                        catch (FormatException ex) { throw new FormatException($"{detail}: {ex.Message}"); }
+                    });
+                    continue;
+                }
                 if (!names.TryGetValue(target,out var d)) throw new FormatException($"Unknown target '{target}'.");
-                var expression = new Formula<Part>(raw[(equals+1)..],Resolve,rng.NextUnit,Utilization).Parse();
+                var expression = Parse(raw[(equals+1)..],rng.NextUnit);
                 if (d.Text != expression.Text) throw new FormatException("Target and value types differ.");
                 actions.Add(p => {
                     try
@@ -156,7 +201,7 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
     public Func<Part,long> Duration(Element element,string key,string field,double factor)
     {
         var rng = sim.Stream(key+"/formula");
-        var expression = new Formula<Part>(element[field].Show(CultureInfo.InvariantCulture),Resolve,rng.NextUnit,Utilization).Parse();
+        var expression = Parse(element[field].Show(CultureInfo.InvariantCulture),rng.NextUnit);
         if (expression.Text) throw new FormatException($"{element.DisplayName}: work time must be numeric (seconds).");
         return p => {
             try
@@ -175,7 +220,7 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
         try
         {
             var rng = sim.Stream(key + "/" + field);
-            var expression = new Formula<Part>(element[field].Show(CultureInfo.InvariantCulture), Resolve, rng.NextUnit,Utilization).Parse();
+            var expression = Parse(element[field].Show(CultureInfo.InvariantCulture), rng.NextUnit);
             if (expression.Text) throw new FormatException("Expected a numeric formula.");
             return part =>
             {

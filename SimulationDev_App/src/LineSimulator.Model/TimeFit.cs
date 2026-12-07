@@ -13,10 +13,10 @@ internal sealed record TimeFit(string Family, double[] Seconds)
         string kind = family?.Trim().ToUpperInvariant() switch
         {
             "FIXED" or "CONSTANT" => "FIXED",
-            "EXPONENTIAL" => "EXPONENTIAL",
-            "UNIFORM" => "UNIFORM",
-            "TRIANGULAR" => "TRIANGULAR",
-            _ => throw new FormatException("Choose constant, exponential, uniform or triangular.")
+            "EXPONENTIAL" or "EXPO" => "EXPONENTIAL",
+            "UNIFORM" or "UNIF" => "UNIFORM",
+            "TRIANGULAR" or "TRIA" => "TRIANGULAR",
+            _ => throw new FormatException("Choose constant, exponential, uniform or triangular (Arena's EXPO, UNIF and TRIA also work).")
         };
         if (seconds == null || seconds.Any(p => !double.IsFinite(p) || p < 0))
             throw new FormatException("All parameters must be finite, nonnegative times in seconds.");
