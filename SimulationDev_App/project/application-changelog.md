@@ -43,15 +43,14 @@ These entries record the team's verification. Customer review is pending in the 
     - Transporters, such as forklifts: a Request waits for a unit, chosen by Arena's selection rules, and then for the unit to come to the part. A Transport carries the part to a location, over the transporter's distances at its speed. A Free gives the unit back where it is. The results give each transporter's units busy and the wait at each Request.
     - Enter and Leave: an Enter is a location that unloads each part for a time and then gives back its transporter unit, its place on a conveyor or a resource. A Leave takes a resource, a transporter unit or space on a conveyor, waits a load time, and sends the part on by a route, a transport, a convey or its connection. The checks work out each part's times by hand for a truck, a porter and a belt; the belt gives the same times as with Access, Convey and Exit.
     - Conveyors: an Access waits until the cells a part needs are free behind its location on the belt. A Convey carries the part along the belt to a location, and an Exit gives its cells back. A belt that does not accumulate stops while a part stands on it, such as for an unload time; on an accumulating belt, the parts behind bunch up. A belt can run in a loop. A Stop stops a belt with every part on it, and a Start sets it running again; a belt can also wait for a Start at the start of each repeat. The results give each conveyor's parts and use, and the wait at each Access. The checks compare 24 random cases, to the microsecond, with a second-by-second stepper from the blocking-conveyor prototype.
+  - **Spreadsheet view:** the **Spreadsheet** tab shows every element of a chosen type in a table, one row each, with a column for each field, as in Arena's spreadsheet view. Typing in a cell, or choosing from a list, changes the model, and Undo takes back each change on its own. A grey cell is a field that does not apply to that element, given its other choices. **Add row** places a new element of the type below the others on the canvas. Choosing a row shows the element in the properties panel, where a saved distribution or a shift set is still chosen. The checks type back what each cell shows, for one element of every type, and find that nothing changes.
   - **Status:**
-    - The engine and model checks pass on Linux: 1054 checks in the main suite, plus the 56 time-fit and 40 layout checks.
-    - The Windows window, the new canvas elements and their property panels compile but have not been run. Native acceptance is pending.
+    - The engine and model checks pass on Linux: 1085 checks in the main suite, plus the 56 time-fit and 40 layout checks.
+    - The Windows window, the new canvas elements, their property panels and the Spreadsheet tab compile but have not been run. Native acceptance is pending.
     - Results are not marked out of date when a file that a ReadWrite reads changes. Run the model again after editing the file.
     - In animation, a routed, transported or conveyed part stays at its Route's, Transport's or Convey's place until it arrives. It does not yet move along a path to its location, and transporter units and conveyors are not drawn.
   - **Decision for the customer:** whether the interface should say entities and replications, as Arena does, instead of parts and repeats. Also whether to rename the Station element, so that Arena's Station, a place that parts are routed to, can have the name. It is called Location for now. R1's agreed wording uses stations, and the R1 evidence quotes the screen's "parts/h", so neither has been changed. Arena's names show in the meantime, as above.
-  - **Still to come for R5:**
-    - Data modules with a spreadsheet view.
-    - A wider DOE importer, with a regression suite of imported models.
+  - **Still to come for R5:** a wider DOE importer, with a regression suite of imported models.
 
 ## Maintenance
 

@@ -6,6 +6,7 @@ In the application:
 
 - Rest the pointer on a field in the properties panel to see what Arena calls it.
 - For an element that Arena does not have, the properties panel says how Arena models it, under the element's description. The toolbox tooltip says the same.
+- The **Spreadsheet** tab is Arena's spreadsheet view. Choose a type to see every element of it in a table, and rest the pointer on a column heading to see what Arena calls the field.
 
 ## What works differently from Arena
 
@@ -13,6 +14,7 @@ In the application:
 - **The warm-up comes before the simulated time.** Arena's Replication Length includes the Warm-up Period. Here, "Simulated time, each repeat" is counted after the warm-up. An Arena run of 10 days with a 2-day warm-up is a 2-day warm-up and 8 days of simulated time here. TFIN, the end time, is the same in both.
 - **Room can run out.** A Station holds one part, and a Buffer a limited number. A part moves on only when the next element has room. Until then it waits where it is, and a Process keeps its resource. In Arena, parts wait only in queues, which have no limit. In a model without Stations or Buffers, nothing runs out of room, as in Arena.
 - **Each element has its own random numbers.** In Arena, every distribution without a stream argument draws from stream 10, which the whole model shares. Here, each element draws from its own stream, so changing one element leaves the others' draws as they were. Arena's stream argument, as in `EXPO(5, 2)`, chooses a stream that the whole model shares, as in Arena.
+- **Data modules are on the canvas.** In Arena, data modules such as Resource and Set are not in the flowchart, and are edited only in the spreadsheet view. Here, each is an element on the canvas that is not connected. The **Spreadsheet** tab shows the elements of any type, data or not, in a table.
 - **Every day is 24 hours.** There is no Hours Per Day setting. Schedules repeat every day.
 - **Locations and sequences have names, not numbers.** Entity.Station and Entity.Sequence hold names, such as "Paint", where Arena holds numbers. Formulas compare them as text, as in `Entity.Station == "Paint"`.
 

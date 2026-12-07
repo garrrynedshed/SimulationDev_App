@@ -18,6 +18,7 @@ public sealed partial class SimulationView : UserControl
     private readonly TabControl tabs = new() { BorderThickness = new(0, 1, 0, 0), Padding = new(0), Background = Ui.White };
     private readonly TabItem resourcesTab, detailsTab;
     private readonly ShiftSetsPanel shiftSets;
+    private readonly SpreadsheetPanel spreadsheet;
     private readonly Button undo, redo, remove, settings, run;
     private readonly StackPanel toolbox = new() { Margin = new(6) };
     private readonly TextBlock elements = Ui.Say("", 12), state = Ui.Say("", 12), setup = Ui.Say("", 12), zoom = Ui.Say("100%"), said = Ui.Say("", 14, Ui.White);
@@ -66,6 +67,9 @@ public sealed partial class SimulationView : UserControl
         var model = new Grid { ClipToBounds = true };
         foreach (UIElement c in new UIElement[] { Canvas, start, legend, saidBox }) model.Children.Add(c);
         tabs.Items.Add(new TabItem { Header = "Model", Content = model, Padding = new(14, 4, 14, 5) });
+        spreadsheet = new(workspace);
+        spreadsheet.RowSelected += id => Select(id);
+        tabs.Items.Add(new TabItem { Header = "Spreadsheet", Content = spreadsheet, Padding = new(14, 4, 14, 5) });
         resourcesTab = new() { Header = "Resources", Content = BuildResources(), Padding = new(14, 4, 14, 5) };
         detailsTab = new() { Header = "Result details", Content = details, Padding = new(14, 4, 14, 5) };
         tabs.Items.Add(resourcesTab);
@@ -261,6 +265,7 @@ public sealed partial class SimulationView : UserControl
         settings.IsEnabled = toolbox.IsEnabled = !running;
         RefreshResources();
         shiftSets.Refresh();
+        spreadsheet.Refresh();
         run.Content = running ? "Stop run" : "Run simulation";
         start.Visibility = workspace.Doc.Elements.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         legend.Visibility = workspace.ResultIsCurrent && workspace.Finished!.Result.Stations.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
