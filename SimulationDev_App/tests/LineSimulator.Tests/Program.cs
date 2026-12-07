@@ -30,6 +30,7 @@ internal static class Program
                 RunSetupTests.Run();
                 ReportTests.Run();
                 AdvancedProcessTests.Run();
+                AdvancedTransferTests.Run();
                 EngineTests.Run(seed);
                 ModelTests.Run(seed);
                 WindowTests.Run(Option("--pictures"));

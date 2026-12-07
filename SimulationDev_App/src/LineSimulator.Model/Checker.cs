@@ -14,7 +14,7 @@ public static class Checker
     public static List<Problem> Check(ModelDoc doc, string? csvDirectory = null)
     {
         var problems = new List<Problem>();
-        var entered = doc.Elements.SelectMany(e => e.To).OfType<string>().ToHashSet();
+        var entered = doc.Elements.SelectMany(e => e.To).OfType<string>().Concat(doc.Elements.SelectMany(e => TransferBlocks.Destinations(doc, e))).ToHashSet();
         var reached = Reached(doc);
         var names = doc.Elements.Select(e => e.Name.Trim().ToUpperInvariant()).CountBy(n => n).ToDictionary();
         bool hasCreate = doc.Elements.Any(e => e.Type == ElementTypes.Create);
@@ -82,6 +82,7 @@ public static class Checker
             if (e.Type == ElementTypes.Statistic) StatisticBlock.Check(doc, e, formulas, faults);
             if (e.Type == ElementTypes.Failure) FailureBlock.Check(e, formulas, faults);
             if (e.Type == ElementTypes.ReadWrite) ReadWriteBlock.Check(e, formulas, csvDirectory, faults);
+            if (TransferBlocks.Uses(e)) TransferBlocks.Check(doc, e, formulas, faults);
             if (e.Name.Trim() == "") faults.Add(new("name", "Enter a name.", true));
             else if (names[e.Name.Trim().ToUpperInvariant()] > 1) faults.Add(new("name", "Another element has the same name. Give each its own.", false));
             foreach (var f in e.ShownFields)
@@ -90,7 +91,8 @@ public static class Checker
                 {
                     if (f.Key is "shiftSet" or "shiftMember") continue; // Catalog references are validated above.
                     if (e.Type == ElementTypes.Record && f.Kind == FieldKind.Script) continue; // RecordBlock.Check above.
-                    if ((AdvancedBlocks.Uses(e) || e.Type is ElementTypes.Statistic or ElementTypes.Failure or ElementTypes.ReadWrite) && f.Kind == FieldKind.Script)
+                    if ((AdvancedBlocks.Uses(e) || TransferBlocks.Uses(e) || e.Type is ElementTypes.Statistic or ElementTypes.Failure or ElementTypes.ReadWrite)
+                        && f.Kind == FieldKind.Script)
                         continue; // Checked above.
                     if (f.Kind == FieldKind.Distribution)
                     {
@@ -212,6 +214,11 @@ public static class Checker
         if (v.IsBlank) return new(f.Key, $"Enter \"{label}\" in {unit}.", true);
         string? rule = null;
         if (v.Number is { } n && n > f.Max && f.Kind != FieldKind.Percent) rule = $"{f.Max:N0} or less";
+        else if (f.Kind == FieldKind.Time && f.Key == TransferBlocks.RouteTime)
+        {
+            // A route can take no time, as Arena's Connect.
+            if (v.Number is not >= 0) rule = "0 or more";
+        }
         else if (f.Kind == FieldKind.Time)
         {
             if (v.Number is not > 0) rule = "a number above 0";
@@ -235,7 +242,7 @@ public static class Checker
         var seen = new HashSet<string>();
         var todo = new Stack<Element>(doc.Elements.Where(e => e.Type == ElementTypes.Create));
         while (todo.TryPop(out var e))
-            foreach (var next in e.To.Select(doc.Find).OfType<Element>().Where(n => seen.Add(n.Id))) todo.Push(next);
+            foreach (var next in e.To.Concat(TransferBlocks.Destinations(doc, e)).Select(doc.Find).OfType<Element>().Where(n => seen.Add(n.Id))) todo.Push(next);
         return seen;
     }
 

@@ -14,6 +14,7 @@ In the application:
 - **Room can run out.** A Station holds one part, and a Buffer a limited number. A part moves on only when the next element has room. Until then it waits where it is, and a Process keeps its resource. In Arena, parts wait only in queues, which have no limit. In a model without Stations or Buffers, nothing runs out of room, as in Arena.
 - **No stream numbers.** Arena's optional stream argument, as in `EXPO(5, 2)`, is not accepted. Each element draws its own random numbers, so changing one element leaves the others' draws as they were.
 - **Every day is 24 hours.** There is no Hours Per Day setting. Schedules repeat every day.
+- **Locations and sequences have names, not numbers.** Entity.Station and Entity.Sequence hold names, such as "Paint", where Arena holds numbers. Formulas compare them as text, as in `Entity.Station == "Paint"`.
 
 ## Basic Process
 
@@ -24,7 +25,7 @@ In the application:
 | Decide | Decide | 2-way and N-way, by chance or by condition. A Decide can also branch by the current shift or the clock hour, which Arena does with a condition. |
 | Batch | Batch | Temporary or permanent, any entity or by attribute, and the save criteria First, Last, Sum and Product. |
 | Separate | Separate | Duplicate Original, and Split Existing Batch with Retain Original Entity Values or Take All Representative Values. |
-| Assign | Assign | Variables, attributes and Entity.Type. |
+| Assign | Assign | Variables, attributes, Entity.Type, Entity.Sequence and Entity.Jobstep. |
 | Record | Record | Count, Time Interval, Time Between and Expression. |
 | Dispose | Dispose | Arena counts every part that leaves. Here, "Count these parts as" chooses output, scrap or neither. |
 
@@ -53,13 +54,24 @@ In the application:
 | Failure | Failure | Time and Count failures, Uptime in this State only: Busy, and the Ignore, Wait and Preempt rules. |
 | Statistic | Statistic | Time-Persistent, Output and Frequency. Record makes Arena's Counter and Tally statistics. |
 
+## Advanced Transfer
+
+| Arena | In the application | Notes |
+|---|---|---|
+| Station | Location | The application's Station is a machine, so Arena's Station is called Location. A Location takes no time. A part that arrives, by a route or by a connection, goes on to the element connected after it. |
+| Route | Route | Destination Type Station is "A location", By Sequence is "The next location in its sequence" and Expression is "The location a formula names", a text formula such as Entity.Type. A Route is not connected onward: its location leads on. At the end of the route, a part waits until the element after the location has room. |
+| PickStation | PickStation | Picks the location with the smallest or the largest value of a formula, such as `NE(Drill)`, or `NQ(Drilling)` for the queue of the Process after it, then routes the part there. A tie goes to the location listed first. Each location has one formula, where Arena can test several criteria together. Arena's Transport and Connect options are not offered. |
+| Sequence | Sequence | One step per line: a location, then its assignments, separated by semicolons, as in `Lathe \| Work = 5; Kind = "A"`. A step's assignments are made as the part sets off for it, before the route time is worked out. |
+| Entity.Sequence, Entity.Jobstep, Entity.Station | The same names | Assign Entity.Sequence before a Route by sequence. Assigning it does not set Entity.Jobstep back to 0: to start a part on a new sequence, assign `Entity.Jobstep = 0` as well. Entity.Station is the destination from the moment a part sets off, so a route time formula can use it. |
+| NE | NE | Parts on their way to a location, from the moment they set off until they go on from it. A part waiting at the end of its route for room still counts. |
+
 ## The application's own elements
 
 | Element | What it does | How Arena models it |
 |---|---|---|
-| Station | A machine that works on one part at a time. It stops when the next element is full. | A Process that seizes, works and releases a resource with a capacity of 1. Arena's Station module is something else: a place that parts are routed to. |
+| Station | A machine that works on one part at a time. It stops when the next element is full. | A Process that seizes, works and releases a resource with a capacity of 1. Arena's Station module is the application's Location. |
 | Buffer | Space for a limited number of parts. When it is full, the element before it stops. | Arena's queues have no limit. Seize a resource with that capacity on the way in, and release it on the way out. |
-| Travel | Parts move for a time, each on its own. A part waits at the end until the next element has room. | A Route between stations, or a Delay. |
+| Travel | Parts move for a time, each on its own, to the element connected after it. A part waits at the end until the next element has room. | A Route between stations, or a Delay. In the application, a Route sends parts to a Location instead. |
 | Breakdown | Dropped onto a Station: it breaks down after a working time, and is repaired. | A Failure whose up time counts only while busy. |
 | Changeover | Dropped onto a Station: extra time every so many parts. | A further delay every so many parts, counted in a variable. |
 | Try Seize | Takes a resource if it is free; if not, the part goes on by Unavailable at once. | A Decide by condition, such as `NR(Machine) < MR(Machine)`, with a Seize on its True branch. |
@@ -91,8 +103,8 @@ The results follow Arena's Category Overview: parts by entity type, queues, reso
 | Math functions | ABS, SQRT, EP (or EXP), LN, LOG, MOD, AMOD, AINT, ANINT, MN (or MIN), MX (or MAX), SIN, COS, TAN, ASIN, ACOS, ATAN, HSIN, HCOS and HTAN. |
 | Comparisons and logic | `==`, `<>`, `<`, `>`, `<=` and `>=`, with Arena's `.EQ.`, `.NE.`, `.LT.`, `.GT.`, `.LE.` and `.GE.`. `&&` and `.AND.`, `\|\|` and `.OR.`. |
 | Variables | TNOW, NREP, MREP, TFIN, J, and the resource states IDLE_RES, BUSY_RES, INACTIVE_RES and FAILED_RES. |
-| Entity attributes | Entity.SerialNumber, Entity.CreateTime, Entity.WaitTime and Entity.Type. |
-| Functions that name an element | NQ, NR, MR, NC, TAVG, TNUM, DAVG and STATE. Arena's `NQ(Inspect.Queue)` also works, as `NQ(Inspect)`. |
+| Entity attributes | Entity.SerialNumber, Entity.CreateTime, Entity.WaitTime, Entity.Type, Entity.Sequence, Entity.Jobstep and Entity.Station. |
+| Functions that name an element | NQ, NR, MR, NC, NE, TAVG, TNUM, DAVG and STATE. Arena's `NQ(Inspect.Queue)` also works, as `NQ(Inspect)`. |
 
 The application adds IF(condition, then, else), COALESCE, ROUND, ROUNDUP, PICK and ResourceUtilization. It also has the part values PartNumber, LineEntry, ElapsedInLine, WaitingTime, WorkingTime and BlockedTime, Clock.Hour and Clock.Shift, and element values such as `Paint.Count` and `Staff.Busy`.
 
@@ -101,7 +113,7 @@ A formula with a name or function the application does not know is refused befor
 ## Not in the application yet
 
 - **Advanced Process:** Store, Unstore and Adjust Variable, and the Advanced Set, Expression, StateSet and Storage data modules.
-- **Advanced Transfer:** Station, Route, Transporter, Conveyor and the modules that go with them, such as Enter, Leave, PickStation, Request, Transport, Access and Convey. Travel covers a timed move between elements in the meantime.
+- **Advanced Transfer:** Transporter and Conveyor, and the modules that go with them: Request, Transport, Free, Access, Convey and Exit. Also Enter and Leave, Entity.CurrentStation and Entity.PlannedStation, station sets, and Activity Areas. Travel covers a timed move between elements in the meantime.
 - **Module options:**
   - Process: the Specific Member, Largest Remaining Capacity and Smallest Number Busy selection rules.
   - Separate: Percent Cost to Duplicates, and Take Specific Representative Values.

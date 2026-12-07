@@ -29,14 +29,19 @@ These entries record the team's verification. Customer review is pending in the 
     - Failure takes an up time, which can count only while busy, or a number of uses. It follows Arena's Ignore, Wait and Preempt rules, and the report gives each resource's share of time down and its failures.
     - ReadWrite reads the next line of a CSV file into attributes, variables or Entity.Type as each part passes. At the end of the file, parts leave by a second exit, the file starts again, parts read nothing, or the run stops. A file named without a folder is found in the model's folder.
     - Run errors from the engine name the element, such as "Machine:", instead of an internal key such as "resource 1:".
+  - **Advanced Transfer:** Location (Arena's Station), Route, PickStation and Sequence.
+    - A Route sends each part to a location, to the next location in its sequence, or to the location a text formula names. It takes a route time, which counts as transfer time. At the end, a part waits until the element after its location has room.
+    - PickStation sends each part to the location with the smallest or the largest value of a formula, such as NE, the number of parts on their way there.
+    - A Sequence lists the locations a part visits, with values to set at each step. Formulas read Entity.Sequence, Entity.Jobstep and Entity.Station.
   - **Status:**
-    - The engine and model checks pass on Linux: 644 checks in the main suite, plus the 56 time-fit and 40 layout checks.
+    - The engine and model checks pass on Linux: 680 checks in the main suite, plus the 56 time-fit and 40 layout checks.
     - The Windows window, the new canvas elements and their property panels compile but have not been run. Native acceptance is pending.
     - Results are not marked out of date when a file that a ReadWrite reads changes. Run the model again after editing the file.
-  - **Decision for the customer:** whether the interface should say entities and replications, as Arena does, instead of parts and repeats. Also whether to rename the Station element, so that Arena's Station, a place that parts are routed to, can have the name when Advanced Transfer comes. R1's agreed wording uses stations, and the R1 evidence quotes the screen's "parts/h", so neither has been changed. Arena's names show in the meantime, as above.
+    - In animation, a routed part stays at its Route's place until it arrives. It does not yet move along a path to its location.
+  - **Decision for the customer:** whether the interface should say entities and replications, as Arena does, instead of parts and repeats. Also whether to rename the Station element, so that Arena's Station, a place that parts are routed to, can have the name. It is called Location for now. R1's agreed wording uses stations, and the R1 evidence quotes the screen's "parts/h", so neither has been changed. Arena's names show in the meantime, as above.
   - **Still to come for R5:**
     - Data modules with a spreadsheet view.
-    - Advanced Transfer: stations, routes, transporters and conveyors, building on the blocking-conveyor prototype.
+    - Advanced Transfer: transporters and conveyors, building on the blocking-conveyor prototype, and Enter and Leave.
     - Input and output analysis in Arena's style.
     - A wider DOE importer, with a regression suite of imported models.
 

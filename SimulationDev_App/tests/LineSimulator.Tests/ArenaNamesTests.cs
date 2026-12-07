@@ -9,7 +9,8 @@ internal static class ArenaNamesTests
     /// Arena's modules that the application has under the same name and with the same meaning. Arena's Station, a place
     /// that parts are routed to, is not the application's Station, a machine.
     private static readonly HashSet<string> ArenaModules = ["Create", "Process", "Seize", "Release", "Decide", "Assign", "Record", "Batch",
-        "Separate", "Dispose", "Resource", "Hold", "Signal", "Search", "Remove", "Match", "Pickup", "Dropoff", "Statistic", "Failure", "ReadWrite"];
+        "Separate", "Dispose", "Resource", "Hold", "Signal", "Search", "Remove", "Match", "Pickup", "Dropoff", "Statistic", "Failure", "ReadWrite",
+        "Route", "PickStation", "Sequence"];
 
     internal static void Run()
     {

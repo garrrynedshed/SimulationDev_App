@@ -38,10 +38,11 @@ public static class Experiment
             e["staffingSchedule"].IsBlank || ResourceFields.Staffing(e,clockStart) is not {} schedule
                 ? new Resource(sim,structure.KeyOf(e.Id),(int)e.Number("count")) : new Resource(sim,structure.KeyOf(e.Id),schedule));
         var nodes = new Dictionary<string, Node>();
+        var sequences = structure.InOrder.Any(e => e.Type == T.Sequence) ? new TransferBlocks.SequenceSet(doc, structure, sim, formulas) : null;
         if (hourly != null)
             foreach (var resource in resources.Values)
                 hourly.Resources.Add(resource.Key, resource.MeasureByClockHour(clockStart));
-        foreach (var element in structure.InOrder.Where(e => e.Type is not (T.Resource or T.Statistic or T.Failure)))
+        foreach (var element in structure.InOrder.Where(e => e.Type is not (T.Resource or T.Statistic or T.Failure or T.Sequence)))
         {
             var e = SavedDistributions.EffectiveElement(doc, element);
             string key = structure.KeyOf(e.Id);
@@ -116,6 +117,9 @@ public static class Experiment
                 T.ReadWrite => ReadWriteBlock.Build(sim, e, key, formulas, fileDirectory ?? Environment.CurrentDirectory),
                 T.Dispose => new Dispose(sim, key),
                 T.Travel => new Travel(sim, key, Time("travelTime", "travelTimeVaries"), FormulaTime("travelTime")),
+                T.Location => new Location(sim, key),
+                T.Route or T.PickStation => TransferBlocks.Build(sim, e, key, doc, structure, formulas, sequences,
+                    Time(TransferBlocks.RouteTime, TransferBlocks.RouteTimeVaries), FormulaTime(TransferBlocks.RouteTime)),
                 T.Buffer => new PartBuffer(sim, key, (int)e.Number("holds")),
                 T.Station => new Station(sim, key, new(Time("cycle", "cycleVaries"),
                     e.Breakdowns && !IsFormula("breakdownEvery") ? Seconds("breakdownEvery") : 0,

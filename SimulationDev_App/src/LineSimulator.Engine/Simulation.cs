@@ -81,13 +81,21 @@ public sealed class Part
     public long CreatedAt { get; internal init; }
     /// The parts a temporary batch holds, for a Separate to take out again.
     internal List<Part>? Members { get; set; }
+    /// Arena's Entity.Sequence: the name of the Sequence the part follows when it is routed by sequence.
+    public string Sequence { get; set; } = "";
+    /// Arena's Entity.Jobstep: the step of its sequence the part was last routed to, 0 before the first.
+    public double Jobstep { get; set; }
+    /// Arena's Entity.Station: the location the part reached last or, while a route takes it somewhere, the location it is on its way to.
+    public Location? Station { get; internal set; }
+    /// The location the part is on its way to, while a route takes it there.
+    internal Location? HeadingTo { get; set; }
 
     /// A new part with the same entity values, attributes and times. Reservations stay with this part.
     internal Part Clone(long id) => new()
     {
         Id = id, SerialNumber = SerialNumber, CreateKey = CreateKey, CreatedAt = CreatedAt, EntityType = EntityType,
         LineEntry = LineEntry, Waiting = Waiting, Working = Working, BlockedTime = BlockedTime, NonValueAdded = NonValueAdded, Transfer = Transfer,
-        attributes = attributes == null ? null : new(attributes)
+        attributes = attributes == null ? null : new(attributes), Sequence = Sequence, Jobstep = Jobstep, Station = Station
     };
 
     /// Arena's Sum and Product save criteria: each numeric attribute becomes the sum or product over the parts that
@@ -106,6 +114,7 @@ public sealed class Part
     {
         attributes = batch.attributes == null ? null : new(batch.attributes);
         EntityType = batch.EntityType;
+        (Sequence, Jobstep, Station) = (batch.Sequence, batch.Jobstep, batch.Station);
     }
 
     /// Parts held in this batch and, in turn, in the batches it holds.

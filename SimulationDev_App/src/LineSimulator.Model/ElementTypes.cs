@@ -42,7 +42,8 @@ public static class ElementTypes
         Assign = "assign", Travel = "travel", Station = "station", Buffer = "buffer", Breakdown = "breakdown", Changeover = "changeover",
         Seize = "seize", TrySeize = "trySeize", Release = "release", ShiftClock = "shiftClock", Record = "record",
         Batch = "batch", Separate = "separate", Hold = "hold", Signal = "signal", Search = "search", Remove = "remove",
-        Match = "match", Pickup = "pickup", Dropoff = "dropoff", Statistic = "statistic", Failure = "failure", ReadWrite = "readWrite";
+        Match = "match", Pickup = "pickup", Dropoff = "dropoff", Statistic = "statistic", Failure = "failure", ReadWrite = "readWrite",
+        Location = "location", Route = "route", PickStation = "pickStation", Sequence = "sequence";
     public const string Same = "same", Random = "random", Always = "always", Output = "output", Scrap = "scrap", Neither = "neither";
 
     public static readonly IReadOnlyDictionary<string, double> SecondsPerUnit =
@@ -50,7 +51,7 @@ public static class ElementTypes
 
     /// How a time varies. Every time can be a formula, worked out each time, as in Arena.
     /// <param name="randomFirst">Random is the first option, for times that have always been random, such as breakdowns.</param>
-    private static Field Varying(string key, string label, string same, Func<Element, bool>? shown = null, bool randomFirst = false)
+    internal static Field Varying(string key, string label, string same, Func<Element, bool>? shown = null, bool randomFirst = false)
     {
         Option[] usual = [new(Same, same), new(Random, "Random, on average", "Many short times and a few long ones (exponential).")];
         return new(key, label, FieldKind.Choice)
@@ -61,7 +62,7 @@ public static class ElementTypes
             Shown = shown ?? (_ => true)
         };
     }
-    private static Field Time(string key, string label, string unit, string suffix = "", Func<Element, bool>? shown = null) =>
+    internal static Field Time(string key, string label, string unit, string suffix = "", Func<Element, bool>? shown = null) =>
         new(key, label, FieldKind.Time, suffix) { DefaultUnit = unit, Shown = shown ?? (_ => true) };
     private static Field ResourceChoice(string label) => new("resource", label, FieldKind.Reference) { ReferenceTo = Resource, Arena = "Resource Name" };
     private static Field ResourceUnits(Func<Element,bool>? shown = null) => new("units", "Units requested", FieldKind.Whole)
@@ -249,6 +250,7 @@ public static class ElementTypes
         .. AdvancedBlocks.Types,
         CollectionBlock.Type,
         ReadWriteBlock.Type,
+        .. TransferBlocks.Types,
         new(Dispose, "Dispose", "Flow", "Where parts leave the model.", "M17 4v12M3 10h10M9 6l4 4-4 4")
         {
             Fields = [new("countAs", "Count these parts as", FieldKind.Choice) { Options = [new(Output, "Output"), new(Scrap, "Scrap"), new(Neither, "Neither")] }]

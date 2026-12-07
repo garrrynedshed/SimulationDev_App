@@ -47,6 +47,10 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
         Resource Pool() => pool ??= sim.Resources.First(r => r.Key == structure.KeyOf(element.Id));
         switch (function)
         {
+            // Arena's NE: parts on their way to a location.
+            case "NE" when element.Type == ElementTypes.Location:
+                return new(false, _ => (double)((Location)Node()).EnRoute);
+            case "NE": throw new FormatException($"NE({target}): '{element.DisplayName}' is not a Location.");
             case "NQ" when element.Type is ElementTypes.Process or ElementTypes.Seize or ElementTypes.Buffer or ElementTypes.Batch or ElementTypes.Hold or ElementTypes.Match:
                 return new(false, _ => (double)(Node() switch { Process p => p.Queued, Seize s => s.Queued, Batch b => b.Waiting,
                     Hold h => h.Queued, Engine.Match m => m.Queued, PartBuffer b => b.Inside, _ => 0 }));
@@ -88,7 +92,10 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
     private const double FailedState = -4;
     /// Arena's entity attributes. Entity.Type is text and can be assigned.
     private static readonly string[] EntityNames = ["Entity.SerialNumber","Entity.CreateTime","Entity.WaitTime","Entity.Type"];
+    /// Arena's entity attributes for routing by sequence. Entity.Sequence and Entity.Jobstep can be assigned.
+    private static readonly string[] TransferNames = ["Entity.Sequence","Entity.Jobstep","Entity.Station"];
     public static IEnumerable<string> Names(ModelDoc doc) => Declarations(doc).Keys.Concat(Builtins).Concat(EntityNames)
+        .Concat(doc.Elements.Any(TransferBlocks.Uses) ? TransferNames : Array.Empty<string>())
         .Concat(doc.Elements.Any(e => e.Type == ElementTypes.Search) && !Declarations(doc).ContainsKey("J") ? ["J"] : Array.Empty<string>())
         .Concat(RecordBlock.Statistics(doc).Select(s => (s.IsCounter ? "NC(" : "TAVG(") + s.Name + ")").Distinct())
         .Concat(doc.Elements.Where(e => e.Type == ElementTypes.Statistic && e.Choice(StatisticBlock.Kind) == StatisticBlock.OverTime)
@@ -158,11 +165,16 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
             "REPEAT" or "NREP" => _ => sim.Repeat, "PARTSINLINE" => _ => sim.InLine,
             "ENTITY.CREATETIME" => p => p.CreatedAt/1e6,
             "MREP" => _ => doc.Setting("repeats"),
+            "ENTITY.JOBSTEP" => p => p.Jobstep,
             "IDLE_RES" => _ => -1, "BUSY_RES" => _ => -2, "INACTIVE_RES" => _ => -3, "FAILED_RES" => _ => FailedState,
             "TFIN" => _ => (doc.Setting("warmup") + doc.Setting("hours")) * 3600, _ => null
         };
         if (read != null) return new(false, p => read(p));
         if (name.Equals("Entity.Type", StringComparison.OrdinalIgnoreCase)) return new(true, p => p.EntityType);
+        if (name.Equals("Entity.Sequence", StringComparison.OrdinalIgnoreCase)) return new(true, p => p.Sequence);
+        // Arena's Entity.Station is the number of a station; here it is the name of the location, blank before the first.
+        if (name.Equals("Entity.Station", StringComparison.OrdinalIgnoreCase))
+            return new(true, p => p.Station is { } at ? structure.ByKey(at.Key)?.Name.Trim() ?? "" : "");
         var path = name.Split('.');
         if (path.Length == 2 && (doc.Find(path[0]) ?? doc.Elements.FirstOrDefault(e => e.Name.Equals(path[0],StringComparison.OrdinalIgnoreCase))) is {} element)
         {
@@ -199,28 +211,49 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
         };
     }
 
-    public Action<Part> Assign(Element element, string key)
+    public Action<Part> Assign(Element element, string key) =>
+        Assignments(element.Choice("lines").Split('\n'), line => $"{element.DisplayName}, line {line}", key)
+        ?? throw new FormatException($"{element.DisplayName}: enter at least one assignment.");
+
+    /// Arena's assignments, made in order: name = formula. Null when there are none.
+    /// <param name="where">Names a line, from 1, in error messages.</param>
+    public Action<Part>? Assignments(IReadOnlyList<string> lines, Func<int, string> where, string key)
     {
         var rng = sim.Stream(key);
         var actions = new List<Action<Part>>();
         int line = 0;
-        foreach (string raw in element.Choice("lines").Split('\n'))
+        foreach (string raw in lines)
         {
             line++;
             if (string.IsNullOrWhiteSpace(raw)) continue;
-            string detail = $"{element.DisplayName}, line {line}, {raw.Trim()}";
+            string detail = $"{where(line)}, {raw.Trim()}";
             try
             {
                 int equals = raw.IndexOf('=');
                 if (equals < 1) throw new FormatException("Expected name = formula.");
                 string target = raw[..equals].Trim().ToUpperInvariant();
-                if (target == "ENTITY.TYPE")
+                if (target is "ENTITY.TYPE" or "ENTITY.SEQUENCE")
                 {
-                    // Arena's Assign of type Entity Type.
-                    var type = Parse(raw[(equals+1)..], rng.NextUnit);
-                    if (!type.Text) throw new FormatException("Entity.Type takes text, such as \"Rework\".");
+                    // Arena's Assign of type Entity Type, and of the sequence a part follows.
+                    var text = Parse(raw[(equals+1)..], rng.NextUnit);
+                    bool type = target == "ENTITY.TYPE";
+                    if (!text.Text) throw new FormatException(type ? "Entity.Type takes text, such as \"Rework\"." : "Entity.Sequence takes the name of a Sequence, such as \"Job A\".");
                     actions.Add(p => {
-                        try { p.EntityType = type.String(p); }
+                        try
+                        {
+                            if (type) p.EntityType = text.String(p);
+                            else p.Sequence = text.String(p);
+                        }
+                        catch (FormatException ex) { throw new FormatException($"{detail}: {ex.Message}"); }
+                    });
+                    continue;
+                }
+                if (target == "ENTITY.JOBSTEP")
+                {
+                    var step = Parse(raw[(equals+1)..], rng.NextUnit);
+                    if (step.Text) throw new FormatException("Entity.Jobstep takes a number, such as 0.");
+                    actions.Add(p => {
+                        try { p.Jobstep = step.Number(p); }
                         catch (FormatException ex) { throw new FormatException($"{detail}: {ex.Message}"); }
                     });
                     continue;
@@ -240,7 +273,7 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
             }
             catch (FormatException ex) { throw new FormatException($"{detail}: {ex.Message}"); }
         }
-        if (actions.Count == 0) throw new FormatException($"{element.DisplayName}: enter at least one assignment.");
+        if (actions.Count == 0) return null;
         return p => { foreach (var act in actions) act(p); };
     }
     /// A time field's formula, in seconds, worked out each time. Each field has its own random numbers.
@@ -277,6 +310,23 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
             return part =>
             {
                 try { return expression.Number(part); }
+                catch (FormatException ex) { throw new FormatException($"{detail}: {ex.Message}"); }
+            };
+        }
+        catch (FormatException ex) { throw new FormatException($"{detail}: {ex.Message}"); }
+    }
+
+    /// A text formula with its own random stream, such as the name of the location a Route sends a part to.
+    public Func<Part, string> Text(string detail, string formula, string stream)
+    {
+        try
+        {
+            var rng = sim.Stream(stream);
+            var expression = Parse(formula, rng.NextUnit);
+            if (!expression.Text) throw new FormatException("Expected a text formula, such as Entity.Type or \"Paint\".");
+            return part =>
+            {
+                try { return expression.String(part); }
                 catch (FormatException ex) { throw new FormatException($"{detail}: {ex.Message}"); }
             };
         }
