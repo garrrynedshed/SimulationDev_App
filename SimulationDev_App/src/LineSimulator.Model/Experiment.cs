@@ -38,7 +38,7 @@ public static class Experiment
         if (hourly != null)
             foreach (var resource in resources.Values)
                 hourly.Resources.Add(resource.Key, resource.MeasureByClockHour(clockStart));
-        foreach (var element in structure.InOrder.Where(e => e.Type is not (T.Resource or T.Statistic)))
+        foreach (var element in structure.InOrder.Where(e => e.Type is not (T.Resource or T.Statistic or T.Failure)))
         {
             var e = SavedDistributions.EffectiveElement(doc, element);
             string key = structure.KeyOf(e.Id);
@@ -120,6 +120,8 @@ public static class Experiment
         foreach (var e in structure.InOrder)
             for (int i = 0; i < e.To.Length; i++) nodes[e.Id].To(nodes[e.To[i]!], i);
         foreach (var e in structure.InOrder.Where(e => e.Type == T.Statistic)) StatisticBlock.Build(sim, e, structure.KeyOf(e.Id), formulas);
+        foreach (var e in structure.InOrder.Where(e => e.Type == T.Failure))
+            FailureBlock.Build(e, structure.KeyOf(e.Id), resources[e.Choice(FailureBlock.Resource)], formulas);
         sim.StopWhen = formulas.StopWhen();
         return sim;
     }
@@ -405,6 +407,11 @@ public static class Experiment
                 if (r.IsScheduled) Measures.Add((MeasureKind.ScheduledCapacity,r.Key,r.MeanStaffedCapacity));
                 Seizures.Add(r.Key,r.Seizures);
                 Measures.Add((MeasureKind.ResourceSeizures,r.Key,r.Seizures));
+                if (r.CanFail)
+                {
+                    Measures.Add((MeasureKind.ResourceDown, r.Key, r.Failed.Mean));
+                    Measures.Add((MeasureKind.ResourceFailures, r.Key, r.Failures));
+                }
             }
         }
     }

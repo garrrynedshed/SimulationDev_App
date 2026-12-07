@@ -86,6 +86,11 @@ public sealed class Structure
         foreach (var statistic in doc.Elements.Where(e => e.Type == ElementTypes.Statistic)
                      .OrderBy(e => Walk(e, []), StringComparer.Ordinal).ThenBy(StatisticBlock.NameOf, StringComparer.OrdinalIgnoreCase))
             signature.Append(Walk(statistic, order)).Append("name:").Append(StatisticBlock.NameOf(statistic).ToUpperInvariant());
+        // Failures, in the order of the resources they fail.
+        foreach (var failure in doc.Elements.Where(e => e.Type == ElementTypes.Failure)
+                     .OrderBy(e => doc.Find(e.Choice(FailureBlock.Resource)) is { } resource ? order.IndexOf(resource) : -1)
+                     .ThenBy(e => Walk(e, []), StringComparer.Ordinal))
+            signature.Append(Walk(failure, order));
         foreach (var f in ElementTypes.SettingsFields)
         {
             var value = doc.Settings.GetValueOrDefault(f.Key,f.MissingValue ?? Value.Blank);
@@ -104,7 +109,7 @@ public sealed class Structure
             formula += "\n" + e.Choice("priority");
             foreach (string field in new[] { "value", "expression", "since", "copies", "batchBy", CreateArrivals.PerArrival, CreateArrivals.Max })
                 formula += "\n" + e.Choice(field);
-            if (AdvancedBlocks.Uses(e) || e.Type == ElementTypes.Statistic)
+            if (AdvancedBlocks.Uses(e) || e.Type is ElementTypes.Statistic or ElementTypes.Failure)
                 foreach (var f in e.ShownFields.Where(f => f.Kind == FieldKind.Script)) formula += "\n" + e.Choice(f.Key);
             SignElementReferences(formula);
             if (e.Type == CollectionBlock.Key) formula += "\n" + e.Choice("columns");

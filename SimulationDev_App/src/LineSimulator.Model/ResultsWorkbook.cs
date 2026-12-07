@@ -107,6 +107,8 @@ public static class ResultsWorkbook
         MeasureKind.ResourceBusy => "Units busy, at any moment",
         MeasureKind.HeldSeconds => "Wait until released (s)",
         MeasureKind.MatchSeconds => "Wait for a match (s)",
+        MeasureKind.ResourceDown => "Down for failures, share of the time",
+        MeasureKind.ResourceFailures => "Failures per repeat",
         _ => kind.ToString()
     };
 

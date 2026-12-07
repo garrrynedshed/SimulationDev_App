@@ -134,6 +134,8 @@ public sealed class Words
             MeasureKind.ResourceBusy => ($"{name}: units busy, at any moment", Show(m.Value.Mean), Both(Show)),
             MeasureKind.HeldSeconds => ($"{name}: wait until released, min", Show(m.Value.Mean / 60), Both(x => Show(x / 60))),
             MeasureKind.MatchSeconds => ($"{name}: wait for a match, min", Show(m.Value.Mean / 60), Both(x => Show(x / 60))),
+            MeasureKind.ResourceDown => ($"{name}: down for failures (% of the time)", Percent(m.Value.Mean), Both(Percent)),
+            MeasureKind.ResourceFailures => ($"{name}: failures per repeat", m.Value.Mean.ToString("0.###", Culture), Both(Show)),
             _ => ($"{name}: wait before work starts, min", Show(m.Value.Mean / 60), Both(x => Show(x / 60)))
         };
     }

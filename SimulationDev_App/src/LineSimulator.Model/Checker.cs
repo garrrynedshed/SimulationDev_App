@@ -78,6 +78,7 @@ public static class Checker
             if (e.Type == ElementTypes.Record) RecordBlock.Check(doc, e, formulas, faults);
             if (AdvancedBlocks.Uses(e)) AdvancedBlocks.Check(e, formulas, faults);
             if (e.Type == ElementTypes.Statistic) StatisticBlock.Check(doc, e, formulas, faults);
+            if (e.Type == ElementTypes.Failure) FailureBlock.Check(e, formulas, faults);
             if (e.Name.Trim() == "") faults.Add(new("name", "Enter a name.", true));
             else if (names[e.Name.Trim().ToUpperInvariant()] > 1) faults.Add(new("name", "Another element has the same name. Give each its own.", false));
             foreach (var f in e.ShownFields)
@@ -86,7 +87,7 @@ public static class Checker
                 {
                     if (f.Key is "shiftSet" or "shiftMember") continue; // Catalog references are validated above.
                     if (e.Type == ElementTypes.Record && f.Kind == FieldKind.Script) continue; // RecordBlock.Check above.
-                    if ((AdvancedBlocks.Uses(e) || e.Type == ElementTypes.Statistic) && f.Kind == FieldKind.Script) continue; // Checked above.
+                    if ((AdvancedBlocks.Uses(e) || e.Type is ElementTypes.Statistic or ElementTypes.Failure) && f.Kind == FieldKind.Script) continue; // Checked above.
                     if (f.Kind == FieldKind.Distribution)
                     {
                         if (e[f.Key].IsBlank) faults.Add(new(f.Key, "Choose a saved distribution.", true));

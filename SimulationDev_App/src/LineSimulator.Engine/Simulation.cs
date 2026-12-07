@@ -322,7 +322,7 @@ public enum RunEnding { FullTime, StopCondition, NothingLeft }
 public sealed class Simulation(int seed, int replication, ISimulationListener? listener = null, CancellationToken stop = default)
 {
     private const int MaxStepsAtOneTime = 1_000_000;
-    private enum EventKind { Element, Staffing, ShiftClock }
+    private enum EventKind { Element, Staffing, ShiftClock, Failure }
     private readonly PriorityQueue<(EventKind Kind, Element? Element, object? Subject), (long Time, long Sequence)> events = new();
     private PriorityQueue<Resource,long>? staffingShifts;
     private ShiftClock? shiftClock;
@@ -375,6 +375,13 @@ public sealed class Simulation(int seed, int replication, ISimulationListener? l
     {
         if (delayMicroseconds < 0) throw new ArgumentException($"{element.Key} scheduled an event in the past.");
         events.Enqueue((EventKind.Element, element, subject), (Now + delayMicroseconds, sequence++));
+    }
+
+    /// A failure or a repair of the resource, after the delay.
+    internal void ScheduleFailure(long delayMicroseconds, string resourceKey, Action fire)
+    {
+        if (delayMicroseconds < 0) throw new ArgumentException($"{resourceKey} scheduled a failure in the past.");
+        events.Enqueue((EventKind.Failure, null, (resourceKey, fire)), (Now + delayMicroseconds, sequence++));
     }
 
     public void ConfigureShiftClock(IReadOnlyList<ClockReading> dailyReadings, int startMinute)
@@ -435,6 +442,7 @@ public sealed class Simulation(int seed, int replication, ISimulationListener? l
         foreach (var node in inOrder) node.CheckConnected();
         if (shiftClock != null) PublishClock();
         ScheduleStaffingChange();
+        foreach (var resource in resources) resource.StartFailures();
         foreach (var element in elements) element.Start();
         Settle();
         statistics?.ObserveLevels();
@@ -466,6 +474,12 @@ public sealed class Simulation(int seed, int replication, ISimulationListener? l
             {
                 CountStep(activity);
                 activity.Timer(next.Subject);
+            }
+            else if (next.Kind == EventKind.Failure)
+            {
+                var (resourceKey, fire) = ((string, Action))next.Subject!;
+                CountStep(resourceKey);
+                fire();
             }
             else ApplyStaffingChanges();
             Settle();
@@ -555,10 +569,11 @@ public sealed class Simulation(int seed, int replication, ISimulationListener? l
         return released;
     }
 
-    private void CountStep(Element element)
+    private void CountStep(Element element) => CountStep(element.Key);
+    private void CountStep(string key)
     {
         stop.ThrowIfCancellationRequested();
-        if (++stepsAtThisTime > MaxStepsAtOneTime) throw new EndlessLoopException(Seconds, element.Key);
+        if (++stepsAtThisTime > MaxStepsAtOneTime) throw new EndlessLoopException(Seconds, key);
     }
 
     /// A waiting part can move one day if, following who waits for whom, we reach something still in progress.

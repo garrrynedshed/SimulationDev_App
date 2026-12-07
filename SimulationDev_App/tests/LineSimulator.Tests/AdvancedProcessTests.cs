@@ -21,6 +21,9 @@ internal static class AdvancedProcessTests
         PickupAndDropoff();
         Check.Title("Advanced Process: Statistic");
         Statistics();
+        Check.Title("Advanced Process: Failure");
+        Failures();
+        FailuresWhileBusyAndByUses();
     }
 
     /// Parts every so many seconds, the first after one interval.
@@ -415,5 +418,118 @@ internal static class AdvancedProcessTests
         Check.That("During the warm-up the average counts from the start: 6,000 part-seconds in 20 minutes",
             sim.Seconds == 1200 && Math.Abs(sim.Statistics.LevelOf("Waiting")!.Mean - 5) < 1e-9 && Math.Abs(sim.Statistics.Outputs["Average"] - 5) < 1e-9,
             $"{sim.Seconds} s, {sim.Statistics.LevelOf("Waiting")!.Mean}, DAVG {sim.Statistics.Outputs.GetValueOrDefault("Average")}");
+    }
+
+    /// Parts out, failures and the share of the hour the machine was down, in a one-hour run of the model.
+    private static (long Out, long Failures, double Down, double Ended) FailureHour(ModelTests.Builder b, string output)
+    {
+        var sim = Hour(b.Doc(1, 0, 1));
+        var machine = sim.Resources.Single();
+        return (Out(sim, b.Editor.Doc, output), machine.Failures, machine.Failed.Mean, sim.Seconds);
+    }
+
+    private static void Failures()
+    {
+        // A machine that never runs out of work: 100 parts come at 1 min, and each takes 100 s. It fails 650 s after the
+        // start and after each repair, and is down for 170 s.
+        var b = new ModelTests.Builder();
+        string parts = Every(b, "Parts", 60);
+        b.Editor.SetValue(parts, CreateArrivals.PerArrival, Value.Choice("100"));
+        b.Editor.SetValue(parts, CreateArrivals.Max, Value.Choice("1"));
+        string machine = b.Add("resource", "Machine", ("count", 1, ""));
+        string output = Output(b, "Out");
+        b.Line(parts, b.Add("process", "Work", ("resource", machine, ""), ("work", 100, "s")), output);
+        string failure = b.Add("failure", "Wear");
+        Check.That("A new Failure asks for the resource, the up time and the down time", Faulted(b.Editor.Doc, failure, FailureBlock.Resource, missing: true)
+            && Faulted(b.Editor.Doc, failure, FailureBlock.UpTime, missing: true) && Faulted(b.Editor.Doc, failure, FailureBlock.DownTime, missing: true));
+        b.Editor.SetValue(failure, FailureBlock.Resource, Value.Choice(machine));
+        b.Editor.SetValue(failure, FailureBlock.UpTime, Value.Choice("650"));
+        b.Editor.SetValue(failure, FailureBlock.UpUnit, Value.Choice("s"));
+        b.Editor.SetValue(failure, FailureBlock.DownTime, Value.Choice("170 / 60"));
+        var doc = b.Doc(1, 0, 1);
+        Ready(doc, "Failure model is ready, with nothing connected to the failure");
+        var reopened = ModelFile.Read(ModelFile.Write(doc));
+        Check.That("A Failure survives saving and opening", reopened.Find(failure)!.Choice(FailureBlock.Resource) == machine
+            && reopened.Find(failure)!.Choice(FailureBlock.DownUnit) == "min" && new Structure(reopened).Signature == new Structure(doc).Signature);
+
+        // From the end of each repair: 7 parts, the failure 650 s on during the 7th, and 170 s down.
+        var ignore = FailureHour(b, output);
+        Check.That("Ignore, the first rule: the down time starts at once and the part at work finishes; 6 + 3 × 7 + 3 parts",
+            ignore is { Out: 30, Failures: 4 } && Math.Abs(ignore.Down - 680.0 / 3600) < 1e-9, $"{ignore}");
+        b.Editor.SetValue(failure, FailureBlock.Rule, Value.Choice(FailureBlock.Wait));
+        Check.That("The rule changes the results' signature", new Structure(b.Doc(1, 0, 1)).Signature != new Structure(doc).Signature);
+        // The down time starts 50 s later, when the 7th part is done.
+        var wait = FailureHour(b, output);
+        Check.That("Wait: the part at work finishes before the down time starts; 6 + 3 × 7 + 1 parts",
+            wait is { Out: 28, Failures: 4 } && Math.Abs(wait.Down - 680.0 / 3600) < 1e-9, $"{wait}");
+        b.Editor.SetValue(failure, FailureBlock.Rule, Value.Choice(FailureBlock.Preempt));
+        // The part at work stops with 10 s or 60 s left, and finishes them first after the repair.
+        var preempt = FailureHour(b, output);
+        Check.That("Preempt: the part at work stops, and finishes after the repair; 5 + 7 + 6 + 7 + 3 parts",
+            preempt is { Out: 28, Failures: 4 } && Math.Abs(preempt.Down - 680.0 / 3600) < 1e-9, $"{preempt}");
+
+        b.Editor.SetValue(Editor.SettingsId, ElementTypes.StopWhen, Value.Choice("STATE(Machine) == FAILED_RES"));
+        Ready(b.Doc(1, 0, 1), "A formula can read the resource's state");
+        double preemptStops = FailureHour(b, output).Ended;
+        b.Editor.SetValue(failure, FailureBlock.Rule, Value.Choice(FailureBlock.Wait));
+        double waitStops = FailureHour(b, output).Ended;
+        Check.That("STATE reads FAILED_RES from the moment the machine is down: at 650 s, or at 660 s when it waits for the part",
+            preemptStops == 650 && waitStops == 660, $"{preemptStops} s and {waitStops} s");
+        b.Editor.SetValue(Editor.SettingsId, ElementTypes.StopWhen, Value.Blank);
+        b.Add("statistic", "Down", (StatisticBlock.Formula, "STATE(Machine) == FAILED_RES", ""));
+        var sim = Hour(b.Doc(1, 0, 1));
+        Check.That("An average over time of STATE(Machine) == FAILED_RES is the share of the time down",
+            Math.Abs(sim.Statistics.LevelOf("Down")!.Mean - sim.Resources.Single().Failed.Mean) < 1e-12, $"{sim.Statistics.LevelOf("Down")!.Mean}");
+
+        var result = Experiment.Run(b.Doc(1, 0, 2));
+        string key = new Structure(b.Editor.Doc).KeyOf(machine);
+        Check.That("The report has the share of the time down and the failures per repeat",
+            result.Measures.Any(m => m.Kind == MeasureKind.ResourceDown && m.Key == key && Math.Abs(m.Value.Mean - 680.0 / 3600) < 1e-9)
+            && result.Measures.Any(m => m.Kind == MeasureKind.ResourceFailures && m.Key == key && m.Value.Mean == 4)
+            && ResultsWorkbook.Describe(MeasureKind.ResourceDown) == "Down for failures, share of the time");
+
+        b.Editor.SetValue(failure, FailureBlock.UpTime, Value.Choice("0"));
+        b.Editor.SetValue(failure, FailureBlock.DownTime, Value.Choice("0"));
+        var problem = Check.Throws<RunProblemException>(() => Experiment.Run(b.Doc(1, 0, 1)));
+        Check.That("An up time and a down time of 0 stop the run, and say why", problem?.Problem.Text.Contains("again and again") == true, problem?.Message ?? "no problem");
+        b.Editor.SetValue(failure, FailureBlock.DownTime, Value.Choice("-1"));
+        problem = Check.Throws<RunProblemException>(() => Experiment.Run(b.Doc(1, 0, 1)));
+        Check.That("So does a negative down time", problem?.Problem.Text.Contains("cannot be negative") == true, problem?.Message ?? "no problem");
+        b.Editor.SetValue(failure, FailureBlock.Kind, Value.Choice(FailureBlock.AfterUses));
+        Check.That("A failure after a number of uses asks for it", Faulted(b.Editor.Doc, failure, FailureBlock.Uses, missing: true));
+        b.Editor.Remove(machine);
+        Check.That("Deleting the resource leaves the Failure asking for one", Faulted(b.Editor.Doc, failure, FailureBlock.Resource, missing: true));
+    }
+
+    private static void FailuresWhileBusyAndByUses()
+    {
+        // A part every minute takes 30 s, so the machine is busy half the time. It is down for 2 min each time it fails.
+        var b = new ModelTests.Builder();
+        string parts = Every(b, "Parts", 60), machine = b.Add("resource", "Machine", ("count", 1, "")), output = Output(b, "Out");
+        b.Line(parts, b.Add("process", "Work", ("resource", machine, ""), ("work", 30, "s")), output);
+        string failure = b.Add("failure", "Wear", (FailureBlock.Resource, machine, ""), (FailureBlock.UpTime, "290", ""), (FailureBlock.UpUnit, "s", ""),
+            (FailureBlock.DownTime, "2", ""));
+        Ready(b.Doc(1, 0, 1), "Failure every 290 s is ready");
+        var always = FailureHour(b, output);
+        // Every 410 s from 290 s; the last, at 3,570 s, lasts to the end.
+        Check.That("An up time that counts all the time: 9 failures, down 990 s", always.Failures == 9 && Math.Abs(always.Down - 990.0 / 3600) < 1e-9, $"{always}");
+        b.Editor.SetValue(failure, FailureBlock.Counts, Value.Choice(FailureBlock.WhileBusy));
+        // 290 s of work: during the 10th part at first, and 600 s apart after that, as the queue clears after each repair.
+        var busy = FailureHour(b, output);
+        Check.That("An up time that counts only while busy: 5 failures, down 600 s, 59 parts", busy is { Failures: 5, Out: 59 } && Math.Abs(busy.Down - 600.0 / 3600) < 1e-9,
+            $"{busy}");
+        b.Editor.SetValue(Editor.SettingsId, ElementTypes.StopWhen, Value.Choice("STATE(Machine) == FAILED_RES"));
+        Check.That("The first failure comes 20 s into the 10th part's work", FailureHour(b, output).Ended == 620, $"{FailureHour(b, output).Ended} s");
+
+        b.Editor.SetValue(failure, FailureBlock.Kind, Value.Choice(FailureBlock.AfterUses));
+        b.Editor.SetValue(failure, FailureBlock.Uses, Value.Choice("10.9"));
+        Check.That("Or as the 10th part gives the machine back: the number of uses is a whole number", FailureHour(b, output).Ended == 630,
+            $"{FailureHour(b, output).Ended} s");
+        b.Editor.SetValue(Editor.SettingsId, ElementTypes.StopWhen, Value.Blank);
+        var uses = FailureHour(b, output);
+        Check.That("After every 10 uses: 5 failures, down 600 s, 59 parts", uses is { Failures: 5, Out: 59 } && Math.Abs(uses.Down - 600.0 / 3600) < 1e-9, $"{uses}");
+        b.Editor.SetValue(failure, FailureBlock.Uses, Value.Choice("0"));
+        var problem = Check.Throws<RunProblemException>(() => Experiment.Run(b.Doc(1, 0, 1)));
+        Check.That("Fewer than 1 use stops the run, and says why", problem?.Problem.Text.Contains("1 or more") == true, problem?.Message ?? "no problem");
     }
 }

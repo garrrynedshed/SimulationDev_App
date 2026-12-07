@@ -240,7 +240,8 @@ public sealed class PropertiesPanel : ScrollViewer
                 t => workspace.Editor.SetValue(id,f.Key,new(null,t,formula ? "s" : "")));
             script.AcceptsReturn = !formula && f.Key is not ("csvFile" or "scheduleClockStart" or "statistic" or "value" or "expression" or "since"
                 or "copies" or "batchBy" or "batchEntityType" or CreateArrivals.PerArrival or CreateArrivals.Max or CreateArrivals.EntityType
-                or ElementTypes.StopWhen) && !AdvancedBlocks.OneLineFields.Contains(f.Key) && f.Key != StatisticBlock.Formula;
+                or ElementTypes.StopWhen) && !AdvancedBlocks.OneLineFields.Contains(f.Key) && f.Key != StatisticBlock.Formula
+                && !FailureBlock.FormulaFields.Contains(f.Key);
             script.MinHeight = script.AcceptsReturn ? 80 : 28;
             script.TextWrapping = TextWrapping.Wrap;
             AddInput(panel,f.Key,arrivalDistribution ? "Interarrival distribution (s)" : arrivalFormula ? "Time between arrivals, formula (s)"

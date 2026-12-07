@@ -38,7 +38,7 @@ public static class ElementTypes
         Assign = "assign", Travel = "travel", Station = "station", Buffer = "buffer", Breakdown = "breakdown", Changeover = "changeover",
         Seize = "seize", TrySeize = "trySeize", Release = "release", ShiftClock = "shiftClock", Record = "record",
         Batch = "batch", Separate = "separate", Hold = "hold", Signal = "signal", Search = "search", Remove = "remove",
-        Match = "match", Pickup = "pickup", Dropoff = "dropoff", Statistic = "statistic";
+        Match = "match", Pickup = "pickup", Dropoff = "dropoff", Statistic = "statistic", Failure = "failure";
     public const string Same = "same", Random = "random", Always = "always", Output = "output", Scrap = "scrap", Neither = "neither";
 
     public static readonly IReadOnlyDictionary<string, double> SecondsPerUnit =
@@ -235,6 +235,7 @@ public static class ElementTypes
                 new("count", "How many", FieldKind.Whole, "units"),
                 new("staffingSchedule", "Daily staffing shifts", FieldKind.Script) { MissingValue = Value.Blank }]
         },
+        FailureBlock.Type,
         new(Station, "Station", "Production", "A machine that works on one part at a time. It stops when the next element is full.",
             "M2 17.5h16M4.5 17V7h11v10M8 7V3h4v4M8 11.5h4")
         {

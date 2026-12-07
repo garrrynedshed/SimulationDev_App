@@ -17,7 +17,7 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
     private static readonly Regex DottedOperator = new(@"\.(?:EQ|NE|LT|GT|LE|GE|AND|OR)\.", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private Expr Parse(string source, Func<double>? draw) => new Formula<Part>(source, Resolve, draw, Utilization, Reference).Parse();
 
-    /// NQ, NR and MR read an element; NC, TAVG and TNUM read a statistic named by a Record element, and DAVG a
+    /// NQ, NR, MR and STATE read an element; NC, TAVG and TNUM read a statistic named by a Record element, and DAVG a
     /// time-persistent one named by a Statistic element.
     private Expr Reference(string function, string target)
     {
@@ -53,6 +53,9 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
             case "NQ": throw new FormatException($"NQ({target}): '{element.DisplayName}' has no queue. Use a Process, Seize, Hold, Match, Buffer or Batch.");
             case "NR" or "MR" when element.Type == ElementTypes.Resource:
                 return function == "NR" ? new(false, _ => (double)Pool().Busy) : new(false, _ => (double)Pool().StaffedCapacity);
+            // Arena's resource states, to compare with IDLE_RES, BUSY_RES, INACTIVE_RES and FAILED_RES.
+            case "STATE" when element.Type == ElementTypes.Resource:
+                return new(false, _ => Pool() is { IsDown: true } ? FailedState : Pool().StaffedCapacity == 0 ? -3d : Pool().Busy > 0 ? -2d : -1d);
             default: throw new FormatException($"{function}({target}): '{element.DisplayName}' is not a Resource.");
         }
     }
@@ -81,7 +84,8 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
     }
     private static readonly Regex Declaration = new("""^(attribute|variable)\s+([a-z_][a-z0-9_]*)\s+(number|text)(?:\s*=\s*(.*))?$""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private static readonly string[] Builtins = ["TimeNow","PartNumber","LineEntry","ElapsedInLine","WaitingTime","WorkingTime","BlockedTime","Repeat","PartsInLine",
-        "TNOW","NREP","MREP","TFIN"];
+        "TNOW","NREP","MREP","TFIN","IDLE_RES","BUSY_RES","INACTIVE_RES","FAILED_RES"];
+    private const double FailedState = -4;
     /// Arena's entity attributes. Entity.Type is text and can be assigned.
     private static readonly string[] EntityNames = ["Entity.SerialNumber","Entity.CreateTime","Entity.WaitTime","Entity.Type"];
     public static IEnumerable<string> Names(ModelDoc doc) => Declarations(doc).Keys.Concat(Builtins).Concat(EntityNames)
@@ -97,7 +101,7 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
             {
                 ElementTypes.Station => new[] { key+".State" },
                 ElementTypes.Process or ElementTypes.Buffer or ElementTypes.Seize or ElementTypes.Hold => new[] { key+".Count" },
-                ElementTypes.Resource => new[] { key+".Busy", key+".Capacity" },
+                ElementTypes.Resource => new[] { key+".Busy", key+".Capacity", $"STATE({key})" },
                 _ => []
             };
         }));
@@ -154,6 +158,7 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
             "REPEAT" or "NREP" => _ => sim.Repeat, "PARTSINLINE" => _ => sim.InLine,
             "ENTITY.CREATETIME" => p => p.CreatedAt/1e6,
             "MREP" => _ => doc.Setting("repeats"),
+            "IDLE_RES" => _ => -1, "BUSY_RES" => _ => -2, "INACTIVE_RES" => _ => -3, "FAILED_RES" => _ => FailedState,
             "TFIN" => _ => (doc.Setting("warmup") + doc.Setting("hours")) * 3600, _ => null
         };
         if (read != null) return new(false, p => read(p));

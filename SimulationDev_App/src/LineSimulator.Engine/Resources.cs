@@ -5,8 +5,10 @@ public sealed class Resource
 {
     internal Simulation Simulation { get; }
     public int Busy { get; private set; }
-    internal int Available => Math.Max(0,StaffedCapacity-Busy);
-    internal int StaffingBalance => StaffedCapacity-Busy;
+    internal int Available => Math.Max(0,UsableCapacity-Busy);
+    internal int StaffingBalance => UsableCapacity-Busy;
+    /// Staffed units, or none while the resource is down for a failure or about to be.
+    internal int UsableCapacity => down > 0 || held > 0 ? 0 : StaffedCapacity;
     public string Key { get; }
     public int Capacity { get; }
     public int StaffedCapacity { get; private set; }
@@ -23,6 +25,31 @@ public sealed class Resource
         hourly ??= new HourlyResourceUsage(clockStartMinute);
 
     private void SampleHour() => hourly?.Advance(Simulation.Now, Simulation.Warmup, Busy, StaffedCapacity);
+
+    // Arena's failures. While one holds the resource down, or is about to, no part starts on it.
+    private List<ResourceFailure>? failures;
+    private int down, held;
+    private TimeAverage? failed;
+    public bool CanFail => failures != null;
+    /// A failure holds the resource down now.
+    public bool IsDown => down > 0;
+    /// Arena's failed state: 1 while a failure holds the resource down, so that its average is the share of the time down.
+    public TimeAverage Failed => failed ??= new(Simulation);
+    /// Failures that started in the measured time.
+    public long Failures { get; private set; }
+    internal void Add(ResourceFailure failure) => (failures ??= []).Add(failure);
+    internal void StartFailures() => failures?.ForEach(f => f.BeginUp());
+    internal void Hold(int change) => held += change;
+    internal void GoDown()
+    {
+        if (down++ == 0) Failed.Add(1);
+        if (Simulation.Recording) Failures++;
+    }
+    internal void Repaired()
+    {
+        if (--down == 0) Failed.Add(-1);
+        if (UsableCapacity > 0) Simulation.ResourceRequests.CoverageIncreased();
+    }
 
     public (double BusyUnitHours, double StaffedUnitHours) MeasuredUnitHours(int? hour)
     {
@@ -69,21 +96,28 @@ public sealed class Resource
         SampleHour();
         InUse.Add(0);
         staffed?.Add(0);
+        failed?.Add(0);
     }
 
     internal void Seize(int units)
     {
         SampleHour();
+        bool wasFree = Busy == 0;
         Busy += units;
         InUse.Add(units);
         if (Simulation.Measuring || Simulation.Warmup == 0) Seizures += units;
+        if (wasFree && failures != null) foreach (var failure in failures) failure.BusyChanged();
     }
 
-    internal void Release(int units)
+    /// <param name="used">False when the units are taken from a part, which for a failure is not a use.</param>
+    internal void Release(int units, bool used = true)
     {
         SampleHour();
         Busy -= units;
         InUse.Add(-units);
+        if (failures == null) return;
+        if (Busy == 0) foreach (var failure in failures) failure.BusyChanged();
+        foreach (var failure in failures) failure.Released(used);
     }
 }
 
@@ -93,10 +127,15 @@ public sealed record ResourceDemand(Resource Resource, int Units = 1)
 }
 
 /// <param name="lastInFirstOut">Among requests of equal priority, this one goes ahead of those made before it.</param>
+/// <param name="suspended">Called when the work is stopped, by a preemptive failure or, if interruptible, by work of higher priority.
+/// Null if it cannot be stopped.</param>
+/// <param name="interruptible">Work of higher priority can stop it.</param>
 internal sealed class ResourceRequest(
     Part part, double priority, Func<IEnumerable<ResourceDemand[]>> choices,
-    Action<ResourceRequest> granted, bool canInterrupt = false, Action<ResourceRequest>? suspended = null, bool lastInFirstOut = false)
+    Action<ResourceRequest> granted, bool canInterrupt = false, Action<ResourceRequest>? suspended = null, bool lastInFirstOut = false,
+    bool interruptible = false)
 {
+    internal bool Interruptible { get; } = interruptible && suspended != null;
     internal Part Part { get; } = part;
     internal double Priority { get; } = priority;
     internal Func<IEnumerable<ResourceDemand[]>> Choices { get; } = choices;
@@ -117,6 +156,8 @@ internal sealed class ResourceScheduler
         return byPriority != 0 ? byPriority : a.Sequence.CompareTo(b.Sequence);
     }));
     private readonly HashSet<ResourceRequest> interruptible = [];
+    /// Work in progress that a preemptive failure can stop.
+    private readonly HashSet<ResourceRequest> stoppable = [];
     private long sequence;
 
     internal bool Request(ResourceRequest request)
@@ -129,13 +170,17 @@ internal sealed class ResourceScheduler
         return true;
     }
 
-    internal void WorkFinished(ResourceRequest request) => interruptible.Remove(request);
+    internal void WorkFinished(ResourceRequest request)
+    {
+        interruptible.Remove(request);
+        stoppable.Remove(request);
+    }
     internal void CoverageIncreased() => Dispatch();
 
     internal void Release(ResourceRequest request)
     {
         var freed = request.Allocation;
-        Free(request);
+        Free(request, used: true);
         Dispatch(freed);
     }
 
@@ -149,8 +194,24 @@ internal sealed class ResourceScheduler
     internal void Keep(ResourceRequest request)
     {
         interruptible.Remove(request);
+        stoppable.Remove(request);
         foreach (var demand in request.Allocation) request.Part.Reserve(demand);
         request.Allocation = [];
+    }
+
+    /// A preemptive failure: the work in progress on the resource stops, and waits for it again with its remaining time,
+    /// ahead of the requests made after it.
+    internal void Preempt(Resource resource)
+    {
+        var stopped = stoppable.Where(request => request.Allocation.Any(demand => demand.Resource == resource)).OrderBy(request => request.Sequence).ToList();
+        foreach (var job in stopped)
+        {
+            Free(job, used: false);
+            job.Suspended!(job);
+            pending.Add(job);
+        }
+        // Units of other resources that the stopped work held can go to other requests.
+        if (stopped.Count > 0) Dispatch();
     }
 
     private void Dispatch(ResourceDemand[]? freed = null)
@@ -192,7 +253,7 @@ internal sealed class ResourceScheduler
             .OrderByDescending(job => job.Priority).ThenByDescending(job => job.Sequence).ToArray();
         foreach (var option in options)
         {
-            if (option.Any(demand => demand.Units > demand.Resource.StaffedCapacity)) continue;
+            if (option.Any(demand => demand.Units > demand.Resource.UsableCapacity)) continue;
             var deficit = option.Where(demand => demand.Units > demand.Resource.StaffingBalance)
                 .ToDictionary(demand => demand.Resource, demand => demand.Units-demand.Resource.StaffingBalance);
             var victims = new List<ResourceRequest>();
@@ -207,7 +268,7 @@ internal sealed class ResourceScheduler
             if (deficit.Values.Any(missing => missing > 0)) continue;
             foreach (var job in victims)
             {
-                Free(job);
+                Free(job, used: false);
                 job.Suspended!(job);
                 pending.Add(job);
             }
@@ -222,14 +283,16 @@ internal sealed class ResourceScheduler
     {
         request.Allocation = demands;
         foreach (var demand in demands) demand.Resource.Seize(demand.Units);
-        if (request.Suspended != null) interruptible.Add(request);
+        if (request.Interruptible) interruptible.Add(request);
+        if (request.Suspended != null) stoppable.Add(request);
         request.Granted(request);
     }
 
-    private void Free(ResourceRequest request)
+    private void Free(ResourceRequest request, bool used)
     {
         interruptible.Remove(request);
-        foreach (var demand in request.Allocation) demand.Resource.Release(demand.Units);
+        stoppable.Remove(request);
+        foreach (var demand in request.Allocation) demand.Resource.Release(demand.Units, used);
         request.Allocation = [];
     }
 }
@@ -342,7 +405,7 @@ public sealed class Process : Element
         jobs.Add(part, job);
         Queue(1);
         job.Request = new(part, options.Priority?.Invoke(part) ?? 0, Options, _ => Begin(job), options.CanInterrupt,
-            options.Interruptible ? _ => Suspend(job) : null, options.LastInFirstOut);
+            _ => Suspend(job), options.LastInFirstOut, options.Interruptible);
         if (!Sim.ResourceRequests.Request(job.Request))
             Sim.MovementTrace?.Record(part, Sim.Now, AnimationMovementKind.Queued, Key);
     }
