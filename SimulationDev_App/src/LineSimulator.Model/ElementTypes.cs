@@ -43,7 +43,7 @@ public static class ElementTypes
         Seize = "seize", TrySeize = "trySeize", Release = "release", ShiftClock = "shiftClock", Record = "record",
         Batch = "batch", Separate = "separate", Hold = "hold", Signal = "signal", Search = "search", Remove = "remove",
         Match = "match", Pickup = "pickup", Dropoff = "dropoff", Statistic = "statistic", Failure = "failure", ReadWrite = "readWrite",
-        Location = "location", Route = "route", PickStation = "pickStation", Sequence = "sequence",
+        Location = "location", Route = "route", PickStation = "pickStation", Sequence = "sequence", Enter = "enter", Leave = "leave",
         Transporter = "transporter", Request = "request", Transport = "transport", Free = "free",
         Conveyor = "conveyor", Access = "access", Convey = "convey", Exit = "exit",
         Store = "store", Unstore = "unstore", AdjustVariable = "adjustVariable", StateSet = "stateSet";
@@ -256,6 +256,7 @@ public static class ElementTypes
         CollectionBlock.Type,
         ReadWriteBlock.Type,
         .. TransferBlocks.Types,
+        .. EnterLeaveBlocks.Types,
         .. TransporterBlocks.Types,
         .. ConveyorBlocks.Types,
         new(Dispose, "Dispose", "Flow", "Where parts leave the model.", "M17 4v12M3 10h10M9 6l4 4-4 4")
@@ -333,8 +334,12 @@ public static class ElementTypes
     /// The exits an element has now. Most types have fixed exits; an N-way Decide has one per branch, then Else, and a
     /// Match one per queue.
     public static string[] ExitsOf(Element e) => DecideBranches.IsNWay(e) ? DecideBranches.Labels(e) : e.Type == Match ? AdvancedBlocks.MatchExits(e)
-        : e.Type == ReadWrite ? ReadWriteBlock.Exits(e)
+        : e.Type == ReadWrite ? ReadWriteBlock.Exits(e) : e.Type == Leave ? EnterLeaveBlocks.Exits(e)
         : e.Type == Separate && e.Choice("separateType") == "split" ? [""] : Get(e.Type).Exits;
+    /// Arena's Station: a place that parts are routed to, which is a Location or an Enter.
+    public static bool IsPlace(string type) => type is Location or Enter;
+    /// The element can be named in the reference field: an Enter wherever a Location can be.
+    public static bool Fits(Field f, Element e) => e.Type == f.ReferenceTo || f.ReferenceTo == Location && e.Type == Enter;
     /// True for elements that stand on the canvas by themselves.
     public static bool Exists(string key) => byKey.TryGetValue(key, out var t) && !t.IsAttachment;
 }

@@ -31,6 +31,7 @@ internal static class Program
                 ReportTests.Run();
                 AdvancedProcessTests.Run();
                 AdvancedTransferTests.Run();
+                EnterLeaveTests.Run();
                 InputAnalyzerTests.Run();
                 OutputAnalyzerTests.Run();
                 ProcessAnalyzerTests.Run();

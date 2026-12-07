@@ -11,8 +11,10 @@ public static class ConveyorBlocks
     /// Fields that hold one formula on one line.
     public static readonly string[] OneLineFields = [Cells];
 
-    private static Field BeltField() =>
+    internal static Field BeltField() =>
         new(Belt, "Conveyor", FieldKind.Reference) { ReferenceTo = ElementTypes.Conveyor, Arena = "Conveyor Name" };
+    internal static Field CellsField() =>
+        new(Cells, "Cells each part takes (formula; blank: 1)", FieldKind.Script) { MissingValue = Value.Blank, Arena = "# of Cells" };
 
     internal static readonly ElementType[] Types =
     [
@@ -40,7 +42,7 @@ public static class ConveyorBlocks
             "M3 14h14M10 3v8M7 8l3 3 3-3")
         {
             Exits = [""],
-            Fields = [BeltField(), new(Cells, "Cells each part takes (formula; blank: 1)", FieldKind.Script) { MissingValue = Value.Blank, Arena = "# of Cells" }]
+            Fields = [BeltField(), CellsField()]
         },
         new(ElementTypes.Convey, "Convey", "Transfer",
             "Takes each part along its conveyor to a location. The ride counts as transfer time. The part stays on the conveyor until an "
@@ -108,17 +110,29 @@ public static class ConveyorBlocks
                 CheckSegments(doc, e, faults);
                 break;
             case ElementTypes.Access:
-                if (!e[Cells].IsBlank)
-                    try { formulas?.Numeric($"{e.DisplayName}, cells", e.Choice(Cells), e.Id); }
-                    catch (FormatException ex) { faults.Add(new(Cells, ex.Message, false)); }
+                CheckCells(e, formulas, faults);
                 break;
             case ElementTypes.Convey:
                 TransferBlocks.CheckDestination(doc, e, formulas, faults);
-                if (e.Choice(TransferBlocks.SendTo) == TransferBlocks.ToLocation && doc.Find(e.Choice(TransferBlocks.Destination)) is { } to
-                    && doc.Find(e.Choice(Belt)) is { Type: ElementTypes.Conveyor } belt && !NamedLocations(doc, belt).Contains(to.Id))
-                    faults.Add(new(TransferBlocks.Destination, $"{belt.DisplayName} does not pass {to.DisplayName}. Choose a location on its segments.", false));
+                CheckPasses(doc, e, faults);
                 break;
         }
+    }
+
+    /// The cells each part takes, a formula that may be blank.
+    internal static void CheckCells(Element e, ModelFormulas? formulas, List<Fault> faults)
+    {
+        if (!e[Cells].IsBlank)
+            try { formulas?.Numeric($"{e.DisplayName}, cells", e.Choice(Cells), e.Id); }
+            catch (FormatException ex) { faults.Add(new(Cells, ex.Message, false)); }
+    }
+
+    /// The conveyor passes the location a part is conveyed to.
+    internal static void CheckPasses(ModelDoc doc, Element e, List<Fault> faults)
+    {
+        if (e.Choice(TransferBlocks.SendTo) == TransferBlocks.ToLocation && doc.Find(e.Choice(TransferBlocks.Destination)) is { } to
+            && doc.Find(e.Choice(Belt)) is { Type: ElementTypes.Conveyor } belt && !NamedLocations(doc, belt).Contains(to.Id))
+            faults.Add(new(TransferBlocks.Destination, $"{belt.DisplayName} does not pass {to.DisplayName}. Choose a location on its segments.", false));
     }
 
     private static void CheckSegments(ModelDoc doc, Element e, List<Fault> faults)

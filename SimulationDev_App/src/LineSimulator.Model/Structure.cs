@@ -16,7 +16,10 @@ public sealed class Structure
     public IReadOnlyList<Element> InOrder { get; }
     public string Signature { get; }
     public string KeyOf(string id) => keyOf[id];
-    public Element? ByKey(string key) => byKey.GetValueOrDefault(key);
+    /// The element of a key. An element built as several engine elements, such as an Enter, names the others after its own
+    /// key, as in "enter 1/unload".
+    public Element? ByKey(string key) => byKey.GetValueOrDefault(key)
+        ?? (key.IndexOf('/') is > 0 and var slash ? byKey.GetValueOrDefault(key[..slash]) : null);
 
     public Structure(ModelDoc doc)
     {
@@ -87,11 +90,11 @@ public sealed class Structure
                      .OrderBy(e => Walk(e, []), StringComparer.Ordinal).ThenBy(e => e.Name.Trim(), StringComparer.OrdinalIgnoreCase))
             signature.Append(Walk(sequence, order)).Append("name:").Append(sequence.Name.Trim().ToUpperInvariant());
         // Locations that only a formula sends parts to.
-        foreach (var location in doc.Elements.Where(e => e.Type == ElementTypes.Location && !order.Contains(e))
+        foreach (var location in doc.Elements.Where(e => ElementTypes.IsPlace(e.Type) && !order.Contains(e))
                      .OrderBy(e => Walk(e, []), StringComparer.Ordinal))
             signature.Append(Walk(location, order));
         // A Route can send parts to a location by its name, and formulas can read Entity.Station.
-        foreach (var location in order.Where(e => e.Type == ElementTypes.Location))
+        foreach (var location in order.Where(e => ElementTypes.IsPlace(e.Type)))
             signature.Append("|location:").Append(location.Name.Trim().ToUpperInvariant());
         // Standalone resources also have scheduled capacity and measurable idle time.
         foreach (var resource in doc.Elements.Where(e => e.Type == ElementTypes.Resource && !order.Contains(e))
@@ -127,7 +130,7 @@ public sealed class Structure
             foreach (string field in new[] { "value", "expression", "since", "copies", "batchBy", CreateArrivals.PerArrival, CreateArrivals.Max })
                 formula += "\n" + e.Choice(field);
             if (AdvancedBlocks.Uses(e) || TransferBlocks.Uses(e) || TransporterBlocks.Uses(e) || ConveyorBlocks.Uses(e) || VariableBlocks.Uses(e)
-                || e.Type is ElementTypes.Statistic or ElementTypes.Failure)
+                || EnterLeaveBlocks.Uses(e) || e.Type is ElementTypes.Statistic or ElementTypes.Failure)
                 foreach (var f in e.ShownFields.Where(f => f.Kind == FieldKind.Script)) formula += "\n" + e.Choice(f.Key);
             SignElementReferences(formula);
             if (e.Type == CollectionBlock.Key) formula += "\n" + e.Choice("columns");

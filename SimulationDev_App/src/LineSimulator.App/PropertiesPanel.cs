@@ -228,7 +228,7 @@ public sealed class PropertiesPanel : ScrollViewer
         {
             Choice[] choices = f.Kind == FieldKind.Choice ? [.. f.Options.Select(o => new Choice(o.Code, o.Label))]
                 : [new("", f.MissingValue is { IsBlank: true } ? "None" : "Choose"),
-                    .. workspace.Doc.Elements.Where(e => e.Type == f.ReferenceTo).Select(e => new Choice(e.Id, e.DisplayName))];
+                    .. workspace.Doc.Elements.Where(e => ElementTypes.Fits(f, e)).Select(e => new Choice(e.Id, e.DisplayName))];
             AddInput(panel, f.Key, f.Label, Combo(choices, value.Text, c => workspace.Editor.SetValue(id, f.Key, Value.Choice(c))), tip: ArenaTip(f));
             if (f.Options.FirstOrDefault(o => o.Code == value.Text)?.Hint is { } hint) panel.Children.Add(Ui.Say(hint, 12, Ui.Muted));
             return;

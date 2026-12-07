@@ -38,6 +38,8 @@ public static class Experiment
             e["staffingSchedule"].IsBlank || ResourceFields.Staffing(e,clockStart) is not {} schedule
                 ? new Resource(sim,structure.KeyOf(e.Id),(int)e.Number("count")) : new Resource(sim,structure.KeyOf(e.Id),schedule));
         var nodes = new Dictionary<string, Node>();
+        // The last engine element of a model element built as several in a row, which its connections leave from.
+        var exits = new Dictionary<string, Node>();
         var sequences = structure.InOrder.Any(e => e.Type == T.Sequence) ? new TransferBlocks.SequenceSet(doc, structure, sim, formulas) : null;
         var transporters = TransporterBlocks.Build(sim, doc, structure);
         var conveyors = ConveyorBlocks.Build(sim, doc, structure);
@@ -71,6 +73,18 @@ public static class Experiment
                 {
                     ProcessActions.Preferred => SetRule.Preferred, ProcessActions.Random => SetRule.Random, _ => SetRule.Cyclic
                 }, TimeAllocations.Of(e), StateSetBlock.Places(doc, e, resources));
+            // Arena's Enter and Leave are several engine elements in a row: parts come into the first, and the last leads on.
+            Node Chain(params Node?[] steps)
+            {
+                Node[] built = [.. steps.OfType<Node>()];
+                for (int i = 1; i < built.Length; i++) built[i - 1].To(built[i]);
+                exits[e.Id] = built[^1];
+                return built[0];
+            }
+            // A load or unload time, if it can be other than 0.
+            Delay? Pause(string field, string name) => e.Choice(field + "Varies") == "formula" || Seconds(field) > 0
+                ? new Delay(sim, $"{key}/{name}", Time(field, field + "Varies"), FormulaTime(field), allocation: TimeAllocations.Of(e)) : null;
+            Func<Part, Location> WhereTo() => TransferBlocks.WhereTo(sim, e, key + "/move", doc, structure, formulas, sequences);
             CreateOptions CreateUse() => new(e.Choice(CreateArrivals.EntityType).Trim(),
                 e.Choice("arrivals") == T.Always ? null : formulas.PerArrival(e, key), formulas.MaxArrivals(e, key));
             nodes[e.Id] = e.Type switch
@@ -125,6 +139,30 @@ public static class Experiment
                 T.Dispose => new Dispose(sim, key),
                 T.Travel => new Travel(sim, key, Time("travelTime", "travelTimeVaries"), FormulaTime("travelTime")),
                 T.Location => new Location(sim, key, e.To[0] == null ? 0 : 1),
+                // A place for transporter units only, or on a conveyor's path only, where no part arrives.
+                T.Enter when e.To[0] == null => new Location(sim, key, 0),
+                // As Arena's Enter: the station, the unload time, then what brought the part is given back.
+                T.Enter => Chain(new Location(sim, key), Pause(EnterLeaveBlocks.Unload, "unload"), e.Choice(EnterLeaveBlocks.TransferIn) switch
+                {
+                    T.Free => new Free(sim, key + "/free", transporters[e.Choice(TransporterBlocks.Carrier)]),
+                    T.Exit => new Exit(sim, key + "/exit", conveyors[e.Choice(ConveyorBlocks.Belt)]),
+                    T.Release => new Release(sim, key + "/release", new(resources[e.Choice(EnterLeaveBlocks.Resource)])),
+                    _ => (Node?)null
+                }),
+                // As Arena's Leave: what will carry the part, the load time, then the move.
+                T.Leave => Chain(e.Choice(EnterLeaveBlocks.TransferOut) switch
+                {
+                    T.Seize => new Seize(sim, key, new(resources[e.Choice(EnterLeaveBlocks.Resource)]), Priority()),
+                    T.Request => TransporterBlocks.BuildRequest(sim, e, key, transporters[e.Choice(TransporterBlocks.Carrier)], formulas),
+                    T.Access => ConveyorBlocks.BuildAccess(sim, e, key, conveyors[e.Choice(ConveyorBlocks.Belt)], formulas),
+                    _ => (Node)new Assign(sim, key, _ => { })
+                }, Pause(EnterLeaveBlocks.Load, "load"), !EnterLeaveBlocks.Moves(e) ? null : e.Choice(EnterLeaveBlocks.ConnectType) switch
+                {
+                    T.Transport => new Transport(sim, key + "/move", transporters[e.Choice(TransporterBlocks.Carrier)], WhereTo()),
+                    T.Convey => new Convey(sim, key + "/move", conveyors[e.Choice(ConveyorBlocks.Belt)], WhereTo()),
+                    _ => (Node)TransferBlocks.Build(sim, e, key + "/move", doc, structure, formulas, sequences,
+                        Time(TransferBlocks.RouteTime, TransferBlocks.RouteTimeVaries), FormulaTime(TransferBlocks.RouteTime))
+                }),
                 T.Request => TransporterBlocks.BuildRequest(sim, e, key, transporters[e.Choice(TransporterBlocks.Carrier)], formulas),
                 T.Transport => new Transport(sim, key, transporters[e.Choice(TransporterBlocks.Carrier)],
                     TransferBlocks.WhereTo(sim, e, key, doc, structure, formulas, sequences)),
@@ -154,7 +192,7 @@ public static class Experiment
         // Every exit is connected, except that of a place for transporter units only.
         foreach (var e in structure.InOrder)
             for (int i = 0; i < e.To.Length; i++)
-                if (e.To[i] is { } to) nodes[e.Id].To(nodes[to], i);
+                if (e.To[i] is { } to) exits.GetValueOrDefault(e.Id, nodes[e.Id]).To(nodes[to], i);
         foreach (var e in structure.InOrder.Where(e => e.Type == T.Statistic)) StatisticBlock.Build(sim, e, structure.KeyOf(e.Id), formulas);
         foreach (var e in structure.InOrder.Where(e => e.Type == T.Failure))
             FailureBlock.Build(e, structure.KeyOf(e.Id), resources[e.Choice(FailureBlock.Resource)], formulas);
@@ -537,7 +575,8 @@ public static class Experiment
         public double WarmupSeconds => warmupSeconds;
     }
 
-    private static readonly System.Text.RegularExpressions.Regex EngineKey = new(@"\b[a-z][A-Za-z]* [0-9]+\b",
+    // An element built as several engine elements names the others after its own key, as in "enter 1/unload".
+    private static readonly System.Text.RegularExpressions.Regex EngineKey = new(@"\b[a-z][A-Za-z]* [0-9]+(?:/(?:unload|free|exit|release|load|move)\b)?\b",
         System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
     private static RunProblem Explain(Exception problem, Structure s, Change? change, int replication)
@@ -565,7 +604,7 @@ public static class Experiment
 
         var d = (DeadlockException)problem;
         var back = d.Waits.FirstOrDefault(w => s.IsBefore(s.ByKey(w.WaitsFor)!, s.ByKey(w.Element)!), d.Waits[0]);
-        string[] keys = [.. d.Waits.Select(w => w.Element).Distinct()];
+        string[] keys = [.. d.Waits.Select(w => s.KeyOf(s.ByKey(w.Element)!.Id)).Distinct()];
         string fix = s.ByKey(back.Element)!.Type == T.Buffer
             ? $"Let {Name(back.Element)} hold more parts."
             : $"Add a Buffer on the connection from {Name(back.Element)} back to {Name(back.WaitsFor)}, so that parts can wait there.";

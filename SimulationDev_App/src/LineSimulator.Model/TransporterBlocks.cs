@@ -13,8 +13,21 @@ public static class TransporterBlocks
     /// Fields that hold one formula on one line.
     public static readonly string[] OneLineFields = [Member];
 
-    private static Field CarrierField() =>
+    internal static Field CarrierField() =>
         new(Carrier, "Transporter", FieldKind.Reference) { ReferenceTo = ElementTypes.Transporter, Arena = "Transporter Name" };
+    internal static Field SelectionField() => new(Selection, "Which free unit", FieldKind.Choice)
+    {
+        Options = [
+            new(Cyclical, "The next in turn", "The first free unit after the one chosen last."),
+            new(AtRandom, "Any, at random"),
+            new(PreferredOrder, "The lowest-numbered"),
+            new(SpecificMember, "A specific unit", "Waits for the unit that a formula numbers, even while others are free."),
+            new(Farthest, "The farthest from the part"),
+            new(Nearest, "The nearest to the part")],
+        Arena = "Selection Rule: Cyclical, Random, Preferred Order, Specific Member, Largest Distance or Smallest Distance"
+    };
+    internal static Field MemberField() => new(Member, "Unit number (formula)", FieldKind.Script)
+        { MissingValue = Value.Blank, Shown = e => e.Choice(Selection) == SpecificMember, Arena = "Unit Number" };
 
     internal static readonly ElementType[] Types =
     [
@@ -39,16 +52,8 @@ public static class TransporterBlocks
             Exits = [""],
             Fields = [
                 CarrierField(),
-                new(Selection, "Which free unit", FieldKind.Choice) { Options = [
-                    new(Cyclical, "The next in turn", "The first free unit after the one chosen last."),
-                    new(AtRandom, "Any, at random"),
-                    new(PreferredOrder, "The lowest-numbered"),
-                    new(SpecificMember, "A specific unit", "Waits for the unit that a formula numbers, even while others are free."),
-                    new(Farthest, "The farthest from the part"),
-                    new(Nearest, "The nearest to the part")],
-                    Arena = "Selection Rule: Cyclical, Random, Preferred Order, Specific Member, Largest Distance or Smallest Distance" },
-                new(Member, "Unit number (formula)", FieldKind.Script)
-                    { MissingValue = Value.Blank, Shown = e => e.Choice(Selection) == SpecificMember, Arena = "Unit Number" },
+                SelectionField(),
+                MemberField(),
                 new(Priority, "Queue priority formula (lower goes first)", FieldKind.Script) { MissingValue = Value.Blank, Arena = "Priority" }]
         },
         new(ElementTypes.Transport, "Transport", "Transfer",
@@ -128,17 +133,23 @@ public static class TransporterBlocks
                 }
                 break;
             case ElementTypes.Request:
-                if (e.Choice(Selection) == SpecificMember)
-                {
-                    if (e[Member].IsBlank) faults.Add(new(Member, "Enter the unit's number, such as 1, or a formula that gives it.", true));
-                    else Try(Member, () => formulas?.Numeric($"{e.DisplayName}, unit number", e.Choice(Member), e.Id));
-                }
+                CheckMember(e, formulas, faults);
                 if (!e[Priority].IsBlank) Try(Priority, () => formulas?.Numeric($"{e.DisplayName}, priority", e.Choice(Priority), e.Id));
                 break;
             case ElementTypes.Transport:
                 TransferBlocks.CheckDestination(doc, e, formulas, faults);
                 break;
         }
+    }
+
+    /// The unit number of a request for a specific unit.
+    internal static void CheckMember(Element e, ModelFormulas? formulas, List<Fault> faults)
+    {
+        if (e.Choice(Selection) != SpecificMember) return;
+        if (e[Member].IsBlank) faults.Add(new(Member, "Enter the unit's number, such as 1, or a formula that gives it.", true));
+        else
+            try { formulas?.Numeric($"{e.DisplayName}, unit number", e.Choice(Member), e.Id); }
+            catch (FormatException ex) { faults.Add(new(Member, ex.Message, false)); }
     }
 
     private static (string, string) Pair(string a, string b) => string.CompareOrdinal(a, b) < 0 ? (a, b) : (b, a);

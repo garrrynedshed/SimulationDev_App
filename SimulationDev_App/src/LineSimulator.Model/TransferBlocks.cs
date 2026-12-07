@@ -27,7 +27,7 @@ public static class TransferBlocks
             { MissingValue = Value.Blank, Shown = e => e.Choice(SendTo) == ByFormula, Arena = "Expression" },
     ];
 
-    private static Field[] Trip() =>
+    internal static Field[] Trip() =>
     [
         ElementTypes.Time(RouteTime, "Route time", "s", "per trip") with { Arena = "Route Time" },
         ElementTypes.Varying(RouteTimeVaries, "That time is", "The same for every trip")
@@ -82,7 +82,7 @@ public static class TransferBlocks
         _ => ""
     };
     internal static string Sending(Element e) => e.Choice(SendTo) switch { BySequence => ", by sequence", ByFormula => ", by formula", _ => "" };
-    private static string Trip(Element e) => e.Choice(RouteTimeVaries) == "formula" ? "Formula"
+    internal static string Trip(Element e) => e.Choice(RouteTimeVaries) == "formula" ? "Formula"
         : e[RouteTime].Number is { } n ? $"{Value.ShowNumber(n, CultureInfo.CurrentCulture)} {e[RouteTime].Unit}" : "";
 
     internal static string[] Lines(Element e, string field) =>
@@ -93,9 +93,9 @@ public static class TransferBlocks
         int bar = line.IndexOf('|');
         return bar < 0 ? (line.Trim(), "") : (line[..bar].Trim(), line[(bar + 1)..].Trim());
     }
-    /// A location named in a line, by its name, ignoring case, or by its Id.
+    /// A location named in a line, by its name, ignoring case, or by its Id. An Enter is a location too.
     internal static Element? FindLocation(ModelDoc doc, string name) =>
-        doc.Elements.FirstOrDefault(e => e.Type == ElementTypes.Location && (e.Name.Trim().Equals(name, StringComparison.OrdinalIgnoreCase) || e.Id == name));
+        doc.Elements.FirstOrDefault(e => ElementTypes.IsPlace(e.Type) && (e.Name.Trim().Equals(name, StringComparison.OrdinalIgnoreCase) || e.Id == name));
 
     /// The locations an element names in its text, in order: a PickStation's choices and a Sequence's steps. The model's
     /// structure follows them as it follows connections.
@@ -103,18 +103,21 @@ public static class TransferBlocks
         ? Lines(e, e.Type == ElementTypes.Sequence ? Steps : Choices).Select(line => FindLocation(doc, Split(line).Location)?.Id).OfType<string>()
         : [];
 
-    /// The locations that an element can send parts to, for the checks: the location of a Route, a Transport or a Convey,
-    /// every location in a Sequence for one by sequence, every location for one by formula, and a PickStation's.
+    /// The locations that an element can send parts to, for the checks: the location of a Route, a Transport, a Convey or
+    /// a Leave, every location in a Sequence for one by sequence, every location for one by formula, and a PickStation's.
     public static IEnumerable<string> Destinations(ModelDoc doc, Element e) => e.Type switch
     {
-        ElementTypes.Route or ElementTypes.Transport or ElementTypes.Convey => e.Choice(SendTo) switch
-        {
-            BySequence => doc.Elements.Where(s => s.Type == ElementTypes.Sequence).SelectMany(s => NamedLocations(doc, s)),
-            ByFormula => doc.Elements.Where(l => l.Type == ElementTypes.Location).Select(l => l.Id),
-            _ => doc.Find(e.Choice(Destination)) is { Type: ElementTypes.Location } location ? [location.Id] : []
-        },
+        ElementTypes.Route or ElementTypes.Transport or ElementTypes.Convey => Sent(doc, e),
+        ElementTypes.Leave when EnterLeaveBlocks.Moves(e) => Sent(doc, e),
         ElementTypes.PickStation => NamedLocations(doc, e),
         _ => []
+    };
+
+    private static IEnumerable<string> Sent(ModelDoc doc, Element e) => e.Choice(SendTo) switch
+    {
+        BySequence => doc.Elements.Where(s => s.Type == ElementTypes.Sequence).SelectMany(s => NamedLocations(doc, s)),
+        ByFormula => doc.Elements.Where(l => ElementTypes.IsPlace(l.Type)).Select(l => l.Id),
+        _ => doc.Find(e.Choice(Destination)) is { } location && ElementTypes.IsPlace(location.Type) ? [location.Id] : []
     };
 
     // ---------------------------------------------------------------- checking
@@ -267,7 +270,7 @@ public static class TransferBlocks
             case ByFormula:
                 var named = formulas.Text(e.DisplayName, e.Choice(DestinationFormula), key + "/destination");
                 var locations = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-                foreach (var l in structure.InOrder.Where(l => l.Type == ElementTypes.Location)) locations.TryAdd(l.Name.Trim(), structure.KeyOf(l.Id));
+                foreach (var l in structure.InOrder.Where(l => ElementTypes.IsPlace(l.Type))) locations.TryAdd(l.Name.Trim(), structure.KeyOf(l.Id));
                 return part =>
                 {
                     string name = named(part).Trim();

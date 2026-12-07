@@ -72,7 +72,7 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
         switch (function)
         {
             // Arena's NE: parts on their way to a location.
-            case "NE" when element.Type == ElementTypes.Location:
+            case "NE" when ElementTypes.IsPlace(element.Type):
                 return new(false, _ => (double)((Location)Node()).EnRoute);
             case "NE": throw new FormatException($"NE({target}): '{element.DisplayName}' is not a Location.");
             // Arena's NT and MT: a transporter's busy units, and all its units.

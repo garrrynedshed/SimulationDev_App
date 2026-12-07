@@ -93,6 +93,7 @@ public static class Checker
             if (TransferBlocks.Uses(e)) TransferBlocks.Check(doc, e, formulas, faults);
             if (TransporterBlocks.Uses(e)) TransporterBlocks.Check(doc, e, formulas, faults);
             if (ConveyorBlocks.Uses(e)) ConveyorBlocks.Check(doc, e, formulas, faults);
+            if (EnterLeaveBlocks.Uses(e)) EnterLeaveBlocks.Check(doc, e, formulas, faults);
             if (VariableBlocks.Uses(e)) VariableBlocks.Check(doc, e, formulas, faults);
             if (e.Name.Trim() == "") faults.Add(new("name", "Enter a name.", true));
             else if (names[e.Name.Trim().ToUpperInvariant()] > 1) faults.Add(new("name", "Another element has the same name. Give each its own.", false));
@@ -103,6 +104,7 @@ public static class Checker
                     if (f.Key is "shiftSet" or "shiftMember") continue; // Catalog references are validated above.
                     if (e.Type == ElementTypes.Record && f.Kind == FieldKind.Script) continue; // RecordBlock.Check above.
                     if ((AdvancedBlocks.Uses(e) || TransferBlocks.Uses(e) || TransporterBlocks.Uses(e) || ConveyorBlocks.Uses(e) || VariableBlocks.Uses(e)
+                            || EnterLeaveBlocks.Uses(e)
                             || e.Type is ElementTypes.Statistic or ElementTypes.Failure or ElementTypes.ReadWrite)
                         && f.Kind == FieldKind.Script)
                         continue; // Checked above.
@@ -223,16 +225,16 @@ public static class Checker
             // A reference that is blank when missing can stay blank, as a Resource's state set.
             if (v.IsBlank && f.MissingValue is { IsBlank: true }) return null;
             string name = ElementTypes.Get(f.ReferenceTo).Name;
-            return doc.Find(v.Text)?.Type == f.ReferenceTo ? null
-                : new(f.Key, doc.Elements.Any(e => e.Type == f.ReferenceTo) ? $"Choose a {name}." : $"Add a {name} to the canvas, then choose it here.", true);
+            return doc.Find(v.Text) is { } target && ElementTypes.Fits(f, target) ? null
+                : new(f.Key, doc.Elements.Any(e => ElementTypes.Fits(f, e)) ? $"Choose a {name}." : $"Add a {name} to the canvas, then choose it here.", true);
         }
         string unit = f.Kind == FieldKind.Time ? v.Unit : f.Suffix;
         if (v.IsBlank) return new(f.Key, $"Enter \"{label}\" in {unit}.", true);
         string? rule = null;
         if (v.Number is { } n && n > f.Max && f.Kind != FieldKind.Percent) rule = $"{f.Max:N0} or less";
-        else if (f.Kind == FieldKind.Time && f.Key == TransferBlocks.RouteTime)
+        else if (f.Kind == FieldKind.Time && f.Key is TransferBlocks.RouteTime or EnterLeaveBlocks.Unload or EnterLeaveBlocks.Load)
         {
-            // A route can take no time, as Arena's Connect.
+            // A route can take no time, as Arena's Connect, and so can loading and unloading.
             if (v.Number is not >= 0) rule = "0 or more";
         }
         else if (f.Kind == FieldKind.Time)

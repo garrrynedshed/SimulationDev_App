@@ -82,6 +82,8 @@ In the application:
 | Convey | Convey | Destination Type Station, By Sequence or Expression, as on a Route. The ride counts as transfer time, stopped or not. Sent to the location where it stands, a part goes once round a loop, or is there at once on a belt that is not a loop. A ride against the belt stops the run. At its location, a part stays on the belt until it gets off or rides on, and a belt that does not accumulate stops meanwhile, as for an unload time. |
 | Exit | Exit | Gives back all of the part's cells. Arena can give back some of them. |
 | NEC, NEA, LEC | NEC, NEA, LEC | A conveyor's parts riding, stopped or not; its parts held up behind another, on an accumulating belt; and the length its parts take, in metres. |
+| Enter | Enter | A location, which routes, sequences, PickStations, transporters, conveyors and NE can name, as they name a Location. Delay is "Unload time", which can be 0, and its Allocation is Transfer unless another is chosen. Transfer In None, Free Transporter, Exit Conveyor and Release Resource are "After that time, the part gives back" nothing, its transporter unit, its place on a conveyor, or one unit of a resource. The part gives it back as it goes on to the element connected after the Enter: while that element is full, the part keeps it. Station sets, Parent Activity Area and Report Statistics are not offered. |
+| Leave | Leave | Transfer Out None, Seize Resource, Request Transporter and Access Conveyor are "First, the part takes" nothing, one unit of a resource, a transporter unit, or space on a conveyor, with the options of a Request or an Access. Then the part waits the "Load time", with its allocation, as on an Enter. Connect Type Route, Transport, Convey and Connect are "Then the part leaves" by a route, on its transporter unit, along its conveyor, or by its connection. The first three send it to a location, by Station, By Sequence or Expression, as on a Route. A Transport or a Convey uses the transporter or the conveyor the Leave names, which the part may have taken before it. The results give the wait for what the part takes under the Leave's name. Resource sets, Save Attribute and the Queue fields are not offered. |
 
 ## The application's own elements
 
@@ -162,7 +164,7 @@ A formula with a name or function the application does not know is refused befor
 ## Not in the application yet
 
 - **Advanced Process:** the Advanced Set data module; storage sets, and storages named by an attribute or an expression; a StateSet state tied to a failure, a resource's Initial State, and setting a state with an Assign.
-- **Advanced Transfer:** Enter and Leave; Start and Stop for conveyors; Allocate, Move, Halt and Activate; guided transporters, and units that start at different locations; Entity.CurrentStation and Entity.PlannedStation; station sets; and Activity Areas. Travel covers a timed move between elements in the meantime.
+- **Advanced Transfer:** Start and Stop for conveyors; Allocate, Move, Halt and Activate; guided transporters, and units that start at different locations; Entity.CurrentStation and Entity.PlannedStation; station sets; and Activity Areas. Travel covers a timed move between elements in the meantime.
 - **Module options:**
   - Process: the Specific Member, Largest Remaining Capacity and Smallest Number Busy selection rules.
   - Separate: Percent Cost to Duplicates, and Take Specific Representative Values.

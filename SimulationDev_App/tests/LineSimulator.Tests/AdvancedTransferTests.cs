@@ -28,32 +28,32 @@ internal static class AdvancedTransferTests
         ConveyorProblems();
     }
 
-    private static Simulation Hour(ModelDoc doc)
+    internal static Simulation Hour(ModelDoc doc)
     {
         var sim = Experiment.Build(doc, 0);
         sim.Run(0, 3600);
         return sim;
     }
-    private static bool Ready(ModelDoc doc, string what)
+    internal static bool Ready(ModelDoc doc, string what)
     {
         var problems = Checker.Check(doc);
         return Check.That(what, problems.Count == 0, string.Join("; ", problems.SelectMany(p => p.Faults.Select(f => $"{p.Name}: {f.Fix}"))));
     }
-    private static string? Fault(ModelDoc doc, string id, string field) =>
+    internal static string? Fault(ModelDoc doc, string id, string field) =>
         Checker.Check(doc).FirstOrDefault(p => p.Id == id)?.Faults.FirstOrDefault(f => f.Field == field)?.Fix;
-    private static string Show(Observations? o) => o == null ? "nothing" : $"{o.Count} values, {o.Minimum} to {o.Maximum}, {o.Mean} on average";
-    private static string Problem(ModelDoc doc) =>
+    internal static string Show(Observations? o) => o == null ? "nothing" : $"{o.Count} values, {o.Minimum} to {o.Maximum}, {o.Mean} on average";
+    internal static string Problem(ModelDoc doc) =>
         Check.Throws<RunProblemException>(() => Experiment.Run(doc))?.Problem.Text ?? "no problem";
 
     /// Parts that all arrive at time zero.
-    private static string Parts(ModelTests.Builder b, int count, string name = "Parts")
+    internal static string Parts(ModelTests.Builder b, int count, string name = "Parts")
     {
         string parts = b.Add("create", name, ("arrivals", "distribution", ""), ("interval", 3600, "s"), ("firstArrival", "zero", ""));
         b.Editor.SetValue(parts, CreateArrivals.PerArrival, Value.Choice(count.ToString(System.Globalization.CultureInfo.InvariantCulture)));
         b.Editor.SetValue(parts, CreateArrivals.Max, Value.Choice("1"));
         return parts;
     }
-    private static string Tally(ModelTests.Builder b, string name, string expression) =>
+    internal static string Tally(ModelTests.Builder b, string name, string expression) =>
         b.Add("record", name, ("recordType", RecordBlock.Expression, ""), ("expression", expression, ""));
 
     private static void Routes()
@@ -246,7 +246,7 @@ internal static class AdvancedTransferTests
     }
 
     // ---------------------------------------------------------------- transporters
-    private static string Truck(ModelTests.Builder b, string name, int units, string home, string distances)
+    internal static string Truck(ModelTests.Builder b, string name, int units, string home, string distances)
     {
         string id = b.Add(ElementTypes.Transporter, name, (TransporterBlocks.Units, units, ""), (TransporterBlocks.Speed, 1, ""));
         b.Editor.SetValue(id, TransporterBlocks.Home, Value.Choice(home));
@@ -273,7 +273,7 @@ internal static class AdvancedTransferTests
         return id;
     }
     /// One part, at the given time, of the given entity type.
-    private static string OnePart(ModelTests.Builder b, string name, double at, string type = "")
+    internal static string OnePart(ModelTests.Builder b, string name, double at, string type = "")
     {
         string id = at == 0 ? Parts(b, 1, name) : b.Add("create", name, ("arrivals", "distribution", ""), ("interval", at, "s"));
         b.Editor.SetValue(id, CreateArrivals.Max, Value.Choice("1"));
@@ -413,7 +413,7 @@ internal static class AdvancedTransferTests
 
     // ---------------------------------------------------------------- conveyors
     /// A belt at 1 m/s in cells of 1 m, so each cell takes a second to pass.
-    private static string Belt(ModelTests.Builder b, string name, string segments, bool accumulating = false)
+    internal static string Belt(ModelTests.Builder b, string name, string segments, bool accumulating = false)
     {
         string id = b.Add(ElementTypes.Conveyor, name, (ConveyorBlocks.Speed, 1, ""), (ConveyorBlocks.CellSize, 1, ""));
         b.Editor.SetValue(id, ConveyorBlocks.Segments, Value.Choice(segments));
