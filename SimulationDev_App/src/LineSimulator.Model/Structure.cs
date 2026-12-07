@@ -20,7 +20,9 @@ public sealed class Structure
 
     public Structure(ModelDoc doc)
     {
-        IEnumerable<string?> Next(Element e) => e.To.Concat(e.ShownFields.Where(f => f.Kind == FieldKind.Reference)
+        // A reference left blank that may be blank, as a Resource's state set, leads nowhere.
+        IEnumerable<string?> Next(Element e) => e.To.Concat(e.ShownFields.Where(f => f.Kind == FieldKind.Reference
+                && !(f.MissingValue is { IsBlank: true } && e[f.Key].IsBlank))
             .Select(f => doc.Find(e[f.Key].Text)?.Id)).Concat(e.Cyclic ? e.MemberIds : []).Concat(ResourceFields.AdditionalIds(e))
             .Concat(TransferBlocks.NamedLocations(doc, e)).Concat(TransporterBlocks.NamedLocations(doc, e))
             .Concat(ConveyorBlocks.NamedLocations(doc, e));

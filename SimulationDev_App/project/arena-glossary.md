@@ -33,7 +33,7 @@ In the application:
 |---|---|---|
 | Entity | Entity.Type | An entity type is text, set by a Create, an Assign or a Batch. |
 | Queue | "Queue order" on each Process and Seize | First in first out, last in first out, or by a priority formula. Parts waiting for one resource at several elements share its queue, in priority order. |
-| Resource | Resource | Capacity is "How many". Based on Schedule is "Daily staffing shifts". A resource's failures are Failure elements. |
+| Resource | Resource | Capacity is "How many". Based on Schedule is "Daily staffing shifts". A resource's failures are Failure elements. StateSet Name is "State set". |
 | Schedule | On the element that uses it | Arrival rates by time of day on a Create, and staffing shifts on a Resource. |
 | Set | A set of resources on a Process | Its members are listed in order on the Process. Each member has one unit. |
 | Attribute, Variable | "Model names" in Run settings | One per line, such as `attribute Weight number` or `variable Count number = 0`. Text values are declared with `text`. Rows, or rows and columns, after the name make an array: `variable Demand(3) number = 10, 20, 30`, or `variable Rates(2, 3) number = 1, 2, 3; 4, 5, 6` with a semicolon after each row. One starting value can stand for all of them. Formulas read `Demand(2)` and `Rates(1, 3)`, counting from 1; a fraction is cut off. Each repeat starts again from the starting values, as Arena's Clear Option System does. |
@@ -48,7 +48,7 @@ In the application:
 | Remove | Remove | From a Hold's queue. |
 | Match | Match | Two to five queues, Any Entities or Based on Attribute. A formula gives each part's queue, where Arena has an entry point for each. |
 | Pickup, Dropoff | Pickup, Dropoff | |
-| Seize, Release | Seize, Release | Try Seize is the application's own: it takes the resource if it is free, and otherwise sends the part on by Unavailable at once. |
+| Seize, Release | Seize, Release | Try Seize is the application's own: it takes the resource if it is free, and otherwise sends the part on by Unavailable at once. Resource State, on a Seize or on a Process that takes a resource, is the state of the resource's set that it is in while the part holds it; blank is busy. |
 | Delay | Process, with "Work only, without a resource" | |
 | ReadWrite | ReadWrite | Reads CSV and text files. The File data module's settings, such as the End of File Action, are on the ReadWrite. To write files, use a Data collection. |
 | Failure | Failure | Time and Count failures, Uptime in this State only: Busy, and the Ignore, Wait and Preempt rules. |
@@ -59,6 +59,7 @@ In the application:
 | Arena data module | In the application | Notes |
 |---|---|---|
 | Storage | The storage named on a Store | A storage exists when a Store names it. |
+| StateSet | StateSet | Its states, one per line. AutoState is written after the name, such as `Waiting = Idle`, to name one of the states every resource has: Idle, Busy, Inactive or Failed. A Resource names the set it uses. STATE gives a state of its own, which a Seize or Process puts the resource in, as its place in the set, counting from 1; idle, busy, inactive and failed keep -1 to -4, under the set's names. A frequency of STATE lists the set's states in its order, then those it does not name. The resource stays in the state while any part holds it, until the last part to take it names another; it is idle again when all its units are free. |
 | Expression | `expression` in "Model names", in Run settings | Such as `expression Work = TRIA(5, 8, 12)`, or an array such as `expression TypeTime(3) = 10, EXPO(4), 5`, which formulas read as `TypeTime(2)`. An expression is worked out each time it is used, with the random numbers of the element that uses it: naming it gives the same run as writing its formula in place. An expression can use others, but not itself. It is a number or text, as its formula is. |
 
 ## Advanced Transfer
@@ -121,7 +122,7 @@ The results follow Arena's Category Overview: parts by entity type, queues, reso
 | Comparisons and logic | `==`, `<>`, `<`, `>`, `<=` and `>=`, with Arena's `.EQ.`, `.NE.`, `.LT.`, `.GT.`, `.LE.` and `.GE.`. `&&` and `.AND.`, `\|\|` and `.OR.`. |
 | Variables | TNOW, NREP, MREP, TFIN, J, and the resource states IDLE_RES, BUSY_RES, INACTIVE_RES and FAILED_RES. |
 | Entity attributes | Entity.SerialNumber, Entity.CreateTime, Entity.WaitTime, Entity.Type, Entity.Sequence, Entity.Jobstep and Entity.Station. |
-| Functions that name an element | NQ, NR, MR, NC, NE, NT, MT, NEC, NEA, LEC, TAVG, TNUM, DAVG and STATE, and NSTO, which names a storage. Arena's `NQ(Inspect.Queue)` also works, as `NQ(Inspect)`. |
+| Functions that name an element | NQ, NR, MR, NC, NE, NT, MT, NEC, NEA, LEC, TAVG, TNUM, DAVG and STATE, and NSTO, which names a storage. Arena's `NQ(Inspect.Queue)` also works, as `NQ(Inspect)`. STATE gives a state of the resource's state set as its place in the set. |
 
 The application adds IF(condition, then, else), COALESCE, ROUND, ROUNDUP, PICK and ResourceUtilization. It also has the part values PartNumber, LineEntry, ElapsedInLine, WaitingTime, WorkingTime and BlockedTime, Clock.Hour and Clock.Shift, and element values such as `Paint.Count` and `Staff.Busy`.
 
@@ -129,7 +130,7 @@ A formula with a name or function the application does not know is refused befor
 
 ## Not in the application yet
 
-- **Advanced Process:** the Advanced Set and StateSet data modules; storage sets, and storages named by an attribute or an expression.
+- **Advanced Process:** the Advanced Set data module; storage sets, and storages named by an attribute or an expression; a StateSet state tied to a failure, a resource's Initial State, and setting a state with an Assign.
 - **Advanced Transfer:** Enter and Leave; Start and Stop for conveyors; Allocate, Move, Halt and Activate; guided transporters, and units that start at different locations; Entity.CurrentStation and Entity.PlannedStation; station sets; and Activity Areas. Travel covers a timed move between elements in the meantime.
 - **Module options:**
   - Process: the Specific Member, Largest Remaining Capacity and Smallest Number Busy selection rules.
@@ -137,5 +138,5 @@ A formula with a name or function the application does not know is refused befor
   - Record: Entity Statistics, and Record into Set.
   - ReadWrite: Write to File, Excel and Access files, the keyboard and the screen.
   - Assign: Entity Picture.
-- **Data:** sets other than resource sets, costs, entity pictures, StateSets, and a variable's Clear Option and Report Statistics. A Statistic collects a variable's average over time.
+- **Data:** sets other than resource sets, costs, entity pictures, and a variable's Clear Option and Report Statistics. A Statistic collects a variable's average over time.
 - **Expressions:** the stream argument, and Arena's other variables and functions, such as EntitiesWIP, the conveyor variables ICS and CLA, and the module counters such as `Process 1.NumberIn`.

@@ -33,6 +33,9 @@ internal static class AdvancedProcessTests
         StoreAndUnstore();
         StorageProblems();
         AdjustVariable();
+        Check.Title("Advanced Process: StateSet");
+        StateSets();
+        StateSetProblems();
     }
 
     /// Parts every so many seconds, the first after one interval.
@@ -877,5 +880,115 @@ internal static class AdvancedProcessTests
             string? fix = Checker.Check(b.Editor.Doc).FirstOrDefault(p => p.Id == fill)?.Faults.FirstOrDefault(f => f.Field == VariableBlocks.Target)?.Fix;
             Check.That($"Adjusting {target} is refused", fix?.Contains(says) == true, fix ?? "accepted");
         }
+    }
+
+    private static void StateSets()
+    {
+        // A part every 100 s takes the machine for a 20 s setup and gives it back. Then the machine works on it for 30 s,
+        // as busy, and cleans it for 10 s.
+        var b = new ModelTests.Builder();
+        string machine = b.Add("resource", "Machine", ("count", 1, ""));
+        string set = b.Add("stateSet", "Machine states");
+        Check.That("A new StateSet asks for its states", Faulted(b.Editor.Doc, set, StateSetBlock.States, missing: true));
+        b.Editor.SetValue(set, StateSetBlock.States, Value.Choice("Waiting = Idle\nSetup\nRunning = busy\n\nCleaning"));
+        Check.That("A resource needs no state set", Checker.Check(b.Editor.Doc).All(p => p.Id != machine));
+        b.Editor.SetValue(machine, StateSetBlock.Set, Value.Choice(set));
+        string clean = b.Add("process", "Clean", ("resource", machine, ""), ("work", 10, "s"), ("workVaries", "same", ""),
+            (StateSetBlock.ResourceState, "cleaning", ""));
+        b.Line(Every(b, "Parts", 100), b.Add("seize", "Set up", ("resource", machine, ""), (StateSetBlock.ResourceState, "Setup", "")),
+            b.Add("process", "Setup time", (ProcessActions.Field, ProcessActions.Delay, ""), ("work", 20, "s"), ("workVaries", "same", "")),
+            b.Add("release", "Set", ("resource", machine, "")),
+            b.Add("process", "Run", ("resource", machine, ""), ("work", 30, "s"), ("workVaries", "same", "")),
+            clean, Output(b, "Out"));
+        b.Add("statistic", "States", (StatisticBlock.Kind, StatisticBlock.Frequency, ""), (StatisticBlock.Formula, "STATE(Machine)", ""));
+        b.Add("statistic", "Setting up", (StatisticBlock.Formula, "STATE(Machine) == 2", ""));
+        var doc = b.Doc(1, 0, 1);
+        Ready(doc, "A machine with a state set is ready");
+        Check.That("The canvas counts the states", StateSetBlock.Summary(doc.Find(set)!) == "4 states");
+        var reopened = ModelFile.Read(ModelFile.Write(doc));
+        Check.That("The set, the resource's set and the state named survive saving and opening",
+            reopened.Find(machine)!.Choice(StateSetBlock.Set) == set && reopened.Find(clean)!.Choice(StateSetBlock.ResourceState) == "cleaning"
+            && StateSetBlock.Parse(reopened.Find(set)!).Length == 4 && new Structure(reopened).Signature == new Structure(doc).Signature);
+        b.Editor.SetValue(set, StateSetBlock.States, Value.Choice("Waiting = Idle\nSetup\nCleaning\nRunning = busy"));
+        Check.That("The order of the states changes the results' signature", new Structure(b.Doc(1, 0, 1)).Signature != new Structure(doc).Signature);
+        b.Editor.SetValue(set, StateSetBlock.States, Value.Choice("Waiting = Idle\nSetup\nRunning = busy\n\nCleaning"));
+
+        // Waiting until the first part comes at 100 s, and for 40 s after each; 35 parts in the hour.
+        var sim = Hour(doc);
+        var held = sim.Statistics.Frequencies["States"].Values;
+        Check.That("STATE gives a state of the set its place in it: waiting 1,500 s in 36 stays; setup (2) 700 s, running 1,050 s and cleaning (4) 350 s, in 35 each",
+            held.Count == 4 && held[-1] == (1_500_000_000, 36) && held[2] == (700_000_000, 35) && held[-2] == (1_050_000_000, 35) && held[4] == (350_000_000, 35),
+            string.Join(", ", held.Select(v => $"{v.Key}: {v.Value.Time / 1e6} s in {v.Value.Stays}")));
+        Check.That("A Seize's state lasts until the part gives the resource back: STATE(Machine) == 2 for 700 s of the hour",
+            Math.Abs(sim.Statistics.LevelOf("Setting up")!.Mean - 700.0 / 3600) < 1e-12, $"{sim.Statistics.LevelOf("Setting up")!.Mean}");
+        var result = Experiment.Run(b.Doc(1, 0, 2));
+        var shares = result.Frequencies.Single(f => f.Name == "States").Values;
+        Check.That("The report names the states as the set does, in its order",
+            shares.Select(v => v.State).SequenceEqual(["Waiting", "Setup", "Running", "Cleaning"]) && shares.Select(v => v.Value).SequenceEqual([-1.0, 2, -2, 4])
+            && Math.Abs(shares[1].Share.Mean - 700.0 / 3600) < 1e-12 && shares[1].AverageSeconds == 20,
+            string.Join("; ", shares.Select(v => $"{v.State} {v.Value} {v.Share.Mean} {v.AverageSeconds}")));
+        b.Editor.SetValue(Editor.SettingsId, ElementTypes.StopWhen, Value.Choice("STATE(Machine) == 4"));
+        double cleaning = Hour(b.Doc(1, 0, 1)).Seconds;
+        Check.That("A stop condition can wait for a state: the first cleaning starts at 150 s", cleaning == 150, $"{cleaning} s");
+
+        // A set of two machines whose sets list Running in different places. Parts take them in turn.
+        b = new ModelTests.Builder();
+        string first = b.Add("resource", "First", ("count", 1, "")), second = b.Add("resource", "Second", ("count", 1, ""));
+        b.Editor.SetValue(first, StateSetBlock.Set, Value.Choice(b.Add("stateSet", "Older", (StateSetBlock.States, "Ready = idle\nWarm\nRunning", ""))));
+        b.Editor.SetValue(second, StateSetBlock.Set, Value.Choice(b.Add("stateSet", "Newer", (StateSetBlock.States, "Running\nWarm", ""))));
+        b.Line(Every(b, "Parts", 100), b.Add("process", "Work", ("resourceMode", "cyclic", ""), ("resourceMembers", $"{first}\n{second}", ""),
+            ("work", 50, "s"), ("workVaries", "same", ""), (StateSetBlock.ResourceState, "Running", "")), Output(b, "Out"));
+        b.Add("statistic", "First states", (StatisticBlock.Kind, StatisticBlock.Frequency, ""), (StatisticBlock.Formula, "STATE(First)", ""));
+        b.Add("statistic", "Second states", (StatisticBlock.Kind, StatisticBlock.Frequency, ""), (StatisticBlock.Formula, "STATE(Second)", ""));
+        doc = b.Doc(1, 0, 1);
+        Ready(doc, "A set of resources with state sets is ready");
+        sim = Hour(doc);
+        var older = sim.Statistics.Frequencies["First states"].Values;
+        var newer = sim.Statistics.Frequencies["Second states"].Values;
+        Check.That("Each member goes into the state by its place in its own set: Running is 3 for the first, 900 s, and 1 for the second, 850 s",
+            older.Count == 2 && older[3] == (900_000_000, 18) && newer.Count == 2 && newer[1] == (850_000_000, 17),
+            string.Join(", ", older.Concat(newer).Select(v => $"{v.Key}: {v.Value.Time / 1e6} s in {v.Value.Stays}")));
+        shares = Experiment.Run(b.Doc(1, 0, 2)).Frequencies.Single(f => f.Name == "Second states").Values;
+        Check.That("A state the set does not name keeps its own name, after the set's", shares.Select(v => v.State).SequenceEqual(["Running", "Idle"]),
+            string.Join(", ", shares.Select(v => v.State)));
+    }
+
+    private static void StateSetProblems()
+    {
+        var b = new ModelTests.Builder();
+        string machine = b.Add("resource", "Machine", ("count", 1, ""));
+        string set = b.Add("stateSet", "Machine states", (StateSetBlock.States, "Setup", ""));
+        string take = b.Add("seize", "Take", ("resource", machine, ""), (StateSetBlock.ResourceState, "Setup", ""));
+        b.Line(Every(b, "Parts", 100), take, b.Add("release", "Give back", ("resource", machine, "")), Output(b, "Out"));
+        string? Fix(string id, string field) => Checker.Check(b.Editor.Doc).FirstOrDefault(p => p.Id == id)?.Faults.FirstOrDefault(f => f.Field == field)?.Fix;
+        Check.That("A Seize can only name a state of the resource's set", Fix(take, StateSetBlock.ResourceState)
+            == "Machine has no state set. Choose one for it, or leave the state blank for Busy.", Fix(take, StateSetBlock.ResourceState) ?? "accepted");
+        b.Editor.SetValue(machine, StateSetBlock.Set, Value.Choice(set));
+        Ready(b.Doc(1, 0, 1), "With the set, it is ready");
+        b.Editor.SetValue(take, StateSetBlock.ResourceState, Value.Choice("Cleaning"));
+        Check.That("A state the set does not have is refused, and the set's states are listed",
+            Fix(take, StateSetBlock.ResourceState) == "Machine states has no state named Cleaning. Its states are Setup.", Fix(take, StateSetBlock.ResourceState) ?? "accepted");
+        b.Editor.SetValue(set, StateSetBlock.States, Value.Choice("Setup\nCleaning = Idle"));
+        Check.That("So is a name the set gives to idle, inactive or failed", Fix(take, StateSetBlock.ResourceState)?.StartsWith("Cleaning is the name in Machine states for Idle") == true,
+            Fix(take, StateSetBlock.ResourceState) ?? "accepted");
+        b.Editor.SetValue(set, StateSetBlock.States, Value.Choice("Setup\nCleaning = Busy"));
+        Ready(b.Doc(1, 0, 1), "The set's name for Busy can be named, and means busy");
+        Check.That("Its place is 0, for busy", StateSetBlock.Place(b.Editor.Doc, b.Editor.Doc.Find(take)!, machine) == 0);
+
+        (string States, string Says)[] sets = [
+            ("Setup\n= Busy", "Line 2, = Busy: Enter the state's name before =."),
+            ("Setup\nWaiting = Asleep", "Line 2, Waiting = Asleep: After =, write Idle, Busy, Inactive or Failed."),
+            ("Waiting = Idle\nResting = idle", "Line 2, Resting = idle: Waiting already names Idle. Give it one name."),
+            ("Setup\nFailed", "Line 2, Failed: Failed is already one of the states of every resource. Give this one another name."),
+            ("Setup\n\nsetup", "Line 3, setup: Another state has this name. Give each its own.")];
+        foreach (var (states, says) in sets)
+        {
+            b.Editor.SetValue(set, StateSetBlock.States, Value.Choice(states));
+            Check.That($"The set {states.Replace("\n", "; ")} is refused", Fix(set, StateSetBlock.States) == says, Fix(set, StateSetBlock.States) ?? "accepted");
+        }
+        b.Editor.SetValue(set, StateSetBlock.States, Value.Choice("Setup"));
+        b.Editor.Remove(set);
+        Check.That("Removing the set leaves the resource without one", b.Editor.Doc.Find(machine)![StateSetBlock.Set].IsBlank
+            && Fix(take, StateSetBlock.ResourceState)?.StartsWith("Machine has no state set") == true);
     }
 }

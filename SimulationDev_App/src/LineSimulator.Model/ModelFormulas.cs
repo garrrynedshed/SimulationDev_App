@@ -99,9 +99,11 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
             case "NQ": throw new FormatException($"NQ({target}): '{element.DisplayName}' has no queue. Use a Process, Seize, Hold, Match, Request, Access, Buffer or Batch.");
             case "NR" or "MR" when element.Type == ElementTypes.Resource:
                 return function == "NR" ? new(false, _ => (double)Pool().Busy) : new(false, _ => (double)Pool().StaffedCapacity);
-            // Arena's resource states, to compare with IDLE_RES, BUSY_RES, INACTIVE_RES and FAILED_RES.
+            // Arena's resource states, to compare with IDLE_RES, BUSY_RES, INACTIVE_RES and FAILED_RES, or a state of the
+            // resource's state set that a part put it in, by its place in the set.
             case "STATE" when element.Type == ElementTypes.Resource:
-                return new(false, _ => Pool() is { IsDown: true } ? FailedState : Pool().StaffedCapacity == 0 ? -3d : Pool().Busy > 0 ? -2d : -1d);
+                return new(false, _ => Pool() is { IsDown: true } ? FailedState : Pool().StaffedCapacity == 0 ? -3d : Pool().Busy == 0 ? -1d
+                    : Pool().InUseState > 0 ? Pool().InUseState : -2d);
             default: throw new FormatException($"{function}({target}): '{element.DisplayName}' is not a Resource.");
         }
     }

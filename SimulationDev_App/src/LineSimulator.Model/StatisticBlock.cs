@@ -19,7 +19,7 @@ public static class StatisticBlock
                 new(OverTime, "Its average over time", "Arena's time-persistent statistic, with its smallest and largest values, such as NQ(Paint) + NQ(Dry). DAVG reads the average so far."),
                 new(AtEnd, "Its value at the end of each repeat", "Arena's output statistic, such as NC(Done) / (TNOW / 3600)."),
                 new(Frequency, "The share of the time at each of its values", "Arena's frequency statistic, for states and counts, such as STATE(Machine) "
-                    + "or NQ(Paint). The values of STATE are named as the resource's states: idle, busy, inactive and failed.")],
+                    + "or NQ(Paint). The values of STATE are named as the resource's states: idle, busy, inactive and failed, and those of its state set.")],
                 Arena = "Type: Time-Persistent, Output or Frequency. Record makes Arena's Counter and Tally statistics." },
             new(Formula, "Formula", FieldKind.Script) { Arena = "Expression" }]
     };
@@ -30,11 +30,15 @@ public static class StatisticBlock
 
     public static string Summary(Element e) => e.Choice(Kind) switch { AtEnd => "At the end", Frequency => "Frequency", _ => "Over time" };
 
-    private static readonly Regex OneState = new(@"^\s*STATE\s*\([^()]+\)\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex OneState = new(@"^\s*STATE\s*\(\s*([^()]+?)\s*\)\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     /// A frequency of one resource's state, whose values are named as Arena names the states.
     public static bool ReadsState(Element e) => e.Choice(Kind) == Frequency && OneState.IsMatch(e.Choice(Formula));
-    /// Arena's names for the values of STATE.
-    public static string? StateName(double value) => value switch { -1 => "Idle", -2 => "Busy", -3 => "Inactive", -4 => "Failed", _ => null };
+    /// The names of the values of a frequency of STATE, in the order a report lists them.
+    public static IReadOnlyList<(double Value, string Name)> StateNames(ModelDoc doc, Element statistic)
+    {
+        string name = OneState.Match(statistic.Choice(Formula)).Groups[1].Value;
+        return StateSetBlock.Names(doc, doc.Find(name) ?? doc.Elements.FirstOrDefault(e => e.Name.Trim().Equals(name, StringComparison.OrdinalIgnoreCase)));
+    }
 
     internal static void Check(ModelDoc doc, Element e, ModelFormulas? formulas, List<Fault> faults)
     {

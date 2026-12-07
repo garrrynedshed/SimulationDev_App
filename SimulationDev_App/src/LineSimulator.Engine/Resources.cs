@@ -20,6 +20,9 @@ public sealed class Resource
     public double MeanStaffedCapacity => staffed?.Mean ?? Capacity;
     public long Seizures { get; private set; }
     public TimeAverage InUse { get; }
+    /// Arena's state from a state set that the resource is in while parts hold it, such as Setup: the state's place in
+    /// the set, counting from 1, as the last part to take units named it. 0 while it is idle, or busy without a state.
+    public int InUseState { get; private set; }
     private HourlyResourceUsage? hourly;
     public HourlyResourceUsage MeasureByClockHour(int clockStartMinute) =>
         hourly ??= new HourlyResourceUsage(clockStartMinute);
@@ -99,11 +102,13 @@ public sealed class Resource
         failed?.Add(0);
     }
 
-    internal void Seize(int units)
+    /// <param name="state">The state from the resource's set that it goes into, by its place in the set; 0 for busy.</param>
+    internal void Seize(int units, int state = 0)
     {
         SampleHour();
         bool wasFree = Busy == 0;
         Busy += units;
+        InUseState = state;
         InUse.Add(units);
         if (Simulation.Measuring || Simulation.Warmup == 0) Seizures += units;
         if (wasFree && failures != null) foreach (var failure in failures) failure.BusyChanged();
@@ -114,6 +119,7 @@ public sealed class Resource
     {
         SampleHour();
         Busy -= units;
+        if (Busy == 0) InUseState = 0;
         InUse.Add(-units);
         if (failures == null) return;
         if (Busy == 0) foreach (var failure in failures) failure.BusyChanged();
@@ -121,9 +127,11 @@ public sealed class Resource
     }
 }
 
-public sealed record ResourceDemand(Resource Resource, int Units = 1)
+/// <param name="State">The state from the resource's set that it goes into while the units are held, by its place in the
+/// set, counting from 1: Arena's Resource State. 0 for busy.</param>
+public sealed record ResourceDemand(Resource Resource, int Units = 1, int State = 0)
 {
-    internal bool ValidFor(Simulation sim) => Resource.Simulation == sim && Units > 0 && Units <= Resource.Capacity;
+    internal bool ValidFor(Simulation sim) => Resource.Simulation == sim && Units > 0 && Units <= Resource.Capacity && State >= 0;
 }
 
 /// <param name="lastInFirstOut">Among requests of equal priority, this one goes ahead of those made before it.</param>
@@ -282,7 +290,7 @@ internal sealed class ResourceScheduler
     private void Grant(ResourceRequest request, ResourceDemand[] demands)
     {
         request.Allocation = demands;
-        foreach (var demand in demands) demand.Resource.Seize(demand.Units);
+        foreach (var demand in demands) demand.Resource.Seize(demand.Units, demand.State);
         if (request.Interruptible) interruptible.Add(request);
         if (request.Suspended != null) stoppable.Add(request);
         request.Granted(request);
@@ -310,9 +318,11 @@ public enum SetRule
 
 /// <param name="Keep">Arena's Seize Delay: the part keeps the units when it leaves, until a Release gives them back.</param>
 /// <param name="LastInFirstOut">Among parts of equal priority, the one that came last goes first.</param>
+/// <param name="State">The state from its set that each resource the Process can take goes into while a part works on it,
+/// by its place in the set; 0, or null for all, for busy.</param>
 public sealed record ProcessOptions(int Units = 1, IReadOnlyList<ResourceDemand>? Additional = null, Func<Part,double>? Priority = null,
     bool CanInterrupt = false, bool Interruptible = false, Action<Part>? FirstStart = null, bool Keep = false, bool LastInFirstOut = false,
-    SetRule Rule = SetRule.Cyclic, TimeAllocation Allocation = TimeAllocation.ValueAdded);
+    SetRule Rule = SetRule.Cyclic, TimeAllocation Allocation = TimeAllocation.ValueAdded, Func<Resource, int>? State = null);
 
 /// A timed activity acquires its resource requirements together, and releases them on departure.
 public sealed class Process : Element
@@ -353,7 +363,8 @@ public sealed class Process : Element
             throw new ArgumentException("A resource request needs available capacity; cyclic sets need distinct single-unit resources.");
         if (additional.Any(d => !d.ValidFor(sim) || members.Contains(d.Resource)) || additional.Select(d => d.Resource).Distinct().Count() != additional.Count)
             throw new ArgumentException("Additional resources must be distinct and have room for all requested units.");
-        demands = this.members.Select(r => new[] { new ResourceDemand(r, options.Units) }.Concat(additional).ToArray()).ToArray();
+        demands = this.members.Select(r => new[] { new ResourceDemand(r, options.Units, options.State?.Invoke(r) ?? 0) }.Concat(additional).ToArray()).ToArray();
+        if (demands.Any(d => d[0].State < 0)) throw new ArgumentException("A resource's state is its place in its state set, counting from 1, or 0 for busy.");
         (this.time, this.formulaTime, this.options, rng) = (time, formulaTime, options, sim.Stream(key));
         if (options.Rule == SetRule.Random) setRng = sim.Stream(key + "/set");
     }
@@ -595,7 +606,7 @@ public sealed class TrySeize : Element
         bool assigned = demand.Resource.Available >= demand.Units;
         if (assigned)
         {
-            demand.Resource.Seize(demand.Units);
+            demand.Resource.Seize(demand.Units, demand.State);
             part.Reserve(demand);
         }
         ready.Enqueue((part,assigned ? 0 : 1));

@@ -87,6 +87,8 @@ public static class Checker
             if (AdvancedBlocks.Uses(e)) AdvancedBlocks.Check(e, formulas, faults);
             if (e.Type == ElementTypes.Statistic) StatisticBlock.Check(doc, e, formulas, faults);
             if (e.Type == ElementTypes.Failure) FailureBlock.Check(e, formulas, faults);
+            if (e.Type == ElementTypes.StateSet) StateSetBlock.Check(e, faults);
+            if (e.Type is ElementTypes.Seize or ElementTypes.Process) StateSetBlock.CheckState(doc, e, faults);
             if (e.Type == ElementTypes.ReadWrite) ReadWriteBlock.Check(e, formulas, csvDirectory, faults);
             if (TransferBlocks.Uses(e)) TransferBlocks.Check(doc, e, formulas, faults);
             if (TransporterBlocks.Uses(e)) TransporterBlocks.Check(doc, e, formulas, faults);
@@ -218,6 +220,8 @@ public static class Checker
         if (f.Kind == FieldKind.Choice) return f.Options.Any(o => o.Code == v.Text) ? null : new(f.Key, $"Choose \"{label}\".", true);
         if (f.Kind == FieldKind.Reference)
         {
+            // A reference that is blank when missing can stay blank, as a Resource's state set.
+            if (v.IsBlank && f.MissingValue is { IsBlank: true }) return null;
             string name = ElementTypes.Get(f.ReferenceTo).Name;
             return doc.Find(v.Text)?.Type == f.ReferenceTo ? null
                 : new(f.Key, doc.Elements.Any(e => e.Type == f.ReferenceTo) ? $"Choose a {name}." : $"Add a {name} to the canvas, then choose it here.", true);

@@ -227,7 +227,8 @@ public sealed class PropertiesPanel : ScrollViewer
         if (f.Kind is FieldKind.Choice or FieldKind.Reference)
         {
             Choice[] choices = f.Kind == FieldKind.Choice ? [.. f.Options.Select(o => new Choice(o.Code, o.Label))]
-                : [new("", "Choose"), .. workspace.Doc.Elements.Where(e => e.Type == f.ReferenceTo).Select(e => new Choice(e.Id, e.DisplayName))];
+                : [new("", f.MissingValue is { IsBlank: true } ? "None" : "Choose"),
+                    .. workspace.Doc.Elements.Where(e => e.Type == f.ReferenceTo).Select(e => new Choice(e.Id, e.DisplayName))];
             AddInput(panel, f.Key, f.Label, Combo(choices, value.Text, c => workspace.Editor.SetValue(id, f.Key, Value.Choice(c))), tip: ArenaTip(f));
             if (f.Options.FirstOrDefault(o => o.Code == value.Text)?.Hint is { } hint) panel.Children.Add(Ui.Say(hint, 12, Ui.Muted));
             return;
@@ -244,7 +245,7 @@ public sealed class PropertiesPanel : ScrollViewer
                 or ElementTypes.StopWhen) && !AdvancedBlocks.OneLineFields.Contains(f.Key) && f.Key != StatisticBlock.Formula
                 && !FailureBlock.FormulaFields.Contains(f.Key) && f.Key != ReadWriteBlock.File && !TransferBlocks.OneLineFields.Contains(f.Key)
                 && !TransporterBlocks.OneLineFields.Contains(f.Key) && !ConveyorBlocks.OneLineFields.Contains(f.Key)
-                && !VariableBlocks.OneLineFields.Contains(f.Key);
+                && !VariableBlocks.OneLineFields.Contains(f.Key) && !StateSetBlock.OneLineFields.Contains(f.Key);
             script.MinHeight = script.AcceptsReturn ? 80 : 28;
             script.TextWrapping = TextWrapping.Wrap;
             AddInput(panel,f.Key,arrivalDistribution ? "Interarrival distribution (s)" : arrivalFormula ? "Time between arrivals, formula (s)"

@@ -44,7 +44,8 @@ public static class Experiment
         if (hourly != null)
             foreach (var resource in resources.Values)
                 hourly.Resources.Add(resource.Key, resource.MeasureByClockHour(clockStart));
-        foreach (var element in structure.InOrder.Where(e => e.Type is not (T.Resource or T.Statistic or T.Failure or T.Sequence or T.Transporter or T.Conveyor)))
+        foreach (var element in structure.InOrder.Where(e => e.Type is not (T.Resource or T.Statistic or T.Failure or T.Sequence or T.Transporter or T.Conveyor
+                     or T.StateSet)))
         {
             var e = SavedDistributions.EffectiveElement(doc, element);
             string key = structure.KeyOf(e.Id);
@@ -69,7 +70,7 @@ public static class Experiment
                 ProcessActions.Of(e) == ProcessActions.SeizeDelay, LastInFirstOut(), e.Choice(ProcessActions.SetRule) switch
                 {
                     ProcessActions.Preferred => SetRule.Preferred, ProcessActions.Random => SetRule.Random, _ => SetRule.Cyclic
-                }, TimeAllocations.Of(e));
+                }, TimeAllocations.Of(e), StateSetBlock.Places(doc, e, resources));
             CreateOptions CreateUse() => new(e.Choice(CreateArrivals.EntityType).Trim(),
                 e.Choice("arrivals") == T.Always ? null : formulas.PerArrival(e, key), formulas.MaxArrivals(e, key));
             nodes[e.Id] = e.Type switch
@@ -97,7 +98,8 @@ public static class Experiment
                     [new(resources[e["resource"].Text], ResourceFields.Units(e)), .. Additional()], TimeAllocations.Of(e)),
                 T.Process when e.Cyclic => new Process(sim,key,e.MemberIds.Select(id => resources[id]).ToArray(),Time("work","workVaries"),FormulaTime("work"),ProcessUse()),
                 T.Process => new Process(sim, key, resources[e["resource"].Text], Time("work", "workVaries"),FormulaTime("work"),ProcessUse()),
-                T.Seize => new Seize(sim,key,new(resources[e.Choice("resource")],ResourceFields.Units(e)),Priority(),LastInFirstOut()),
+                T.Seize => new Seize(sim,key,new(resources[e.Choice("resource")],ResourceFields.Units(e),StateSetBlock.Place(doc,e,e.Choice("resource"))),
+                    Priority(),LastInFirstOut()),
                 T.TrySeize => new TrySeize(sim,key,new(resources[e.Choice("resource")],ResourceFields.Units(e))),
                 T.Release => new Release(sim,key,new(resources[e.Choice("resource")],ResourceFields.Units(e))),
                 T.Decide when e.Choice("decideMode") == "formula" => new FormulaDecide(sim, key, formulas.Numeric(e,key,"condition")),
@@ -315,17 +317,19 @@ public static class Experiment
     [
         .. runs[0].Frequencies.Keys.Order(StringComparer.OrdinalIgnoreCase).Select(name =>
         {
-            bool states = doc.Elements.Any(e => e.Type == T.Statistic && StatisticBlock.NameOf(e).Equals(name, StringComparison.OrdinalIgnoreCase)
+            var statistic = doc.Elements.FirstOrDefault(e => e.Type == T.Statistic && StatisticBlock.NameOf(e).Equals(name, StringComparison.OrdinalIgnoreCase)
                 && StatisticBlock.ReadsState(e));
             var values = runs.SelectMany(r => r.Frequencies[name].Keys).Distinct().Order().ToList();
-            // Arena's order of states: idle, busy, inactive, failed, which STATE gives as -1 to -4.
-            if (states) values.Reverse();
+            // A resource's states: those of its state set in the set's order, then Arena's: idle, busy, inactive, failed.
+            var states = statistic == null ? null : StatisticBlock.StateNames(doc, statistic);
+            if (states != null) values = [.. states.Select(s => s.Value).Where(values.Contains), .. values.Where(v => !states.Any(s => s.Value == v))];
+            var names = states?.ToDictionary(s => s.Value, s => s.Name);
             (long Time, long Stays) At(Detail r, double value) => r.Frequencies[name].GetValueOrDefault(value);
             return new FrequencyStatistic(name, [.. values.Select(v =>
             {
                 var shares = runs.Select(r => (double)At(r, v).Time / r.Frequencies[name].Values.Sum(x => x.Time)).ToList();
                 var stays = runs.Select(r => (double)At(r, v).Stays).ToList();
-                return new FrequencyValue(v, states ? StatisticBlock.StateName(v) : null, Estimate.Of(shares), Estimate.Of(stays),
+                return new FrequencyValue(v, names?.GetValueOrDefault(v), Estimate.Of(shares), Estimate.Of(stays),
                     runs.Sum(r => At(r, v).Time) / 1e6 / stays.Sum());
             })]);
         })

@@ -46,7 +46,7 @@ public static class ElementTypes
         Location = "location", Route = "route", PickStation = "pickStation", Sequence = "sequence",
         Transporter = "transporter", Request = "request", Transport = "transport", Free = "free",
         Conveyor = "conveyor", Access = "access", Convey = "convey", Exit = "exit",
-        Store = "store", Unstore = "unstore", AdjustVariable = "adjustVariable";
+        Store = "store", Unstore = "unstore", AdjustVariable = "adjustVariable", StateSet = "stateSet";
     public const string Same = "same", Random = "random", Always = "always", Output = "output", Scrap = "scrap", Neither = "neither";
 
     public static readonly IReadOnlyDictionary<string, double> SecondsPerUnit =
@@ -138,6 +138,7 @@ public static class ElementTypes
                 ResourceUnits(e => !e.Cyclic && ProcessActions.UsesResource(e)),
                 new("additionalResources", "Additional resources (one ID or ID:units per line)", FieldKind.Script)
                     { MissingValue = Value.Blank, Shown = ProcessActions.UsesResource, Arena = "More rows under Resources" },
+                StateSetBlock.StateChoice(ProcessActions.Seizes),
                 Priority() with { Shown = ProcessActions.Seizes },
                 Ranking(),
                 new("preemption", "When this request is blocked", FieldKind.Choice)
@@ -155,7 +156,7 @@ public static class ElementTypes
         new(Seize, "Seize", "Flow", "Reserves units of a resource until this part reaches its Release block.",
             "M3 10h6m4 0h4M7 6l4 4-4 4M12 6h4v8h-4")
         {
-            Exits = [""], Fields = [ResourceChoice("Reserve"), ResourceUnits(), Priority(), Ranking()]
+            Exits = [""], Fields = [ResourceChoice("Reserve"), ResourceUnits(), StateSetBlock.StateChoice(_ => true), Priority(), Ranking()]
         },
         new(TrySeize, "Try Seize", "Flow", "If the resource is free, reserves it and takes Yes. If it is busy, takes No immediately.",
             "M3 10h6l7-5M8 10l7 5M12 4.5l3.5.3-.8 3.4M12 15.5l3.5-.3-.8-3.4")
@@ -267,9 +268,11 @@ public static class ElementTypes
             IsShared = true,
             Fields = [
                 new("count", "How many", FieldKind.Whole, "units") { Arena = "Capacity" },
-                new("staffingSchedule", "Daily staffing shifts", FieldKind.Script) { MissingValue = Value.Blank, Arena = "Type: Based on Schedule, with a Schedule data module" }]
+                new("staffingSchedule", "Daily staffing shifts", FieldKind.Script) { MissingValue = Value.Blank, Arena = "Type: Based on Schedule, with a Schedule data module" },
+                StateSetBlock.SetChoice()]
         },
         FailureBlock.Type,
+        StateSetBlock.Type,
         new(Station, "Station", "Production", "A machine that works on one part at a time. It stops when the next element is full.",
             "M2 17.5h16M4.5 17V7h11v10M8 7V3h4v4M8 11.5h4")
         {
