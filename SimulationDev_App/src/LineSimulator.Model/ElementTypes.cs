@@ -38,7 +38,7 @@ public static class ElementTypes
         Assign = "assign", Travel = "travel", Station = "station", Buffer = "buffer", Breakdown = "breakdown", Changeover = "changeover",
         Seize = "seize", TrySeize = "trySeize", Release = "release", ShiftClock = "shiftClock", Record = "record",
         Batch = "batch", Separate = "separate", Hold = "hold", Signal = "signal", Search = "search", Remove = "remove",
-        Match = "match", Pickup = "pickup", Dropoff = "dropoff", Statistic = "statistic", Failure = "failure";
+        Match = "match", Pickup = "pickup", Dropoff = "dropoff", Statistic = "statistic", Failure = "failure", ReadWrite = "readWrite";
     public const string Same = "same", Random = "random", Always = "always", Output = "output", Scrap = "scrap", Neither = "neither";
 
     public static readonly IReadOnlyDictionary<string, double> SecondsPerUnit =
@@ -223,6 +223,7 @@ public static class ElementTypes
         },
         .. AdvancedBlocks.Types,
         CollectionBlock.Type,
+        ReadWriteBlock.Type,
         new(Dispose, "Dispose", "Flow", "Where parts leave the model.", "M17 4v12M3 10h10M9 6l4 4-4 4")
         {
             Fields = [new("countAs", "Count these parts as", FieldKind.Choice) { Options = [new(Output, "Output"), new(Scrap, "Scrap"), new(Neither, "Neither")] }]
@@ -284,6 +285,7 @@ public static class ElementTypes
     /// The exits an element has now. Most types have fixed exits; an N-way Decide has one per branch, then Else, and a
     /// Match one per queue.
     public static string[] ExitsOf(Element e) => DecideBranches.IsNWay(e) ? DecideBranches.Labels(e) : e.Type == Match ? AdvancedBlocks.MatchExits(e)
+        : e.Type == ReadWrite ? ReadWriteBlock.Exits(e)
         : e.Type == Separate && e.Choice("separateType") == "split" ? [""] : Get(e.Type).Exits;
     /// True for elements that stand on the canvas by themselves.
     public static bool Exists(string key) => byKey.TryGetValue(key, out var t) && !t.IsAttachment;

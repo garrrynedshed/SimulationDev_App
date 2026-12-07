@@ -22,10 +22,12 @@ public static class Experiment
     private sealed record Case(double[] Output, Change? Change);
 
     // ---------------------------------------------------------------- building
-    public static Simulation Build(ModelDoc doc, int replication, ISimulationListener? listener = null, CancellationToken stop = default) =>
-        Build(doc, new Structure(doc), null, replication, listener, stop);
+    /// <param name="fileDirectory">Where relative files that the model reads are found: the model's folder. Null: the current folder.</param>
+    public static Simulation Build(ModelDoc doc, int replication, ISimulationListener? listener = null, CancellationToken stop = default, string? fileDirectory = null) =>
+        Build(doc, new Structure(doc), null, replication, listener, stop, fileDirectory: fileDirectory);
 
-    private static Simulation Build(ModelDoc doc, Structure structure, Change? change, int replication, ISimulationListener? listener, CancellationToken stop, CollectionRepeat? recording = null, HourlyObservations? hourly = null)
+    private static Simulation Build(ModelDoc doc, Structure structure, Change? change, int replication, ISimulationListener? listener, CancellationToken stop,
+        CollectionRepeat? recording = null, HourlyObservations? hourly = null, string? fileDirectory = null)
     {
         var sim = new Simulation(doc.Seed, replication, listener, stop);
         var formulas = new ModelFormulas(doc,sim,structure);
@@ -107,6 +109,7 @@ public static class Experiment
                 T.Match => AdvancedBlocks.Match(sim, e, key, formulas),
                 T.Pickup => AdvancedBlocks.Pickup(sim, e, key, formulas, structure),
                 T.Dropoff => AdvancedBlocks.Dropoff(sim, e, key, formulas),
+                T.ReadWrite => ReadWriteBlock.Build(sim, e, key, formulas, fileDirectory ?? Environment.CurrentDirectory),
                 T.Dispose => new Dispose(sim, key),
                 T.Travel => new Travel(sim, key, e.Seconds("travelTime")),
                 T.Buffer => new PartBuffer(sim, key, (int)e.Number("holds")),
@@ -224,7 +227,7 @@ public static class Experiment
                 {
                     using var recording = changes[c] == null && csvStaging != null ? new CollectionRepeat(csvStaging, csvErrors) : null;
                     var observation = changes[c] == null ? hourly[r] = new HourlyObservations() : null;
-                    var sim = Build(doc, structure, changes[c], r, null, stop, recording, observation);
+                    var sim = Build(doc, structure, changes[c], r, null, stop, recording, observation, csvDirectory);
                     if (changes[c] == null && r == 0)
                         animationTrace = sim.RunWithAnimationTrace(warmup * 3600, hours * 3600);
                     else
@@ -426,6 +429,9 @@ public static class Experiment
         public double WarmupSeconds => warmupSeconds;
     }
 
+    private static readonly System.Text.RegularExpressions.Regex EngineKey = new(@"\b[a-z][A-Za-z]* [0-9]+\b",
+        System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
     private static RunProblem Explain(Exception problem, Structure s, Change? change, int replication)
     {
         string Name(string key) => s.ByKey(key)!.DisplayName;
@@ -433,7 +439,9 @@ public static class Experiment
         string Testing() => change == null ? "" : $", while testing a change at {(change.Key == Arrivals ? "the arrivals" : Name(change.Key))}";
         string When(double seconds) => $"after {Show(seconds)} of simulated time, in repeat {replication + 1}" + Testing();
 
-        if (problem is FormatException) return new("Formula error", $"{problem.Message} (repeat {replication+1})", []);
+        // The engine names elements by their keys, such as "resource 1": the model's names are shown instead.
+        if (problem is FormatException)
+            return new("Formula error", $"{EngineKey.Replace(problem.Message, m => s.ByKey(m.Value)?.DisplayName ?? m.Value)} (repeat {replication+1})", []);
         if (problem is NothingMeasuredException nothing)
         {
             string when = (nothing.Seconds == 0 ? $"at the start of repeat {replication + 1}{Testing()}" : When(nothing.Seconds))

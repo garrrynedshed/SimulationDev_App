@@ -330,10 +330,11 @@ internal sealed partial class AnimationWorkspace : UserControl, IDisposable
             RefreshEditingAvailability();
             status.Text = "Recording repeat 1…";
             var doc = workspace.Doc;
+            string directory = workspace.CsvDirectory;
             try
             {
                 var recording = workspace.ResultIsCurrent ? workspace.Finished?.Result.AnimationTrace : null;
-                recording ??= await Task.Run(() => AnimationPreview.Capture(doc,request.Token));
+                recording ??= await Task.Run(() => AnimationPreview.Capture(doc,request.Token,directory));
                 if (request.IsCancellationRequested || disposed) return;
                 trace = recording;
                 structure = new Structure(doc);

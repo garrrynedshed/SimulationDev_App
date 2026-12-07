@@ -182,6 +182,23 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
         }
         throw new FormatException($"Unknown value '{name}'.");
     }
+    /// Arena's ReadWrite: sets an attribute, a variable or Entity.Type to a value read from a file. The value is read as
+    /// a number in the given culture, unless the name is declared as text.
+    public Action<Part, string> Setter(string name, IFormatProvider culture)
+    {
+        string target = name.Trim().ToUpperInvariant();
+        if (target == "ENTITY.TYPE") return (p, value) => p.EntityType = value;
+        if (!names.TryGetValue(target, out var d))
+            throw new FormatException($"Unknown name '{name.Trim()}'. Declare it in the run settings as an attribute or a variable, or use Entity.Type.");
+        return (p, text) =>
+        {
+            object value = d.Text ? text : double.TryParse(text, NumberStyles.Float, culture, out double n) && double.IsFinite(n) ? n
+                : throw new FormatException($"'{text}' is not a number, which {name.Trim()} needs.");
+            if (d.Variable) sim.Variables[target] = value;
+            else p.SetAttribute(target, value);
+        };
+    }
+
     public Action<Part> Assign(Element element, string key)
     {
         var rng = sim.Stream(key);

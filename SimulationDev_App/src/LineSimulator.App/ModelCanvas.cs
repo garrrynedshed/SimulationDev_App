@@ -404,6 +404,7 @@ public sealed class ModelCanvas : FrameworkElement
             _ when AdvancedBlocks.Uses(e) => AdvancedBlocks.Summary(e),
             ElementTypes.Statistic => StatisticBlock.Summary(e),
             ElementTypes.Failure => FailureBlock.Summary(e),
+            ElementTypes.ReadWrite => ReadWriteBlock.Summary(e),
             ElementTypes.Record => e.Choice("recordType") switch { "count" => "Count", "interval" => "Time interval", "between" => "Time between", _ => "Expression" },
             _ => Show("holds", "parts")
         };

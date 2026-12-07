@@ -1,3 +1,4 @@
+using System.Globalization;
 using LineSimulator.Engine;
 using LineSimulator.Model;
 
@@ -24,6 +25,8 @@ internal static class AdvancedProcessTests
         Check.Title("Advanced Process: Failure");
         Failures();
         FailuresWhileBusyAndByUses();
+        Check.Title("Advanced Process: ReadWrite");
+        ReadWrite();
     }
 
     /// Parts every so many seconds, the first after one interval.
@@ -491,7 +494,8 @@ internal static class AdvancedProcessTests
         b.Editor.SetValue(failure, FailureBlock.UpTime, Value.Choice("0"));
         b.Editor.SetValue(failure, FailureBlock.DownTime, Value.Choice("0"));
         var problem = Check.Throws<RunProblemException>(() => Experiment.Run(b.Doc(1, 0, 1)));
-        Check.That("An up time and a down time of 0 stop the run, and say why", problem?.Problem.Text.Contains("again and again") == true, problem?.Message ?? "no problem");
+        Check.That("An up time and a down time of 0 stop the run, and say why, naming the resource", problem?.Problem.Text.Contains("again and again") == true
+            && problem.Problem.Text.StartsWith("Machine: ", StringComparison.Ordinal), problem?.Message ?? "no problem");
         b.Editor.SetValue(failure, FailureBlock.DownTime, Value.Choice("-1"));
         problem = Check.Throws<RunProblemException>(() => Experiment.Run(b.Doc(1, 0, 1)));
         Check.That("So does a negative down time", problem?.Problem.Text.Contains("cannot be negative") == true, problem?.Message ?? "no problem");
@@ -531,5 +535,150 @@ internal static class AdvancedProcessTests
         b.Editor.SetValue(failure, FailureBlock.Uses, Value.Choice("0"));
         var problem = Check.Throws<RunProblemException>(() => Experiment.Run(b.Doc(1, 0, 1)));
         Check.That("Fewer than 1 use stops the run, and says why", problem?.Problem.Text.Contains("1 or more") == true, problem?.Message ?? "no problem");
+    }
+
+    private static void ReadWrite()
+    {
+        // Ten orders, a minute apart, each read the next line of a file: a size into an attribute, a lot into a variable and
+        // a kind into Entity.Type. The file has headings, Windows line ends, a comma, a line break and doubled quotes in
+        // quoted values, and an empty line at the end.
+        var folder = Directory.CreateTempSubdirectory("read-write-test-");
+        try
+        {
+            string path = Path.Combine(folder.FullName, "orders.csv");
+            const string Orders = "Size,Lot,Kind\r\n2,\"A, first\",Small\r\n5,\"B\r\non two lines\",Large\r\n3.5,\"C \"\"quoted\"\", with a comma\",Small\r\n\r\n";
+            File.WriteAllText(path, Orders);
+            const string LastLot = "C \"quoted\", with a comma";
+            var b = new ModelTests.Builder();
+            b.Editor.SetValue(Editor.SettingsId, "declarations", Value.Choice("attribute Size number\nvariable Lot text = \"none\""));
+            string orders = Every(b, "Orders", 60);
+            b.Editor.SetValue(orders, CreateArrivals.Max, Value.Choice("10"));
+            string read = b.Add("readWrite", "Read order");
+            var fresh = b.Editor.Doc.Find(read)!;
+            Check.That("A new ReadWrite asks for the file and the names, skips a line of headings, and sends parts out by File ended at the end",
+                Faulted(b.Editor.Doc, read, ReadWriteBlock.File, missing: true) && Faulted(b.Editor.Doc, read, ReadWriteBlock.Into, missing: true)
+                && fresh.Choice(ReadWriteBlock.Headings) == "yes" && fresh.ExitLabels.SequenceEqual(["Read", "File ended"]));
+            b.Editor.SetValue(read, ReadWriteBlock.File, Value.Choice(path));
+            b.Editor.SetValue(read, ReadWriteBlock.Into, Value.Choice("Size\nLot\nEntity.Type"));
+            string sizes = b.Add("record", "Sizes", ("recordType", RecordBlock.Expression, ""), ("expression", "Size", ""));
+            string small = b.Add("record", "Small", ("recordType", RecordBlock.Expression, ""), ("expression", "Entity.Type == \"Small\"", ""));
+            string output = Output(b, "Out"), ended = Neither(b, "Ended");
+            b.Line(orders, read, sizes, small, output);
+            b.Editor.Connect(read, 1, ended);
+            var doc = b.Doc(1, 0, 1);
+            Ready(doc, "ReadWrite model is ready");
+            var reopened = ModelFile.Read(ModelFile.Write(doc));
+            Check.That("A ReadWrite survives saving and opening", reopened.Find(read)!.Choice(ReadWriteBlock.Into) == "Size\nLot\nEntity.Type"
+                && reopened.Find(read)!.Choice(ReadWriteBlock.File) == path && new Structure(reopened).Signature == new Structure(doc).Signature);
+
+            var sim = Hour(doc);
+            Check.That("Three orders read a line each, and the other seven leave by File ended", Out(sim, doc, output) == 3 && Out(sim, doc, ended) == 7
+                && Node<ReadLines>(sim, doc, read).Read == 3, $"{Out(sim, doc, output)} out, {Out(sim, doc, ended)} ended");
+            Check.That("The sizes 2, 5 and 3.5 go into the attribute", sim.Statistics.Tally("Sizes") is { Count: 3, Mean: 3.5 }, $"{sim.Statistics.Tally("Sizes")?.Mean}");
+            Check.That("The kinds go into Entity.Type: the comma in quotes stays in its value", sim.Statistics.Tally("Small") is { Count: 3, Mean: { } share }
+                && Math.Abs(share - 2.0 / 3) < 1e-12, $"{sim.Statistics.Tally("Small")?.Mean}");
+            Check.That("The variable holds the last lot read, with its doubled quotes read as one", sim.Variables.GetValueOrDefault("Lot") as string == LastLot,
+                $"{sim.Variables.GetValueOrDefault("Lot")}");
+
+            // Starting again: Small, Large, Small, three times, and Small once more.
+            b.Editor.SetValue(read, ReadWriteBlock.AtEnd, Value.Choice(ReadWriteBlock.Rewind));
+            Check.That("Starting again from the first line leaves one exit, still connected", b.Editor.Doc.Find(read)!.To is [var next] && next == sizes);
+            sim = Hour(b.Doc(1, 0, 1));
+            Check.That("Starting again from the first line: all ten orders read, 3.35 on average and seven of them Small",
+                Out(sim, b.Editor.Doc, output) == 10 && sim.Statistics.Tally("Sizes") is { Count: 10, Mean: { } mean } && Math.Abs(mean - 3.35) < 1e-12
+                && Math.Abs(sim.Statistics.Tally("Small")!.Mean!.Value - 0.7) < 1e-12, $"{Out(sim, b.Editor.Doc, output)} out, {sim.Statistics.Tally("Sizes")?.Mean}");
+            b.Editor.SetValue(read, ReadWriteBlock.AtEnd, Value.Choice(ReadWriteBlock.Exit));
+            Check.That("Back to leaving by File ended, the new exit waits for a connection", b.Editor.Doc.Find(read)!.To is [_, null]
+                && Checker.Check(b.Editor.Doc).Any(p => p.Id == read));
+            b.Editor.Connect(read, 1, ended);
+
+            b.Editor.SetValue(read, ReadWriteBlock.Headings, Value.Choice("no"));
+            var problem = Check.Throws<RunProblemException>(() => Experiment.Run(b.Doc(1, 0, 1)));
+            Check.That("Read as values, the headings stop the run: the message gives the line and the column",
+                problem?.Problem.Text.Contains("Read order: line 1 of orders.csv, column 1: 'Size' is not a number, which Size needs.") == true, problem?.Message ?? "no problem");
+            b.Editor.SetValue(read, ReadWriteBlock.Headings, Value.Choice("yes"));
+            File.WriteAllText(path, Orders.Replace("3.5,", "x,", StringComparison.Ordinal));
+            problem = Check.Throws<RunProblemException>(() => Experiment.Run(b.Doc(1, 0, 1)));
+            Check.That("Lines are counted as in the file, with the line break in quotes", problem?.Problem.Text.Contains("line 5 of orders.csv, column 1: 'x' is not a number") == true,
+                problem?.Message ?? "no problem");
+            File.WriteAllText(path, Orders);
+
+            b.Editor.SetValue(read, ReadWriteBlock.Into, Value.Choice("Size\n-\nEntity.Type"));
+            sim = Hour(b.Doc(1, 0, 1));
+            Check.That("- skips a column: the lot is never read", !sim.Variables.ContainsKey("Lot") && sim.Statistics.Tally("Sizes") is { Count: 3, Mean: 3.5 });
+            b.Editor.SetValue(read, ReadWriteBlock.Into, Value.Choice("Size\nLot\nEntity.Type\nNope"));
+            Check.That("A name that is not declared is refused", Checker.Check(b.Editor.Doc).Any(p => p.Id == read
+                && p.Faults.Any(f => f.Field == ReadWriteBlock.Into && !f.Missing && f.Fix.Contains("Unknown name 'Nope'", StringComparison.Ordinal))));
+            b.Editor.SetValue(read, ReadWriteBlock.Into, Value.Choice("-\n-"));
+            Check.That("Only columns to skip leaves the names to fill in", Faulted(b.Editor.Doc, read, ReadWriteBlock.Into, missing: true));
+            b.Editor.SetValue(read, ReadWriteBlock.Into, Value.Choice("Size\nLot\nEntity.Type"));
+            b.Editor.SetValue(read, ReadWriteBlock.File, Value.Choice("orders.xlsx"));
+            Check.That("Only .csv and .txt files can be read", Faulted(b.Editor.Doc, read, ReadWriteBlock.File, missing: false));
+
+            // A file named without its folder is found in the model's folder.
+            b.Editor.SetValue(read, ReadWriteBlock.File, Value.Choice("orders.csv"));
+            var elsewhere = Directory.CreateTempSubdirectory("read-write-elsewhere-");
+            try
+            {
+                Check.That("A file named without its folder is looked for in the model's folder",
+                    Checker.Check(b.Editor.Doc, folder.FullName).Count == 0 && Checker.Check(b.Editor.Doc, elsewhere.FullName).Any(p => p.Id == read
+                        && p.Faults.Any(f => f.Field == ReadWriteBlock.File && f.Fix.StartsWith("There is no file", StringComparison.Ordinal))));
+            }
+            finally { elsewhere.Delete(true); }
+            var result = Experiment.Run(b.Doc(1, 0, 2), csvDirectory: folder.FullName);
+            Check.That("Each repeat reads the file from its first line", result.Statistics.SingleOrDefault(s => s.Name == "Sizes") is { Repeats: 2, Value.Mean: 3.5 },
+                $"{result.Statistics.SingleOrDefault(s => s.Name == "Sizes")}");
+            var trace = AnimationPreview.Capture(b.Doc(1, 0, 1), fileDirectory: folder.FullName);
+            Check.That("The animation preview finds the file in the model's folder too", trace != null);
+
+            // The list separator and decimal sign of the region, and the apostrophe the Data collection block puts before
+            // values that look like formulas to a spreadsheet.
+            var culture = CultureInfo.CurrentCulture;
+            try
+            {
+                CultureInfo.CurrentCulture = new("fr-CA");
+                string separator = CultureInfo.CurrentCulture.TextInfo.ListSeparator;
+                File.WriteAllText(Path.Combine(folder.FullName, "region.csv"),
+                    string.Join(separator, "Size", "Lot", "Kind") + "\n" + string.Join(separator, "\"2,5\"", "A", "Small") + "\n" + string.Join(separator, "'-7", "'=x", "Large") + "\n");
+                b.Editor.SetValue(read, ReadWriteBlock.File, Value.Choice(Path.Combine(folder.FullName, "region.csv")));
+                b.Editor.SetValue(read, ReadWriteBlock.Style, Value.Choice("excel"));
+                sim = Hour(b.Doc(1, 0, 1));
+                Check.That("Excel style reads with the region's separator and decimal comma, and takes off the protecting apostrophe",
+                    sim.Statistics.Tally("Sizes") is { Count: 2, Mean: -2.25 } && sim.Variables.GetValueOrDefault("Lot") as string == "=x",
+                    $"{sim.Statistics.Tally("Sizes")?.Mean}, {sim.Variables.GetValueOrDefault("Lot")}");
+            }
+            finally { CultureInfo.CurrentCulture = culture; }
+
+            // With one exit, nothing leaves by File ended.
+            b.Editor.SetValue(read, ReadWriteBlock.File, Value.Choice(path));
+            b.Editor.SetValue(read, ReadWriteBlock.Style, Value.Choice("standard"));
+            b.Editor.Remove(ended);
+            b.Editor.SetValue(read, ReadWriteBlock.AtEnd, Value.Choice(ReadWriteBlock.Error));
+            problem = Check.Throws<RunProblemException>(() => Experiment.Run(b.Doc(1, 0, 1)));
+            Check.That("Stop the run: the fourth order stops it, and the message names the ReadWrite",
+                problem?.Problem.Text.StartsWith("Read order: part 4 found no line left to read. The file has 3.", StringComparison.Ordinal) == true, problem?.Message ?? "no problem");
+
+            // Reading nothing: the orders that find no line left keep their values. They have no size, so the sizes are not recorded.
+            b.Editor.SetValue(read, ReadWriteBlock.AtEnd, Value.Choice(ReadWriteBlock.Ignore));
+            b.Editor.Remove(sizes);
+            b.Editor.Connect(read, 0, small);
+            sim = Hour(b.Doc(1, 0, 1));
+            Check.That("Reading nothing: all ten orders go on; seven of them have no kind, and the lot stays the last one read",
+                Out(sim, b.Editor.Doc, output) == 10 && Node<ReadLines>(sim, b.Editor.Doc, read).Read == 3
+                && Math.Abs(sim.Statistics.Tally("Small")!.Mean!.Value - 0.2) < 1e-12 && sim.Variables.GetValueOrDefault("Lot") as string == LastLot,
+                $"{Out(sim, b.Editor.Doc, output)} out, {sim.Statistics.Tally("Small")?.Mean}");
+
+            File.WriteAllText(Path.Combine(folder.FullName, "short.csv"), "Size,Lot\n1,X\n");
+            b.Editor.SetValue(read, ReadWriteBlock.File, Value.Choice(Path.Combine(folder.FullName, "short.csv")));
+            problem = Check.Throws<RunProblemException>(() => Experiment.Run(b.Doc(1, 0, 1)));
+            Check.That("A line with fewer values than names stops the run", problem?.Problem.Text.Contains("line 2 of short.csv has 2 values, but there are 3 names to read into") == true,
+                problem?.Message ?? "no problem");
+            File.WriteAllText(Path.Combine(folder.FullName, "short.csv"), "Size,Lot,Kind\n");
+            b.Editor.SetValue(read, ReadWriteBlock.AtEnd, Value.Choice(ReadWriteBlock.Rewind));
+            problem = Check.Throws<RunProblemException>(() => Experiment.Run(b.Doc(1, 0, 1)));
+            Check.That("A file with nothing to read again and again stops the run", problem?.Problem.Text.Contains("short.csv has no lines to read again and again") == true,
+                problem?.Message ?? "no problem");
+        }
+        finally { folder.Delete(true); }
     }
 }
