@@ -127,6 +127,8 @@ public sealed class Dispose(Simulation sim, string key) : Element(sim, key, 0)
             throw new FormatException($"{Key}: part {part.Id} left while still holding a unit of {unit.Owner.Key}. Add a Free on this route.");
         if (part.Ride is { } ride)
             throw new FormatException($"{Key}: part {part.Id} left while still on {ride.Owner.Key}. Add an Exit on this route.");
+        if (part.Storages is [var storage, ..])
+            throw new FormatException($"{Key}: part {part.Id} left while still in the storage {storage}. Add an Unstore on this route.");
         Sim.InLine--;
         Sim.Disposed++;
         Sim.Entities.Left(part, disposed: true);

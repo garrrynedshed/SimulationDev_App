@@ -124,7 +124,7 @@ public sealed class Structure
                 formula += "\n" + e.Choice(f.Key);
             foreach (string field in new[] { "value", "expression", "since", "copies", "batchBy", CreateArrivals.PerArrival, CreateArrivals.Max })
                 formula += "\n" + e.Choice(field);
-            if (AdvancedBlocks.Uses(e) || TransferBlocks.Uses(e) || TransporterBlocks.Uses(e) || ConveyorBlocks.Uses(e)
+            if (AdvancedBlocks.Uses(e) || TransferBlocks.Uses(e) || TransporterBlocks.Uses(e) || ConveyorBlocks.Uses(e) || VariableBlocks.Uses(e)
                 || e.Type is ElementTypes.Statistic or ElementTypes.Failure)
                 foreach (var f in e.ShownFields.Where(f => f.Kind == FieldKind.Script)) formula += "\n" + e.Choice(f.Key);
             SignElementReferences(formula);

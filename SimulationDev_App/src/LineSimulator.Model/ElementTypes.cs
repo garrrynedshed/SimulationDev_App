@@ -45,7 +45,8 @@ public static class ElementTypes
         Match = "match", Pickup = "pickup", Dropoff = "dropoff", Statistic = "statistic", Failure = "failure", ReadWrite = "readWrite",
         Location = "location", Route = "route", PickStation = "pickStation", Sequence = "sequence",
         Transporter = "transporter", Request = "request", Transport = "transport", Free = "free",
-        Conveyor = "conveyor", Access = "access", Convey = "convey", Exit = "exit";
+        Conveyor = "conveyor", Access = "access", Convey = "convey", Exit = "exit",
+        Store = "store", Unstore = "unstore", AdjustVariable = "adjustVariable";
     public const string Same = "same", Random = "random", Always = "always", Output = "output", Scrap = "scrap", Neither = "neither";
 
     public static readonly IReadOnlyDictionary<string, double> SecondsPerUnit =
@@ -250,6 +251,7 @@ public static class ElementTypes
                     Arena = "Member Attributes: Retain Original Entity Values or Take All Representative Values" }]
         },
         .. AdvancedBlocks.Types,
+        .. VariableBlocks.Types,
         CollectionBlock.Type,
         ReadWriteBlock.Type,
         .. TransferBlocks.Types,

@@ -29,6 +29,10 @@ internal static class AdvancedProcessTests
         FailuresWhileBusyAndByUses();
         Check.Title("Advanced Process: ReadWrite");
         ReadWrite();
+        Check.Title("Advanced Process: Store, Unstore and Adjust Variable");
+        StoreAndUnstore();
+        StorageProblems();
+        AdjustVariable();
     }
 
     /// Parts every so many seconds, the first after one interval.
@@ -737,5 +741,141 @@ internal static class AdvancedProcessTests
                 problem?.Message ?? "no problem");
         }
         finally { folder.Delete(true); }
+    }
+
+    private static string Stopped(ModelDoc doc) => Check.Throws<RunProblemException>(() => Experiment.Run(doc))?.Problem.Text ?? "no problem";
+    private static string Tallied(ModelTests.Builder b, string name, string expression) =>
+        b.Add("record", name, ("recordType", RecordBlock.Expression, ""), ("expression", expression, ""));
+
+    private static void StoreAndUnstore()
+    {
+        // A part every 10 s spends 25 s in the oven, so two or three are in it at any moment: 2.5 on average.
+        var b = new ModelTests.Builder();
+        string parts = Every(b, "Parts", 10);
+        string store = b.Add("store", "Load");
+        Check.That("A new Store asks for its storage", Faulted(b.Editor.Doc, store, VariableBlocks.Storage, missing: true));
+        b.Editor.SetValue(store, VariableBlocks.Storage, Value.Choice("Oven"));
+        string bake = b.Add("process", "Bake", (ProcessActions.Field, ProcessActions.Delay, ""), ("work", 25, "s"), ("workVaries", "same", ""));
+        b.Line(parts, store, bake, b.Add("unstore", "Unload"), Output(b, "Out"));
+        b.Add("statistic", "In oven", (StatisticBlock.Formula, "NSTO(Oven)", ""));
+        var doc = b.Doc(1, 0, 1);
+        Ready(doc, "A Store and an Unstore are ready, with a Statistic of NSTO");
+        Check.That("Formulas can name NSTO of each storage a Store uses", ModelFormulas.Names(doc).Contains("NSTO(Oven)"));
+        var sim = Experiment.Build(doc, 0);
+        sim.Run(60, 3600);
+        var oven = sim.Statistics.LevelOf("In oven")!;
+        Check.That("NSTO counts the parts in a storage: 2.5 on average, from 2 to 3", Math.Abs(oven.Mean - 2.5) < 1e-9 && oven.Minimum == 2 && oven.Maximum == 3,
+            $"{oven.Mean}, {oven.Minimum} to {oven.Maximum}");
+        Check.That("A storage only counts: the parts are in the Process", sim.Storages.Count("Oven") == Node<LineSimulator.Engine.Element>(sim, doc, bake).Inside
+            && sim.Storages.Count("Oven") > 0);
+
+        // Two storages. An Unstore without a storage takes the part out of the last one it entered.
+        b = new ModelTests.Builder();
+        string rack = b.Add("store", "Rack it", (VariableBlocks.Storage, "Rack", ""));
+        string shelf = b.Add("store", "Shelve it", (VariableBlocks.Storage, "Shelf", ""));
+        string last = b.Add("unstore", "Take the last");
+        string fromRack = b.Add("unstore", "Off the rack", (VariableBlocks.Storage, "Rack", ""));
+        const string Both = "NSTO(Rack) * 10 + NSTO(Shelf)";
+        b.Line(Every(b, "Parts", 10), rack, shelf, Tallied(b, "Stored", Both), last, Tallied(b, "Then", Both), fromRack, Tallied(b, "At the end", Both),
+            Output(b, "Out"));
+        doc = b.Doc(1, 0, 1);
+        Ready(doc, "A part in two storages is ready");
+        sim = Hour(doc);
+        Check.That("A part can be in two storages; without a storage named, Unstore takes the last one it entered",
+            sim.Statistics.Tally("Stored") is { Count: 360, Mean: 11 } && sim.Statistics.Tally("Then") is { Count: 360, Mean: 10 }
+            && sim.Statistics.Tally("At the end") is { Count: 360, Mean: 0 }, $"{sim.Statistics.Tally("Then")?.Mean}");
+        Check.That("Store and Unstore survive saving and opening", ModelFile.Read(ModelFile.Write(doc)).Find(fromRack)!.Choice(VariableBlocks.Storage) == "Rack"
+            && ModelFile.Read(ModelFile.Write(doc)).Find(last)![VariableBlocks.Storage].IsBlank);
+    }
+
+    private static void StorageProblems()
+    {
+        // Parts every 10 s pass the steps given, then leave.
+        ModelDoc Model(params (string Type, string Storage)[] steps)
+        {
+            var b = new ModelTests.Builder();
+            var way = new List<string> { Every(b, "Parts", 10) };
+            int n = 0;
+            foreach (var (type, storage) in steps)
+                way.Add(storage == "" ? b.Add(type, $"Step {++n}") : b.Add(type, $"Step {++n}", (VariableBlocks.Storage, storage, "")));
+            way.Add(Output(b, "Out"));
+            b.Line([.. way]);
+            return b.Doc(1, 0, 1);
+        }
+        (string What, ModelDoc Doc, string Says)[] runs = [
+            ("A part that leaves the model in a storage stops the run", Model(("store", "Oven")),
+                "Out: part 1 left while still in the storage Oven. Add an Unstore on this route."),
+            ("So does storing a part twice in one storage", Model(("store", "Oven"), ("store", "Oven"), ("unstore", "")),
+                "Step 2: part 1 is already in the storage Oven"),
+            ("And taking a part out of a storage it is not in", Model(("store", "Rack"), ("unstore", "Shelf"), ("store", "Shelf"), ("unstore", "")),
+                "Step 2: part 1 is not in the storage Shelf. It is in Rack."),
+            ("Or out of any storage, when it is in none", Model(("unstore", "")), "Step 1: part 1 is in no storage, so it cannot leave one")];
+        foreach (var (what, doc, says) in runs)
+        {
+            Ready(doc, what.Replace(" stops the run", "") + ": the model is ready");
+            string problem = Stopped(doc);
+            Check.That(what, problem.Contains(says), problem);
+        }
+        var unknown = Model(("store", "Rack"), ("unstore", "Shelf"));
+        Check.That("An Unstore must name a storage that a Store uses", Checker.Check(unknown).Any(p => p.Faults.Any(f => f.Fix == "No Store puts parts in a storage named Shelf.")));
+        var b = new ModelTests.Builder();
+        b.Line(Every(b, "Parts", 10), Output(b, "Out"));
+        b.Add("statistic", "Nothing", (StatisticBlock.Formula, "NSTO(Nowhere)", ""));
+        Check.That("NSTO must name a storage that a Store uses", Checker.Check(b.Doc(1, 0, 1)).Any(p => p.Faults.Any(f =>
+            f.Fix.Contains("NSTO(Nowhere): no Store element puts parts in a storage named 'Nowhere'"))));
+    }
+
+    private static void AdjustVariable()
+    {
+        // One part fills a tank from 0 to 100 at 10 a minute, updated every minute; then drains it to 40 at 2 a second,
+        // updated every 7 s.
+        var b = new ModelTests.Builder();
+        string part = b.Add("create", "Part", ("arrivals", "distribution", ""), ("interval", 3600, "s"), ("firstArrival", "zero", ""));
+        b.Editor.SetValue(part, CreateArrivals.Max, Value.Choice("1"));
+        string fill = b.Add("adjustVariable", "Fill");
+        Check.That("A new Adjust Variable asks for the variable, the value, the rate and the update interval",
+            Faulted(b.Editor.Doc, fill, VariableBlocks.Target, true) && Faulted(b.Editor.Doc, fill, VariableBlocks.To, true)
+            && Faulted(b.Editor.Doc, fill, VariableBlocks.Rate, true) && Faulted(b.Editor.Doc, fill, VariableBlocks.Every, true)
+            && b.Editor.Doc.Find(fill)!.Choice(VariableBlocks.RateUnit) == "s");
+        foreach (var (field, value) in new[] { (VariableBlocks.Target, "Level"), (VariableBlocks.To, "100"), (VariableBlocks.Rate, "10"), (VariableBlocks.RateUnit, "min") })
+            b.Editor.SetValue(fill, field, Value.Choice(value));
+        b.Editor.SetValue(fill, VariableBlocks.Every, new(1, "", "min"));
+        string drain = b.Add("adjustVariable", "Drain", (VariableBlocks.Target, "Tanks(Which)", ""), (VariableBlocks.To, "Level - 60", ""),
+            (VariableBlocks.Rate, "2", ""), (VariableBlocks.Every, 7, "s"));
+        string assign = b.Add("assign", "Which tank");
+        b.Editor.SetValue(assign, "lines", Value.Choice("Which = 2"));
+        b.Line(part, fill, Tallied(b, "Full", "TNOW"), assign, drain, Tallied(b, "Drained", "TNOW"), Output(b, "Out"));
+        b.Add("statistic", "Tank", (StatisticBlock.Formula, "Level", ""));
+        b.Add("statistic", "Second tank", (StatisticBlock.Formula, "Tanks(2)", ""));
+        b.Editor.SetValue(Editor.SettingsId, "declarations", Value.Choice("variable Level number = 0\nvariable Tanks(2) number = 0, 100\nattribute Which number"));
+        var doc = b.Doc(1, 0, 1);
+        Ready(doc, "The tank model is ready");
+        var sim = Hour(doc);
+        var tank = sim.Statistics.LevelOf("Tank")!;
+        var second = sim.Statistics.LevelOf("Second tank")!;
+        // The run ends at 630 s, when nothing is left. The level steps up by 10 each minute: 27,000 in 600 s, then holds 100.
+        Check.That("The part waits until the variable reaches the value: 10 minutes to fill, then 30 s to drain",
+            sim.Statistics.Tally("Full") is { Count: 1, Mean: 600 } && sim.Statistics.Tally("Drained") is { Count: 1, Mean: 630 },
+            $"{sim.Statistics.Tally("Full")?.Mean} and {sim.Statistics.Tally("Drained")?.Mean}");
+        Check.That("The variable moves in steps, one each update interval: 0, 10, ... 90 for a minute each, then 100",
+            Math.Abs(tank.Mean - (27_000 + 100 * 30) / 630.0) < 1e-9 && tank.Minimum == 0 && tank.Maximum == 100, $"{tank.Mean}, {tank.Minimum} to {tank.Maximum}");
+        // From 100 at 600 s: 86 at 607 s, 72, 58 and 44, then 40 at 630 s.
+        Check.That("An array element drains at its rate, with a shorter last step: 100, 86, 72, 58, 44, then 40",
+            Math.Abs(second.Mean - (100 * 607 + 86 * 7 + 72 * 7 + 58 * 7 + 44 * 2) / 630.0) < 1e-9 && second.Minimum == 44 && second.Maximum == 100
+            && (double)sim.Variables["TANKS(2)"] == 40, $"{second.Mean}, {second.Minimum} to {second.Maximum}");
+
+        b.Editor.SetValue(drain, VariableBlocks.Rate, Value.Choice("Level - 100"));
+        string problem = Stopped(b.Editor.Doc);
+        Check.That("A rate that is not above 0 stops the run", problem.Contains("Drain: the rate came out as 0 per second. It must be above 0."), problem);
+        (string Target, string Says)[] targets = [("Height", "Unknown variable 'Height'"), ("Which", "Which must be a variable that holds a number"),
+            ("Tanks", "Tanks is an array"), ("Tanks(3)", "Tanks: row 3 is not from 1 to 2"), ("Twice", "Twice is an expression")];
+        b.Editor.SetValue(Editor.SettingsId, "declarations", Value.Choice("variable Level number = 0\nvariable Tanks(2) number = 0, 100\nattribute Which number\n"
+            + "expression Twice = 2"));
+        foreach (var (target, says) in targets)
+        {
+            b.Editor.SetValue(fill, VariableBlocks.Target, Value.Choice(target));
+            string? fix = Checker.Check(b.Editor.Doc).FirstOrDefault(p => p.Id == fill)?.Faults.FirstOrDefault(f => f.Field == VariableBlocks.Target)?.Fix;
+            Check.That($"Adjusting {target} is refused", fix?.Contains(says) == true, fix ?? "accepted");
+        }
     }
 }

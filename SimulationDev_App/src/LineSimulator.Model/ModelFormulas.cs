@@ -45,6 +45,13 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
                 throw new FormatException($"DAVG({target}): no Statistic element collects an average over time named '{name}'.");
             return new(false, _ => sim.Statistics.LevelOf(name)?.Mean ?? 0d);
         }
+        // Arena's NSTO: the parts in a storage, which Store elements name.
+        if (function == "NSTO")
+        {
+            if (!VariableBlocks.Storages(doc).Contains(name, StringComparer.OrdinalIgnoreCase))
+                throw new FormatException($"NSTO({target}): no Store element puts parts in a storage named '{name}'.");
+            return new(false, _ => (double)sim.Storages.Count(name));
+        }
         if (function is "NC" or "TAVG" or "TNUM")
         {
             bool counter = function == "NC";
@@ -141,6 +148,7 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
         .Concat(RecordBlock.Statistics(doc).Select(s => (s.IsCounter ? "NC(" : "TAVG(") + s.Name + ")").Distinct())
         .Concat(doc.Elements.Where(e => e.Type == ElementTypes.Statistic && e.Choice(StatisticBlock.Kind) == StatisticBlock.OverTime)
             .Select(e => $"DAVG({StatisticBlock.NameOf(e)})"))
+        .Concat(VariableBlocks.Storages(doc).Select(storage => $"NSTO({storage})"))
         .Concat(ShiftSet.Active(doc) != null ? ["Clock.Hour", "Clock.Shift"] : Array.Empty<string>())
         .Concat(doc.Elements.SelectMany(e =>
         {
@@ -333,7 +341,7 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
     private static readonly Regex IndexedName = new(@"^([A-Za-z_][A-Za-z0-9_]*)\s*\((.*)\)$", RegexOptions.CultureInvariant | RegexOptions.Singleline);
     /// A declared attribute or variable to set, and where its value is kept: for an array, at the row and column its
     /// index formulas give, worked out each time.
-    private (Definition Definition, Func<Part, string> Key) Target(string text, Func<double>? draw, Func<string, string> unknown)
+    private (Definition Definition, Func<Part, int> Cell) Target(string text, Func<double>? draw, Func<string, string> unknown)
     {
         var indexed = IndexedName.Match(text.Trim());
         string name = indexed.Success ? indexed.Groups[1].Value : text.Trim();
@@ -341,14 +349,30 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
         if (d.Kind == NameKind.Expression)
             throw new FormatException($"{d.Name} is an expression, worked out each time it is used, so it cannot be set. Set a variable or an attribute.");
         if (!indexed.Success)
-        {
-            if (d.Indexes > 0) throw new FormatException(WithoutIndex(d));
-            string key = d.Keys[0];
-            return (d, _ => key);
-        }
+            return d.Indexes > 0 ? throw new FormatException(WithoutIndex(d)) : (d, _ => 0);
         if (d.Indexes == 0) throw new FormatException($"{d.Name} has one value. Write it without brackets.");
-        var cell = CellOf(d, [.. SplitTop(indexed.Groups[2].Value, ',').Select(i => Parse(i, draw))]);
-        return (d, p => d.Keys[cell(p)]);
+        return (d, CellOf(d, [.. SplitTop(indexed.Groups[2].Value, ',').Select(i => Parse(i, draw))]));
+    }
+
+    /// A numeric variable that an element moves, as Arena's Adjust Variable does: its value, and how to set it, at the
+    /// row and column its index gives when a part asks.
+    public Func<Part, (double Value, Action<double> Set)> NumericVariable(string text, string detail, string stream)
+    {
+        try
+        {
+            var (d, cell) = Target(text, sim.Stream(stream).NextUnit,
+                n => $"Unknown variable '{n}'. Declare it in the run settings, such as variable {n} number = 0.");
+            if (!d.Variable || d.Text) throw new FormatException($"{d.Name} must be a variable that holds a number.");
+            return part =>
+            {
+                int c;
+                try { c = cell(part); }
+                catch (FormatException ex) { throw new FormatException($"{detail}: {ex.Message}"); }
+                string key = d.Keys[c];
+                return ((double)sim.Variables.GetValueOrDefault(key, d.Initial[c]!), value => sim.Variables[key] = value);
+            };
+        }
+        catch (FormatException ex) { throw new FormatException($"{detail}: {ex.Message}"); }
     }
 
     private Expr Resolve(string name, Func<double>? draw)
@@ -410,14 +434,15 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
     {
         string target = name.Trim().ToUpperInvariant();
         if (target == "ENTITY.TYPE") return (p, value) => p.EntityType = value;
-        var (d, key) = Target(name, null,
+        var (d, cell) = Target(name, null,
             n => $"Unknown name '{n}'. Declare it in the run settings as an attribute or a variable, or use Entity.Type.");
         return (p, text) =>
         {
             object value = d.Text ? text : double.TryParse(text, NumberStyles.Float, culture, out double n) && double.IsFinite(n) ? n
                 : throw new FormatException($"'{text}' is not a number, which {name.Trim()} needs.");
-            if (d.Variable) sim.Variables[key(p)] = value;
-            else p.SetAttribute(key(p), value);
+            string key = d.Keys[cell(p)];
+            if (d.Variable) sim.Variables[key] = value;
+            else p.SetAttribute(key, value);
         };
     }
 
@@ -474,7 +499,7 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
                 actions.Add(p => {
                     try
                     {
-                        string where = place(p);
+                        string where = d.Keys[place(p)];
                         object value = d.Text ? expression.String(p) : expression.Number(p);
                         if (d.Variable) sim.Variables[where] = value;
                         else p.SetAttribute(where,value);

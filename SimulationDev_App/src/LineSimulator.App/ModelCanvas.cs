@@ -405,6 +405,7 @@ public sealed class ModelCanvas : FrameworkElement
             _ when TransferBlocks.Uses(e) => TransferBlocks.Summary(e),
             _ when TransporterBlocks.Uses(e) => TransporterBlocks.Summary(e),
             _ when ConveyorBlocks.Uses(e) => ConveyorBlocks.Summary(e),
+            _ when VariableBlocks.Uses(e) => VariableBlocks.Summary(e),
             ElementTypes.Statistic => StatisticBlock.Summary(e),
             ElementTypes.Failure => FailureBlock.Summary(e),
             ElementTypes.ReadWrite => ReadWriteBlock.Summary(e),

@@ -91,6 +91,7 @@ public static class Checker
             if (TransferBlocks.Uses(e)) TransferBlocks.Check(doc, e, formulas, faults);
             if (TransporterBlocks.Uses(e)) TransporterBlocks.Check(doc, e, formulas, faults);
             if (ConveyorBlocks.Uses(e)) ConveyorBlocks.Check(doc, e, formulas, faults);
+            if (VariableBlocks.Uses(e)) VariableBlocks.Check(doc, e, formulas, faults);
             if (e.Name.Trim() == "") faults.Add(new("name", "Enter a name.", true));
             else if (names[e.Name.Trim().ToUpperInvariant()] > 1) faults.Add(new("name", "Another element has the same name. Give each its own.", false));
             foreach (var f in e.ShownFields)
@@ -99,7 +100,7 @@ public static class Checker
                 {
                     if (f.Key is "shiftSet" or "shiftMember") continue; // Catalog references are validated above.
                     if (e.Type == ElementTypes.Record && f.Kind == FieldKind.Script) continue; // RecordBlock.Check above.
-                    if ((AdvancedBlocks.Uses(e) || TransferBlocks.Uses(e) || TransporterBlocks.Uses(e) || ConveyorBlocks.Uses(e)
+                    if ((AdvancedBlocks.Uses(e) || TransferBlocks.Uses(e) || TransporterBlocks.Uses(e) || ConveyorBlocks.Uses(e) || VariableBlocks.Uses(e)
                             || e.Type is ElementTypes.Statistic or ElementTypes.Failure or ElementTypes.ReadWrite)
                         && f.Kind == FieldKind.Script)
                         continue; // Checked above.

@@ -94,6 +94,8 @@ public sealed class Part
     internal Transporter.Unit? Carrier(Transporter transporter) => Carriers?.Find(unit => unit.Owner == transporter);
     /// The part's place on a conveyor, from its Access until its Exit. It stays with this part, not its copies.
     internal Conveyor.Ride? Ride { get; set; }
+    /// Arena's storages the part is in, in the order it entered them. Null when it is in none.
+    internal List<string>? Storages { get; set; }
 
     /// A new part with the same entity values, attributes and times. Reservations stay with this part.
     internal Part Clone(long id) => new()
@@ -369,6 +371,8 @@ public sealed class Simulation(int seed, int replication, ISimulationListener? l
     public IReadOnlyList<Resource> Resources => resources;
     public IReadOnlyList<Transporter> Transporters => transporters;
     public IReadOnlyList<Conveyor> Conveyors => conveyors;
+    /// Arena's storages, which Store and Unstore keep, for NSTO.
+    public Storages Storages { get; } = new();
     public Node this[string key] => nodes[key];
     public long Created { get; internal set; }
     public Dictionary<string,object> Variables { get; } = new(StringComparer.OrdinalIgnoreCase);
@@ -813,6 +817,8 @@ public abstract class Element : Node
             throw new FormatException($"{Key}: part {part.Id} would end here while still holding a unit of {unit.Owner.Key}. Add a Free before it.");
         if (part.Ride is { } ride)
             throw new FormatException($"{Key}: part {part.Id} would end here while still on {ride.Owner.Key}. Add an Exit before it.");
+        if (part.Storages is [var storage, ..])
+            throw new FormatException($"{Key}: part {part.Id} would end here while still in the storage {storage}. Add an Unstore before it.");
         Consumed++;
         Content.Add(-1);
         Sim.InLine--;

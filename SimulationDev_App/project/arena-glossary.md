@@ -53,9 +53,12 @@ In the application:
 | ReadWrite | ReadWrite | Reads CSV and text files. The File data module's settings, such as the End of File Action, are on the ReadWrite. To write files, use a Data collection. |
 | Failure | Failure | Time and Count failures, Uptime in this State only: Busy, and the Ignore, Wait and Preempt rules. |
 | Statistic | Statistic | Time-Persistent, Output and Frequency. Record makes Arena's Counter and Tally statistics. |
+| Store, Unstore | Store, Unstore | Type Storage. An Unstore with no storage is Arena's Default: the last storage the part entered. NSTO counts the parts in a storage. A part is in a storage once at most, and it may not leave the model while it is in one. |
+| Adjust Variable | Adjust Variable | The variable is written as in a formula, such as `Level` or `Level(2)`, for Variable Type and its Row and Column. It goes in a straight line, from its value when the part came, to the To Value at the Rate, per second, minute or hour. It is written at each Update Interval and at the end. The part waits until then, and Allocation is "Time counts as". |
 
 | Arena data module | In the application | Notes |
 |---|---|---|
+| Storage | The storage named on a Store | A storage exists when a Store names it. |
 | Expression | `expression` in "Model names", in Run settings | Such as `expression Work = TRIA(5, 8, 12)`, or an array such as `expression TypeTime(3) = 10, EXPO(4), 5`, which formulas read as `TypeTime(2)`. An expression is worked out each time it is used, with the random numbers of the element that uses it: naming it gives the same run as writing its formula in place. An expression can use others, but not itself. It is a number or text, as its formula is. |
 
 ## Advanced Transfer
@@ -118,7 +121,7 @@ The results follow Arena's Category Overview: parts by entity type, queues, reso
 | Comparisons and logic | `==`, `<>`, `<`, `>`, `<=` and `>=`, with Arena's `.EQ.`, `.NE.`, `.LT.`, `.GT.`, `.LE.` and `.GE.`. `&&` and `.AND.`, `\|\|` and `.OR.`. |
 | Variables | TNOW, NREP, MREP, TFIN, J, and the resource states IDLE_RES, BUSY_RES, INACTIVE_RES and FAILED_RES. |
 | Entity attributes | Entity.SerialNumber, Entity.CreateTime, Entity.WaitTime, Entity.Type, Entity.Sequence, Entity.Jobstep and Entity.Station. |
-| Functions that name an element | NQ, NR, MR, NC, NE, NT, MT, NEC, NEA, LEC, TAVG, TNUM, DAVG and STATE. Arena's `NQ(Inspect.Queue)` also works, as `NQ(Inspect)`. |
+| Functions that name an element | NQ, NR, MR, NC, NE, NT, MT, NEC, NEA, LEC, TAVG, TNUM, DAVG and STATE, and NSTO, which names a storage. Arena's `NQ(Inspect.Queue)` also works, as `NQ(Inspect)`. |
 
 The application adds IF(condition, then, else), COALESCE, ROUND, ROUNDUP, PICK and ResourceUtilization. It also has the part values PartNumber, LineEntry, ElapsedInLine, WaitingTime, WorkingTime and BlockedTime, Clock.Hour and Clock.Shift, and element values such as `Paint.Count` and `Staff.Busy`.
 
@@ -126,7 +129,7 @@ A formula with a name or function the application does not know is refused befor
 
 ## Not in the application yet
 
-- **Advanced Process:** Store, Unstore and Adjust Variable, and the Advanced Set, StateSet and Storage data modules.
+- **Advanced Process:** the Advanced Set and StateSet data modules; storage sets, and storages named by an attribute or an expression.
 - **Advanced Transfer:** Enter and Leave; Start and Stop for conveyors; Allocate, Move, Halt and Activate; guided transporters, and units that start at different locations; Entity.CurrentStation and Entity.PlannedStation; station sets; and Activity Areas. Travel covers a timed move between elements in the meantime.
 - **Module options:**
   - Process: the Specific Member, Largest Remaining Capacity and Smallest Number Busy selection rules.
