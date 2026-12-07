@@ -176,6 +176,7 @@ public static class Experiment
                     g.Sum(v => v.FirstContactCount), g.Sum(v => v.FirstContactSeconds)))],
             ResourceSeizures = baseRuns[0].Seizures.Keys.ToDictionary(key => key, key => baseRuns.Select(run => run.Seizures[key]).ToArray()),
             Statistics = RecordedStatistics(baseRuns),
+            Entities = EntityStatistics(baseRuns),
             Output = output, LowestRun = baseline.Min(), HighestRun = baseline.Max(),
             MeasuredHours = Estimate.Of([.. baseRuns.Select(r => r.MeasuredHours)]), EndedEarly = baseRuns.Count(r => r.EndedEarly),
             IsClear = clear, Limiting = [.. limiting.OrderByDescending(l => l.Gain.Mean).Select(l => l.Change.Key)],
@@ -252,6 +253,23 @@ public static class Experiment
         })
     ];
 
+    /// All parts first, then each entity type by name if any part had one. A type that did not appear in a repeat counts
+    /// as none in and none out there.
+    private static EntityStatistic[] EntityStatistics(Detail[] runs)
+    {
+        var types = runs.SelectMany(r => r.EntityTypes.Keys).Distinct().Order(StringComparer.OrdinalIgnoreCase).ThenBy(t => t, StringComparer.Ordinal).ToList();
+        EntityStatistic Of(string? type, Func<Detail, EntityFigures?> figures)
+        {
+            var all = runs.Select(figures).ToList();
+            var left = all.OfType<EntityFigures>().Where(f => f.Total.Count > 0).ToList();
+            Estimate? Mean(Func<EntityFigures, double?> value) => left.Count == 0 ? null : Estimate.Of([.. left.Select(f => value(f)!.Value)]);
+            return new(type, Estimate.Of([.. all.Select(f => (double)(f?.In ?? 0))]), Estimate.Of([.. all.Select(f => (double)(f?.Out ?? 0))]),
+                Estimate.Of([.. all.Select(f => f?.WorkInProcess ?? 0)]), Mean(f => f.Total.Mean), Mean(f => f.Working), Mean(f => f.Waiting), Mean(f => f.Blocked),
+                left.Count == 0 ? null : left.Min(f => f.Total.Minimum), left.Count == 0 ? null : left.Max(f => f.Total.Maximum));
+        }
+        return [Of(null, r => r.AllParts), .. types.Any(t => t != "") ? types.Select(t => Of(t, r => r.EntityTypes.GetValueOrDefault(t))) : []];
+    }
+
     private static List<(LimitKind Kind, Change Change)> Candidates(Structure s)
     {
         var list = new List<(LimitKind, Change)>();
@@ -278,6 +296,13 @@ public static class Experiment
         if (station.Changeovers) yield return new(key, ChangeKind.ShorterChangeover, [station.Id], "changeover", Half);
     }
 
+    /// One repeat's entity statistics for one type, or for all parts, without the simulation.
+    private sealed record EntityFigures(long In, long Out, double WorkInProcess, Observations Total, double? Working, double? Waiting, double? Blocked)
+    {
+        public static EntityFigures Of(EntityTypeStatistics s) => new(s.In, s.Out, s.WorkInProcess.Mean, s.TotalSeconds,
+            s.WorkingSeconds.Mean, s.WaitingSeconds.Mean, s.BlockedSeconds.Mean);
+    }
+
     /// What one repeat of the unchanged model showed.
     private sealed class Detail
     {
@@ -291,6 +316,8 @@ public static class Experiment
         /// After the warm-up, up to the end of the run: less than the run setting if it ended early.
         public readonly double MeasuredHours;
         public readonly bool EndedEarly;
+        public readonly EntityFigures AllParts;
+        public readonly Dictionary<string, EntityFigures> EntityTypes;
 
         public Detail(Simulation sim, Structure structure)
         {
@@ -298,6 +325,8 @@ public static class Experiment
             double hours = MeasuredHours = (sim.Now - sim.Warmup) / 3.6e9;
             EndedEarly = sim.EndedEarly;
             (In, Out, Inside, Ended, InBatches) = (sim.Created, sim.Disposed, sim.Inside, sim.Consumed, sim.Stored);
+            AllParts = EntityFigures.Of(sim.Entities.All);
+            EntityTypes = sim.Entities.Types.ToDictionary(t => t.Key, t => EntityFigures.Of(t.Value));
             Counters = sim.Statistics.Counters.ToDictionary(StringComparer.OrdinalIgnoreCase);
             Tallies = sim.Statistics.Tallies.ToDictionary(StringComparer.OrdinalIgnoreCase);
             foreach (var node in sim.Nodes)
@@ -314,9 +343,11 @@ public static class Experiment
                         break;
                     case Process p:
                         Measures.Add((MeasureKind.WaitSeconds, p.Key, p.WaitSeconds.Mean));
+                        Measures.Add((MeasureKind.PartsWaiting, p.Key, p.PartsWaiting.Mean));
                         break;
                     case Seize hold:
                         Measures.Add((MeasureKind.WaitSeconds, hold.Key, hold.WaitSeconds.Mean));
+                        Measures.Add((MeasureKind.PartsWaiting, hold.Key, hold.PartsWaiting.Mean));
                         break;
                     case Release:
                         break;
@@ -333,6 +364,7 @@ public static class Experiment
             foreach (var r in sim.Resources)
             {
                 Measures.Add((MeasureKind.ResourceInUse, r.Key, r.InUse.Mean / r.Capacity));
+                Measures.Add((MeasureKind.ResourceBusy, r.Key, r.InUse.Mean));
                 if (r.IsScheduled) Measures.Add((MeasureKind.ScheduledCapacity,r.Key,r.MeanStaffedCapacity));
                 Seizures.Add(r.Key,r.Seizures);
                 Measures.Add((MeasureKind.ResourceSeizures,r.Key,r.Seizures));

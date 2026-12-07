@@ -19,7 +19,12 @@ public sealed record StationTime(string Key, double Working, double Down, double
     public double Busy => Working + Down + Changeover;
 }
 
-public enum MeasureKind { ScrapPerHour, NotCountedPerHour, PartsInBuffer, WaitSeconds, ResourceInUse, PartsWaitingToEnter, ResourceSeizures, ScheduledCapacity }
+/// New kinds go at the end: results travel as JSON, with each kind as its number.
+public enum MeasureKind { ScrapPerHour, NotCountedPerHour, PartsInBuffer, WaitSeconds, ResourceInUse, PartsWaitingToEnter, ResourceSeizures, ScheduledCapacity,
+    /// Arena's number waiting: parts in the queue of a Process or Seize, at any moment.
+    PartsWaiting,
+    /// Arena's number busy: units of a resource in use, at any moment.
+    ResourceBusy }
 public sealed record Measure(MeasureKind Kind, string Key, Estimate Value);
 /// What Record elements collected, as Arena reports counters and tallies.
 /// <param name="Value">A counter's count per repeat, or a tally's average observation per repeat. Null if nothing was observed.</param>
@@ -27,6 +32,16 @@ public sealed record Measure(MeasureKind Kind, string Key, Estimate Value);
 /// <param name="Observations">Tallies: observations over all repeats. Counters: the number of repeats.</param>
 /// <param name="Repeats">Repeats in Value: for a tally, those that observed anything.</param>
 public sealed record RecordedStatistic(string Name, bool IsCounter, Estimate? Value, double? Minimum, double? Maximum, long Observations, int Repeats);
+/// Arena's entity statistics, over the unchanged model's repeats. Counts and times are after the warm-up.
+/// <param name="Type">The entity type, "" for parts without one, or null for all parts.</param>
+/// <param name="In">Parts per repeat that came into the model: made by a Create, or as a batch or a copy.</param>
+/// <param name="Out">Parts per repeat that left at a Dispose.</param>
+/// <param name="WorkInProcess">Parts in the model at any moment, on average.</param>
+/// <param name="TotalSeconds">Average time in the model of the parts that left, from when they were made, in each repeat in which
+/// any left. Null if none left. Working, waiting and blocked are parts of it; the rest is travel and other delays.</param>
+/// <param name="MinimumSeconds">The shortest time in the model of any part that left, in any repeat.</param>
+public sealed record EntityStatistic(string? Type, Estimate In, Estimate Out, Estimate WorkInProcess, Estimate? TotalSeconds,
+    Estimate? WorkingSeconds, Estimate? WaitingSeconds, Estimate? BlockedSeconds, double? MinimumSeconds, double? MaximumSeconds);
 public sealed record HourlyResource(string Key, int Hour, double ObservedHours, double BusyUnitHours, double StaffedUnitHours);
 public sealed record HourlyWait(string Key, int Hour, long Count, double TotalWaitSeconds);
 public sealed record CompletedVisits(string Key, long Count, double WaitSeconds, double StaySeconds,
@@ -43,6 +58,8 @@ public sealed record RunResult
     public Dictionary<string,long[]> ResourceSeizures { get; init; } = [];
     /// Counters and tallies of Record elements, counters first, each group by name.
     public IReadOnlyList<RecordedStatistic> Statistics { get; init; } = [];
+    /// All parts first, then each entity type by name if any part had one.
+    public IReadOnlyList<EntityStatistic> Entities { get; init; } = [];
     public required string Signature { get; init; }
     public required Estimate Output { get; init; }
     public required double LowestRun { get; init; }

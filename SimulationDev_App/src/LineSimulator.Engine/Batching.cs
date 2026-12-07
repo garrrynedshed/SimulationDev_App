@@ -40,9 +40,8 @@ public sealed class Batch : Element
         if (members.Count < rule.Size) return;
         groups.Remove(group);
         Waiting -= members.Count;
-        var batch = Produce(rule.Save == BatchSave.Last ? members[^1] : members[0], copy: false);
+        var batch = Produce(rule.Save == BatchSave.Last ? members[^1] : members[0], copy: false, rule.EntityType);
         if (rule.Save is BatchSave.Sum or BatchSave.Product) batch.Combine(members, rule.Save == BatchSave.Sum);
-        if (rule.EntityType != null) batch.EntityType = rule.EntityType;
         foreach (var member in members) Absorb(member, rule.Permanent ? null : batch);
         ready.Enqueue(batch);
         if (!offered) Sim.Wake(this);

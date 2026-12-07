@@ -89,6 +89,21 @@ internal static class WordSimulationReport
                     }
                     AddVisits(current, name);
                     if (comparison != null) AddVisits(comparison, comparisonName);
+                    if (current.Result.Entities.Count > 0 || comparison?.Result.Entities.Count > 0)
+                    {
+                        body.Add(Paragraph("Parts in the model", "Heading1"));
+                        body.Add(Paragraph(Words.EntityDefinition));
+                        foreach (var (scenario, scenarioName) in comparison == null ? [(current, name)] : new[] { (current, name), (comparison, comparisonName) })
+                        {
+                            if (scenario.Result.Entities.Count == 0) continue;
+                            if (comparison != null) body.Add(Paragraph(scenarioName, "Heading2"));
+                            body.Add(Table(scenario.Result.Entities.Select(Words.DescribeCounts).Prepend([.. Words.EntityCountHeaders.Select(h => h.Replace('\n', ' '))]),
+                                [2160, 1200, 1200, 1200, 1200, 1200, 1200]));
+                            body.Add(Paragraph(""));
+                            body.Add(Table(scenario.Result.Entities.Select(Words.DescribeTimes).Prepend([.. Words.EntityTimeHeaders.Select(h => h.Replace('\n', ' '))]),
+                                [2160, 1440, 1440, 1440, 1440, 1440]));
+                        }
+                    }
                     if (figures.Count > 0)
                     {
                         bool hourly = current.Result.HourlyResources.Length + current.Result.HourlyWaits.Length > 0;

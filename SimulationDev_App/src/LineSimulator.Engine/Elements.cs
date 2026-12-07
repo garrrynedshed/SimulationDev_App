@@ -125,6 +125,7 @@ public sealed class Dispose(Simulation sim, string key) : Element(sim, key, 0)
             throw new FormatException($"{Key}: part {part.Id} left while still holding a resource. Add a Release on this route.");
         Sim.InLine--;
         Sim.Disposed++;
+        Sim.Entities.Left(part, disposed: true);
         // A temporary batch that leaves the model takes the parts it holds with it.
         if (part.Members != null) Sim.EndMembers(part);
         if (Sim.Measuring) Counted++;

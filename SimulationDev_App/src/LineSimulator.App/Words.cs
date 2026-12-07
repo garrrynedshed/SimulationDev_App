@@ -130,8 +130,30 @@ public sealed class Words
             MeasureKind.ResourceSeizures => ($"{name}: seizures per repeat", m.Value.Mean.ToString("0.###", Culture), Both(Show)),
             MeasureKind.ResourceInUse => ($"{name}: mean use (% of peak capacity)", Percent(m.Value.Mean), Both(Percent)),
             MeasureKind.ScheduledCapacity => ($"{name}: staffed units on average", Show(m.Value.Mean), Both(Show)),
+            MeasureKind.PartsWaiting => ($"{name}: parts waiting in its queue, at any moment", Show(m.Value.Mean), Both(Show)),
+            MeasureKind.ResourceBusy => ($"{name}: units busy, at any moment", Show(m.Value.Mean), Both(Show)),
             _ => ($"{name}: wait before work starts, min", Show(m.Value.Mean / 60), Both(x => Show(x / 60)))
         };
+    }
+
+    // Arena's entity statistics, in two tables as Arena reports them: how many, and where the time went.
+    public static readonly string[] EntityCountHeaders = ["Parts", "In\nper repeat", "Out\nper repeat", "In the model\nat any moment",
+        "Time in the model\nmin", "Shortest\nmin", "Longest\nmin"];
+    public static readonly string[] EntityTimeHeaders = ["Parts", "Working\nmin", "Waiting\nmin", "Blocked\nmin", "Other\nmin", "Total\nmin"];
+    public const string EntityDefinition = "After the warm-up, by entity type. Time in the model runs from when a part was made to when it left at a Dispose. "
+        + "Working, waiting (for a resource or in a buffer) and blocked (finished, with no room ahead) are parts of it; other is the rest, such as travel. "
+        + "A part counts under the entity type it has at that moment. Times are averages over the repeats.";
+    private static string EntityName(EntityStatistic e) => e.Type == null ? "All parts" : e.Type == "" ? "No entity type" : e.Type;
+    private static string Amount(double? value, int places = 2) => value is double v ? Rounded(v, Math.Abs(v) >= 100 ? 1 : places) : "-";
+
+    public static string[] DescribeCounts(EntityStatistic e) => [EntityName(e), Amount(e.In.Mean, 1), Amount(e.Out.Mean, 1), Amount(e.WorkInProcess.Mean),
+        Amount(e.TotalSeconds?.Mean / 60), Amount(e.MinimumSeconds / 60), Amount(e.MaximumSeconds / 60)];
+
+    public static string[] DescribeTimes(EntityStatistic e)
+    {
+        double? other = e is { TotalSeconds: { } t, WorkingSeconds: { } w, WaitingSeconds: { } q, BlockedSeconds: { } b } ? Math.Max(0, t.Mean - w.Mean - q.Mean - b.Mean) : null;
+        return [EntityName(e), Amount(e.WorkingSeconds?.Mean / 60), Amount(e.WaitingSeconds?.Mean / 60), Amount(e.BlockedSeconds?.Mean / 60), Amount(other / 60),
+            Amount(e.TotalSeconds?.Mean / 60)];
     }
 
     public string[] Describe(RecordedStatistic s)

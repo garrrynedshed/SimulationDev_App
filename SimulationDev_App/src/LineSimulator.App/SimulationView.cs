@@ -450,6 +450,12 @@ public sealed partial class SimulationView : UserControl
             Section("Recorded statistics", "What the Record elements collected after the warm-up. A counter shows its count per repeat; a tally, the average of the values recorded in each repeat.");
             page.Children.Add(Table(["Counter or tally", "Average", "Likely average", "Minimum", "Maximum", "Observations"], r.Statistics.Select(s => (false, w.Describe(s)))));
         }
+        if (r.Entities.Count > 0)
+        {
+            Section("Parts in the model", Words.EntityDefinition);
+            page.Children.Add(Table(Words.EntityCountHeaders, r.Entities.Select(e => (false, Words.DescribeCounts(e)))));
+            page.Children.Add(Table(Words.EntityTimeHeaders, r.Entities.Select(e => (false, Words.DescribeTimes(e)))).With(new(0, 8, 0, 0)));
+        }
         Section("How sure is this?", w.HowSure, false);
     }
 

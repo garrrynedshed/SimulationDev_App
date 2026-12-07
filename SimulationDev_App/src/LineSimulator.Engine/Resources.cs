@@ -298,6 +298,19 @@ public sealed class Process : Element
     private readonly RandomStream? setRng;
     public Tally WaitSeconds { get; } = new();
     public long Queued { get; private set; }
+    private TimeAverage? partsWaiting;
+    /// Arena's number waiting in the queue, on average over the measured time.
+    public TimeAverage PartsWaiting => partsWaiting ??= new(Sim);
+    private void Queue(int change)
+    {
+        Queued += change;
+        PartsWaiting.Add(change);
+    }
+    protected internal override void Finish()
+    {
+        PartsWaiting.Add(0);
+        base.Finish();
+    }
     public override long Inside => jobs.Count;
     protected internal override bool HasRoom => true;
 
@@ -327,7 +340,7 @@ public sealed class Process : Element
     {
         var job = new Job(part, Sim.Now);
         jobs.Add(part, job);
-        Queued++;
+        Queue(1);
         job.Request = new(part, options.Priority?.Invoke(part) ?? 0, Options, _ => Begin(job), options.CanInterrupt,
             options.Interruptible ? _ => Suspend(job) : null, options.LastInFirstOut);
         if (!Sim.ResourceRequests.Request(job.Request))
@@ -337,7 +350,7 @@ public sealed class Process : Element
     private void Begin(Job job)
     {
         var part = job.Part;
-        Queued--;
+        Queue(-1);
         var member = job.Request.Allocation[0].Resource;
         cursor = (Array.IndexOf(members, member)+1)%members.Length;
         part.HeldResource = member;
@@ -364,7 +377,7 @@ public sealed class Process : Element
         job.Part.HeldResource = null;
         job.Ticket = null;
         job.QueuedAt = Sim.Now;
-        Queued++;
+        Queue(1);
         Sim.MovementTrace?.Record(job.Part, Sim.Now, AnimationMovementKind.Queued, Key);
     }
 
@@ -447,6 +460,19 @@ public sealed class Seize : Element
     private long inside;
     public long Queued { get; private set; }
     public Tally WaitSeconds { get; } = new();
+    private TimeAverage? partsWaiting;
+    /// Arena's number waiting in the queue, on average over the measured time.
+    public TimeAverage PartsWaiting => partsWaiting ??= new(Sim);
+    private void Queue(int change)
+    {
+        Queued += change;
+        PartsWaiting.Add(change);
+    }
+    protected internal override void Finish()
+    {
+        PartsWaiting.Add(0);
+        base.Finish();
+    }
     public override long Inside => inside;
     protected internal override bool HasRoom => true;
 
@@ -460,10 +486,10 @@ public sealed class Seize : Element
     protected override void Arrive(Part part)
     {
         inside++;
-        Queued++;
+        Queue(1);
         var request = new ResourceRequest(part, priority?.Invoke(part) ?? 0, () => options, taken =>
         {
-            Queued--;
+            Queue(-1);
             long waiting = Sim.Now-part.EnteredAt;
             part.Waiting += waiting;
             if (Sim.Measuring || Sim.Warmup == 0) WaitSeconds.Add(waiting/1e6);
