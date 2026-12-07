@@ -12,6 +12,21 @@ public static class TransferBlocks
     /// Fields that hold one formula on one line.
     public static readonly string[] OneLineFields = [DestinationFormula];
 
+    /// Where a Route or a Transport sends each part.
+    internal static Field[] DestinationFields() =>
+    [
+        new(SendTo, "Send each part to", FieldKind.Choice) { Options = [
+            new(ToLocation, "A location"),
+            new(BySequence, "The next location in its sequence",
+                "Adds 1 to Entity.Jobstep, then goes to that step of the Sequence that Entity.Sequence names, and makes the step's assignments."),
+            new(ByFormula, "The location a formula names", "A text formula, such as Entity.Type when the entity types are named after locations.")],
+            Arena = "Destination Type: Station, By Sequence, or Expression" },
+        new(Destination, "Location", FieldKind.Reference)
+            { ReferenceTo = ElementTypes.Location, Shown = e => e.Choice(SendTo) == ToLocation, Arena = "Station Name" },
+        new(DestinationFormula, "Location name (text formula)", FieldKind.Script)
+            { MissingValue = Value.Blank, Shown = e => e.Choice(SendTo) == ByFormula, Arena = "Expression" },
+    ];
+
     private static Field[] Trip() =>
     [
         ElementTypes.Time(RouteTime, "Route time", "s", "per trip") with { Arena = "Route Time" },
@@ -32,18 +47,7 @@ public static class TransferBlocks
             + "It is not connected onward.",
             "M3 16c2-7 6-9 8-5s4 4 6-3M14.5 6.5l2.5 1.5 1-2.8")
         {
-            Fields = [
-                new(SendTo, "Send each part to", FieldKind.Choice) { Options = [
-                    new(ToLocation, "A location"),
-                    new(BySequence, "The next location in its sequence",
-                        "Adds 1 to Entity.Jobstep, then goes to that step of the Sequence that Entity.Sequence names, and makes the step's assignments."),
-                    new(ByFormula, "The location a formula names", "A text formula, such as Entity.Type when the entity types are named after locations.")],
-                    Arena = "Destination Type: Station, By Sequence, or Expression" },
-                new(Destination, "Location", FieldKind.Reference)
-                    { ReferenceTo = ElementTypes.Location, Shown = e => e.Choice(SendTo) == ToLocation, Arena = "Station Name" },
-                new(DestinationFormula, "Location name (text formula)", FieldKind.Script)
-                    { MissingValue = Value.Blank, Shown = e => e.Choice(SendTo) == ByFormula, Arena = "Expression" },
-                .. Trip()]
+            Fields = [.. DestinationFields(), .. Trip()]
         },
         new(ElementTypes.PickStation, "PickStation", "Transfer",
             "Sends each part to the location with the smallest, or the largest, value of a formula, such as the fewest parts on their way there. "
@@ -72,11 +76,12 @@ public static class TransferBlocks
     /// The canvas summary.
     public static string Summary(Element e) => e.Type switch
     {
-        ElementTypes.Route => Trip(e) + e.Choice(SendTo) switch { BySequence => ", by sequence", ByFormula => ", by formula", _ => "" },
+        ElementTypes.Route => Trip(e) + Sending(e),
         ElementTypes.PickStation => $"{(e.Choice(PickRule) == Largest ? "Largest" : "Smallest")} of {Lines(e, Choices).Length}",
         ElementTypes.Sequence => Lines(e, Steps).Length == 1 ? "1 step" : $"{Lines(e, Steps).Length} steps",
         _ => ""
     };
+    internal static string Sending(Element e) => e.Choice(SendTo) switch { BySequence => ", by sequence", ByFormula => ", by formula", _ => "" };
     private static string Trip(Element e) => e.Choice(RouteTimeVaries) == "formula" ? "Formula"
         : e[RouteTime].Number is { } n ? $"{Value.ShowNumber(n, CultureInfo.CurrentCulture)} {e[RouteTime].Unit}" : "";
 
@@ -102,7 +107,7 @@ public static class TransferBlocks
     /// for a Route by sequence, every location for a Route by formula, and a PickStation's.
     public static IEnumerable<string> Destinations(ModelDoc doc, Element e) => e.Type switch
     {
-        ElementTypes.Route => e.Choice(SendTo) switch
+        ElementTypes.Route or ElementTypes.Transport => e.Choice(SendTo) switch
         {
             BySequence => doc.Elements.Where(s => s.Type == ElementTypes.Sequence).SelectMany(s => NamedLocations(doc, s)),
             ByFormula => doc.Elements.Where(l => l.Type == ElementTypes.Location).Select(l => l.Id),
@@ -122,13 +127,8 @@ public static class TransferBlocks
         }
         switch (e.Type)
         {
-            case ElementTypes.Route when e.Choice(SendTo) == ByFormula:
-                if (e[DestinationFormula].IsBlank) faults.Add(new(DestinationFormula, "Enter a formula that gives a location's name, such as Entity.Type.", true));
-                else Try(DestinationFormula, () => formulas?.Text(e.DisplayName, e.Choice(DestinationFormula), e.Id));
-                break;
-            case ElementTypes.Route when e.Choice(SendTo) == BySequence:
-                if (!doc.Elements.Any(s => s.Type == ElementTypes.Sequence))
-                    faults.Add(new(SendTo, "Add a Sequence that lists the locations, and set Entity.Sequence with an Assign before the Route.", true));
+            case ElementTypes.Route:
+                CheckDestination(doc, e, formulas, faults);
                 break;
             case ElementTypes.PickStation:
                 var choices = Lines(e, Choices);
@@ -155,6 +155,20 @@ public static class TransferBlocks
                 }
                 break;
         }
+    }
+
+    /// The checks of a Route's or a Transport's destination, beyond the location it names.
+    internal static void CheckDestination(ModelDoc doc, Element e, ModelFormulas? formulas, List<Fault> faults)
+    {
+        if (e.Choice(SendTo) == ByFormula)
+        {
+            if (e[DestinationFormula].IsBlank) faults.Add(new(DestinationFormula, "Enter a formula that gives a location's name, such as Entity.Type.", true));
+            else
+                try { formulas?.Text(e.DisplayName, e.Choice(DestinationFormula), e.Id); }
+                catch (FormatException ex) { faults.Add(new(DestinationFormula, ex.Message, false)); }
+        }
+        else if (e.Choice(SendTo) == BySequence && !doc.Elements.Any(s => s.Type == ElementTypes.Sequence))
+            faults.Add(new(SendTo, $"Add a Sequence that lists the locations, and set Entity.Sequence with an Assign before the {e.Kind.Name}.", true));
     }
 
     /// The assignments of a sequence step, separated by semicolons outside quotes.
@@ -221,7 +235,8 @@ public static class TransferBlocks
         SequenceSet? sequences, Duration time, Func<Part, long>? formulaTime) =>
         new(sim, key, WhereTo(sim, e, key, doc, structure, formulas, sequences), time, formulaTime);
 
-    private static Func<Part, Location> WhereTo(Simulation sim, Element e, string key, ModelDoc doc, Structure structure, ModelFormulas formulas,
+    /// Where each part goes, for a Route, a PickStation or a Transport.
+    internal static Func<Part, Location> WhereTo(Simulation sim, Element e, string key, ModelDoc doc, Structure structure, ModelFormulas formulas,
         SequenceSet? sequences)
     {
         if (e.Type == ElementTypes.PickStation)
@@ -251,8 +266,8 @@ public static class TransferBlocks
                 return part => sequences!.Next(part, e.DisplayName);
             case ByFormula:
                 var named = formulas.Text(e.DisplayName, e.Choice(DestinationFormula), key + "/destination");
-                var locations = structure.InOrder.Where(l => l.Type == ElementTypes.Location)
-                    .ToDictionary(l => l.Name.Trim(), l => structure.KeyOf(l.Id), StringComparer.OrdinalIgnoreCase);
+                var locations = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var l in structure.InOrder.Where(l => l.Type == ElementTypes.Location)) locations.TryAdd(l.Name.Trim(), structure.KeyOf(l.Id));
                 return part =>
                 {
                     string name = named(part).Trim();

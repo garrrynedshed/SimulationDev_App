@@ -16,6 +16,8 @@ public static class Checker
         var problems = new List<Problem>();
         var entered = doc.Elements.SelectMany(e => e.To).OfType<string>().Concat(doc.Elements.SelectMany(e => TransferBlocks.Destinations(doc, e))).ToHashSet();
         var reached = Reached(doc);
+        var unitsOnly = TransporterBlocks.UnitPlaces(doc);
+        unitsOnly.ExceptWith(entered);
         var names = doc.Elements.Select(e => e.Name.Trim().ToUpperInvariant()).CountBy(n => n).ToDictionary();
         bool hasCreate = doc.Elements.Any(e => e.Type == ElementTypes.Create);
         int clockCount = doc.Elements.Count(e => e.Type == ElementTypes.ShiftClock);
@@ -83,6 +85,7 @@ public static class Checker
             if (e.Type == ElementTypes.Failure) FailureBlock.Check(e, formulas, faults);
             if (e.Type == ElementTypes.ReadWrite) ReadWriteBlock.Check(e, formulas, csvDirectory, faults);
             if (TransferBlocks.Uses(e)) TransferBlocks.Check(doc, e, formulas, faults);
+            if (TransporterBlocks.Uses(e)) TransporterBlocks.Check(doc, e, formulas, faults);
             if (e.Name.Trim() == "") faults.Add(new("name", "Enter a name.", true));
             else if (names[e.Name.Trim().ToUpperInvariant()] > 1) faults.Add(new("name", "Another element has the same name. Give each its own.", false));
             foreach (var f in e.ShownFields)
@@ -91,7 +94,8 @@ public static class Checker
                 {
                     if (f.Key is "shiftSet" or "shiftMember") continue; // Catalog references are validated above.
                     if (e.Type == ElementTypes.Record && f.Kind == FieldKind.Script) continue; // RecordBlock.Check above.
-                    if ((AdvancedBlocks.Uses(e) || TransferBlocks.Uses(e) || e.Type is ElementTypes.Statistic or ElementTypes.Failure or ElementTypes.ReadWrite)
+                    if ((AdvancedBlocks.Uses(e) || TransferBlocks.Uses(e) || TransporterBlocks.Uses(e)
+                            || e.Type is ElementTypes.Statistic or ElementTypes.Failure or ElementTypes.ReadWrite)
                         && f.Kind == FieldKind.Script)
                         continue; // Checked above.
                     if (f.Kind == FieldKind.Distribution)
@@ -147,10 +151,12 @@ public static class Checker
                 }
                 catch (FormatException ex) { faults.Add(new(f.Key,ex.Message,false)); }
             }
+            // A place for transporter units only, where no part arrives, needs no connections.
+            bool forUnitsOnly = unitsOnly.Contains(e.Id);
             for (int i = 0; i < e.To.Length; i++)
-                if (e.To[i] == null && e.ExitLabels.ElementAtOrDefault(i) is var exit)
+                if (e.To[i] == null && !forUnitsOnly && e.ExitLabels.ElementAtOrDefault(i) is var exit)
                     faults.Add(new($"to{i}", string.IsNullOrEmpty(exit) ? "Connect it to the next element." : $"Connect \"{exit}\" to the next element.", true));
-            if (e.Kind.CanBeConnectedTo)
+            if (e.Kind.CanBeConnectedTo && !forUnitsOnly)
             {
                 if (!entered.Contains(e.Id)) faults.Add(new("in", "Connect an element to it.", true));
                 else if (hasCreate && !reached.Contains(e.Id)) faults.Add(new("in", "No parts can reach it. Connect it to the rest of the model.", true));

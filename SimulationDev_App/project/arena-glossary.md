@@ -64,6 +64,11 @@ In the application:
 | Sequence | Sequence | One step per line: a location, then its assignments, separated by semicolons, as in `Lathe \| Work = 5; Kind = "A"`. A step's assignments are made as the part sets off for it, before the route time is worked out. |
 | Entity.Sequence, Entity.Jobstep, Entity.Station | The same names | Assign Entity.Sequence before a Route by sequence. Assigning it does not set Entity.Jobstep back to 0: to start a part on a new sequence, assign `Entity.Jobstep = 0` as well. Entity.Station is the destination from the moment a part sets off, so a route time formula can use it. |
 | NE | NE | Parts on their way to a location, from the moment they set off until they go on from it. A part waiting at the end of its route for room still counts. |
+| Transporter, Distance | Transporter | Free-path transporters. Number of Units is "Units", and Velocity is "Speed", in metres per second, empty or loaded. Every unit starts at one location. The Distance data module is on the Transporter, as "Distances": one line for each pair of locations, the same both ways. A location named only there, such as a depot, needs no connections. |
+| Request | Request | The selection rules Cyclical, Random, Preferred Order, Specific Member, Largest Distance and Smallest Distance, and a priority formula. The unit comes to the location the part is at, so the part must have reached one. Waiting for a unit and the unit's trip to the part count as transfer time. |
+| Transport | Transport | Destination Type Station, By Sequence or Expression, as on a Route. The trip takes the distance at the transporter's speed. |
+| Free | Free | The unit stays where it is, and goes to the first part waiting for it, in priority order. |
+| NT, MT | NT, MT | A transporter's busy units, and all its units. |
 
 ## The application's own elements
 
@@ -93,7 +98,7 @@ In the application:
 
 ## Results
 
-The results follow Arena's Category Overview: parts by entity type, queues, resources and units busy, and value-added, non-value-added, transfer, wait and other time. Blocked time, waiting for room, is the application's own. Each average has a half width, a 95% confidence interval over the repeats. The results also export to an Excel workbook.
+The results follow Arena's Category Overview: parts by entity type, queues, resources and units busy, transporters, and value-added, non-value-added, transfer, wait and other time. Blocked time, waiting for room, is the application's own. Each average has a half width, a 95% confidence interval over the repeats. The results also export to an Excel workbook.
 
 ## Expressions
 
@@ -104,7 +109,7 @@ The results follow Arena's Category Overview: parts by entity type, queues, reso
 | Comparisons and logic | `==`, `<>`, `<`, `>`, `<=` and `>=`, with Arena's `.EQ.`, `.NE.`, `.LT.`, `.GT.`, `.LE.` and `.GE.`. `&&` and `.AND.`, `\|\|` and `.OR.`. |
 | Variables | TNOW, NREP, MREP, TFIN, J, and the resource states IDLE_RES, BUSY_RES, INACTIVE_RES and FAILED_RES. |
 | Entity attributes | Entity.SerialNumber, Entity.CreateTime, Entity.WaitTime, Entity.Type, Entity.Sequence, Entity.Jobstep and Entity.Station. |
-| Functions that name an element | NQ, NR, MR, NC, NE, TAVG, TNUM, DAVG and STATE. Arena's `NQ(Inspect.Queue)` also works, as `NQ(Inspect)`. |
+| Functions that name an element | NQ, NR, MR, NC, NE, NT, MT, TAVG, TNUM, DAVG and STATE. Arena's `NQ(Inspect.Queue)` also works, as `NQ(Inspect)`. |
 
 The application adds IF(condition, then, else), COALESCE, ROUND, ROUNDUP, PICK and ResourceUtilization. It also has the part values PartNumber, LineEntry, ElapsedInLine, WaitingTime, WorkingTime and BlockedTime, Clock.Hour and Clock.Shift, and element values such as `Paint.Count` and `Staff.Busy`.
 
@@ -113,7 +118,7 @@ A formula with a name or function the application does not know is refused befor
 ## Not in the application yet
 
 - **Advanced Process:** Store, Unstore and Adjust Variable, and the Advanced Set, Expression, StateSet and Storage data modules.
-- **Advanced Transfer:** Transporter and Conveyor, and the modules that go with them: Request, Transport, Free, Access, Convey and Exit. Also Enter and Leave, Entity.CurrentStation and Entity.PlannedStation, station sets, and Activity Areas. Travel covers a timed move between elements in the meantime.
+- **Advanced Transfer:** Conveyor, and the modules that go with it: Access, Convey and Exit. Also Enter and Leave; Allocate, Move, Halt and Activate; guided transporters, and units that start at different locations; Entity.CurrentStation and Entity.PlannedStation; station sets; and Activity Areas. Travel covers a timed move between elements in the meantime.
 - **Module options:**
   - Process: the Specific Member, Largest Remaining Capacity and Smallest Number Busy selection rules.
   - Separate: Percent Cost to Duplicates, and Take Specific Representative Values.

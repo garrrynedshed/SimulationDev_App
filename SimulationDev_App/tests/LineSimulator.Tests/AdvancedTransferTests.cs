@@ -16,6 +16,10 @@ internal static class AdvancedTransferTests
         Check.Title("Advanced Transfer: PickStation, and a location a formula names");
         PickStation();
         FormulaDestination();
+        Check.Title("Advanced Transfer: transporters");
+        Transporters();
+        UnitRules();
+        TransporterProblems();
     }
 
     private static Simulation Hour(ModelDoc doc)
@@ -233,5 +237,171 @@ internal static class AdvancedTransferTests
         b.Editor.SetValue(send, TransferBlocks.DestinationFormula, Value.Choice("PartNumber"));
         Check.That("The formula must give a name", Fault(b.Editor.Doc, send, TransferBlocks.DestinationFormula)?.Contains("Expected a text formula") == true,
             Fault(b.Editor.Doc, send, TransferBlocks.DestinationFormula) ?? "no fault");
+    }
+
+    // ---------------------------------------------------------------- transporters
+    private static string Truck(ModelTests.Builder b, string name, int units, string home, string distances)
+    {
+        string id = b.Add(ElementTypes.Transporter, name, (TransporterBlocks.Units, units, ""), (TransporterBlocks.Speed, 1, ""));
+        b.Editor.SetValue(id, TransporterBlocks.Home, Value.Choice(home));
+        b.Editor.SetValue(id, TransporterBlocks.Distances, Value.Choice(distances));
+        return id;
+    }
+    private static string Ask(ModelTests.Builder b, string name, string truck, string rule = TransporterBlocks.Cyclical)
+    {
+        string id = b.Add(ElementTypes.Request, name, (TransporterBlocks.Selection, rule, ""));
+        b.Editor.SetValue(id, TransporterBlocks.Carrier, Value.Choice(truck));
+        return id;
+    }
+    private static string Carry(ModelTests.Builder b, string name, string truck, string to)
+    {
+        string id = b.Add(ElementTypes.Transport, name);
+        b.Editor.SetValue(id, TransporterBlocks.Carrier, Value.Choice(truck));
+        b.Editor.SetValue(id, TransferBlocks.Destination, Value.Choice(to));
+        return id;
+    }
+    private static string Drop(ModelTests.Builder b, string name, string truck)
+    {
+        string id = b.Add(ElementTypes.Free, name);
+        b.Editor.SetValue(id, TransporterBlocks.Carrier, Value.Choice(truck));
+        return id;
+    }
+    /// One part, at the given time, of the given entity type.
+    private static string OnePart(ModelTests.Builder b, string name, double at, string type = "")
+    {
+        string id = at == 0 ? Parts(b, 1, name) : b.Add("create", name, ("arrivals", "distribution", ""), ("interval", at, "s"));
+        b.Editor.SetValue(id, CreateArrivals.Max, Value.Choice("1"));
+        if (type != "") b.Editor.SetValue(id, CreateArrivals.EntityType, Value.Choice(type));
+        return id;
+    }
+
+    private static void Transporters()
+    {
+        // Places along a line: A at 0 m, B at 60, C at 100 and D at 130. One truck at 1 m/s, which starts at A.
+        // Parts at A at 20 s and 40 s go to B. A part at C at 30 s goes to D.
+        var b = new ModelTests.Builder();
+        string a = b.Add(ElementTypes.Location, "A"), toB = b.Add(ElementTypes.Location, "B"), c = b.Add(ElementTypes.Location, "C"), d = b.Add(ElementTypes.Location, "D");
+        string truck = Truck(b, "Truck", 1, a, "A | B | 60\nB | C | 40\nC | D | 30\nD | A | 130");
+        string atA = b.Add("create", "Parts at A", ("arrivals", "distribution", ""), ("interval", 20, "s"));
+        b.Editor.SetValue(atA, CreateArrivals.Max, Value.Choice("2"));
+        string askA = Ask(b, "Ask at A", truck), askC = Ask(b, "Ask at C", truck), drop = Drop(b, "Drop", truck);
+        b.Line(atA, a, Tally(b, "Busy", "NT(Truck) / MT(Truck)"), askA, Carry(b, "To B", truck, toB));
+        b.Line(OnePart(b, "Part at C", 30), c, askC, Carry(b, "To D", truck, d));
+        b.Line(toB, drop);
+        b.Line(d, drop, Tally(b, "Delivered", "TNOW"), b.Add("dispose", "Out"));
+        var doc = b.Doc(1, 0, 1);
+        Ready(doc, "A truck that fetches and carries parts is ready");
+        var sim = Hour(doc);
+        // The truck takes the first part at once: at B at 80 s. Then it drives empty from B to C for the part that has waited
+        // there since 30 s, and takes it to D: at 150 s. Then empty from D to A for the second part at A: at B at 340 s.
+        Check.That("A truck fetches each part, waiting parts in turn, and carries it: delivered at 80 s, 150 s and 340 s",
+            sim.Statistics.Tally("Delivered") is { Count: 3, Minimum: 80, Maximum: 340, Mean: 190 }, Show(sim.Statistics.Tally("Delivered")));
+        Check.That("NT counts the busy trucks and MT all of them: as the parts at A ask, none is busy, then the only one is",
+            sim.Statistics.Tally("Busy") is { Count: 2, Mean: 0.5 }, Show(sim.Statistics.Tally("Busy")));
+        var fleet = sim.Transporters.Single();
+        Check.That("Once every part is delivered, the truck is free where it dropped the last one: at B", fleet.Busy == 0 && fleet.Units[0].Place?.Key == new Structure(doc).KeyOf(toB),
+            $"{fleet.Busy} busy, at {fleet.Units[0].Place?.Key}");
+        var result = Experiment.Run(doc);
+        Check.That("Waiting for the truck, its trip to the part and the ride count as transfer time: 60 s, 120 s and 300 s, so 160 s on average",
+            result.Entities.FirstOrDefault()?.TransferSeconds?.Mean is { } transfer && Math.Abs(transfer - 160) < 1e-9, $"{result.Entities.FirstOrDefault()?.TransferSeconds?.Mean}");
+        var structure = new Structure(doc);
+        double Measure(MeasureKind kind, string id) => result.Measures.FirstOrDefault(m => m.Kind == kind && m.Key == structure.KeyOf(id))?.Value.Mean ?? double.NaN;
+        // Nothing is left to happen once the last part is delivered, so the run ends there, at 340 s.
+        Check.That("The results give the truck's use: busy from 20 s until the run ends at 340 s",
+            Math.Abs(Measure(MeasureKind.TransporterBusy, truck) - 320.0 / 340) < 1e-9 && Math.Abs(Measure(MeasureKind.TransporterInUse, truck) - 320.0 / 340) < 1e-9,
+            $"{Measure(MeasureKind.TransporterBusy, truck)} units busy, {Measure(MeasureKind.TransporterInUse, truck)} of its units");
+        Check.That("And the wait at each Request: 0 s and 110 s at A, so 55 s, and 50 s at C, with a part waiting at A for 110 s of the 340 s",
+            Measure(MeasureKind.UnitWaitSeconds, askA) == 55 && Measure(MeasureKind.UnitWaitSeconds, askC) == 50
+            && Math.Abs(Measure(MeasureKind.PartsWaiting, askA) - 110.0 / 340) < 1e-9,
+            $"{Measure(MeasureKind.UnitWaitSeconds, askA)} s and {Measure(MeasureKind.UnitWaitSeconds, askC)} s; {Measure(MeasureKind.PartsWaiting, askA)} waiting");
+        Check.That("Transporters survive saving and opening", new Structure(ModelFile.Read(ModelFile.Write(doc))).Signature == new Structure(doc).Signature);
+
+        // The second part at A goes first now: from B empty to A, then to B at 200 s. The part at C follows, at D at 270 s.
+        b.Editor.SetValue(askA, TransporterBlocks.Priority, Value.Choice("1"));
+        b.Editor.SetValue(askC, TransporterBlocks.Priority, Value.Choice("2"));
+        var delivered = Hour(b.Doc(1, 0, 1)).Statistics.Tally("Delivered");
+        Check.That("A lower priority goes first among waiting parts: delivered at 80 s, 200 s and 270 s",
+            delivered is { Count: 3, Minimum: 80, Maximum: 270 } && Math.Abs(delivered.Mean!.Value - 550.0 / 3) < 1e-9, Show(delivered));
+    }
+
+    private static void UnitRules()
+    {
+        // Two trucks start at the dock. The first part takes truck 1 to the far end, 100 m away, and frees it there at 100 s.
+        // At 200 s a part at the far end asks for a truck: truck 1 is there, and truck 2 is 100 m away at the dock.
+        var b = new ModelTests.Builder();
+        string dock = b.Add(ElementTypes.Location, "Dock"), far = b.Add(ElementTypes.Location, "Far"), gate = b.Add(ElementTypes.Location, "Gate");
+        string trucks = Truck(b, "Trucks", 2, dock, "Dock | Far | 100\nFar | Gate | 100");
+        string returning = b.Add("decide", "Returning?", ("decideMode", "formula", ""), ("condition", "Entity.Type == \"Return\"", ""));
+        string call = Ask(b, "Call", trucks), drop = Drop(b, "Drop", trucks);
+        b.Line(OnePart(b, "Load", 0, "Delivery"), dock, Ask(b, "Fetch", trucks, TransporterBlocks.PreferredOrder), Carry(b, "To far", trucks, far));
+        b.Line(OnePart(b, "Return", 200, "Return"), far, returning, call, Carry(b, "To gate", trucks, gate));
+        b.Editor.Connect(returning, 1, drop);
+        b.Line(gate, Tally(b, "Back", "TNOW"), drop, b.Add("dispose", "Out"));
+        Ready(b.Doc(1, 0, 1), "Two trucks for parts at two places are ready");
+        double Back() => Hour(b.Doc(1, 0, 1)).Statistics.Tally("Back") is { Count: 1, Mean: { } at } ? at : double.NaN;
+        foreach (var (rule, unit, expected, what) in new[] {
+            (TransporterBlocks.Nearest, "", 300.0, "The nearest truck: the one already there, so the part is at the gate at 300 s"),
+            (TransporterBlocks.Farthest, "", 400.0, "The farthest: the one at the dock, which first drives 100 m, so at the gate at 400 s"),
+            (TransporterBlocks.Cyclical, "", 400.0, "The next in turn after truck 1: truck 2, so at 400 s"),
+            (TransporterBlocks.PreferredOrder, "", 300.0, "The lowest-numbered free truck: truck 1, so at 300 s"),
+            (TransporterBlocks.SpecificMember, "2", 400.0, "Truck 2, by number: at 400 s"),
+            (TransporterBlocks.SpecificMember, "3 - 2", 300.0, "Truck 1, by a formula: at 300 s") })
+        {
+            b.Editor.SetValue(call, TransporterBlocks.Selection, Value.Choice(rule));
+            b.Editor.SetValue(call, TransporterBlocks.Member, unit == "" ? Value.Blank : Value.Choice(unit));
+            Check.That(what, Back() == expected, $"{Back()} s");
+        }
+        b.Editor.SetValue(call, TransporterBlocks.Selection, Value.Choice(TransporterBlocks.AtRandom));
+        Check.That("Any free truck, at random: one of the two", Back() is 300 or 400, $"{Back()} s");
+
+        b.Editor.SetValue(call, TransporterBlocks.Selection, Value.Choice(TransporterBlocks.SpecificMember));
+        b.Editor.SetValue(call, TransporterBlocks.Member, Value.Blank);
+        Check.That("A specific truck needs its number", Fault(b.Editor.Doc, call, TransporterBlocks.Member)?.StartsWith("Enter the unit's number") == true,
+            Fault(b.Editor.Doc, call, TransporterBlocks.Member) ?? "no fault");
+        b.Editor.SetValue(call, TransporterBlocks.Member, Value.Choice("3"));
+        Check.That("A truck that does not exist stops the run, and says why", Problem(b.Doc(1, 0, 1)).Contains("Call: part 2 asks for unit 3 of Trucks, which has units 1 to 2."),
+            Problem(b.Doc(1, 0, 1)));
+        b.Editor.SetValue(call, TransporterBlocks.Selection, Value.Choice(TransporterBlocks.Nearest));
+        b.Editor.SetValue(trucks, TransporterBlocks.Distances, Value.Choice("Dock | Far | 100"));
+        Check.That("So does a trip with no distance", Problem(b.Doc(1, 0, 1)).Contains("Trucks: no distance is given between Far and Gate."), Problem(b.Doc(1, 0, 1)));
+        foreach (var (lines, fix) in new[] {
+            ("Dock | Yard | 5", "Line 1: there is no location named 'Yard'."),
+            ("Dock | Dock | 5", "Line 1: give the distance between two different locations."),
+            ("Dock | Far | -3", "Line 1: the distance must be a number of metres above 0."),
+            ("Dock, Far, 100", "Line 1: enter two locations and the metres between them, such as Dock | Store | 40."),
+            ("Dock | Far | 100\nFar | Dock | 90", "Line 2: line 1 already gives the distance between Far and Dock.") })
+        {
+            b.Editor.SetValue(trucks, TransporterBlocks.Distances, Value.Choice(lines));
+            Check.That($"Distances \"{lines.Replace("\n", "; ")}\" are refused", Fault(b.Editor.Doc, trucks, TransporterBlocks.Distances) == fix,
+                Fault(b.Editor.Doc, trucks, TransporterBlocks.Distances) ?? "no fault");
+        }
+    }
+
+    private static void TransporterProblems()
+    {
+        // A part at A is carried to B. Each model leaves out one step.
+        ModelDoc Model(bool location, bool request, bool free)
+        {
+            var b = new ModelTests.Builder();
+            string a = b.Add(ElementTypes.Location, "A"), depot = b.Add(ElementTypes.Location, "Depot"), to = b.Add(ElementTypes.Location, "B");
+            string truck = Truck(b, "Truck", 1, depot, "Depot | A | 10\nA | B | 60\nDepot | B | 50");
+            var way = new List<string> { OnePart(b, "Part", 0) };
+            if (location) way.Add(a);
+            if (request) way.Add(Ask(b, "Ask", truck));
+            way.Add(Carry(b, "Carry", truck, to));
+            b.Line([.. way]);
+            b.Line(free ? [to, Drop(b, "Drop", truck), b.Add("dispose", "Out")] : [to, b.Add("dispose", "Out")]);
+            return b.Doc(1, 0, 1);
+        }
+        var whole = Model(true, true, true);
+        Ready(whole, "A depot where the truck waits needs no connections, as no part goes there");
+        Check.That("The truck drives from the depot to the part, then carries it", Experiment.Run(whole).Entities.FirstOrDefault()?.TransferSeconds?.Mean == 70,
+            $"{Experiment.Run(whole).Entities.FirstOrDefault()?.TransferSeconds?.Mean} s of transfer");
+        Check.That("A Transport without a Request stops the run, and says why",
+            Problem(Model(true, false, true)).Contains("Carry: part 1 has no unit of Truck. Add a Request before the Transport."), Problem(Model(true, false, true)));
+        Check.That("So does a part that leaves with its truck",
+            Problem(Model(true, true, false)).Contains("Out: part 1 left while still holding a unit of Truck. Add a Free on this route."), Problem(Model(true, true, false)));
+        string withoutPlace = Problem(Model(false, true, true));
+        Check.That("And a part at no location that asks for a truck", withoutPlace.Contains("Ask: part 1 is at no location, so no unit can come to it."), withoutPlace);
     }
 }

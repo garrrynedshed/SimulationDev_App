@@ -32,7 +32,13 @@ public enum MeasureKind { ScrapPerHour, NotCountedPerHour, PartsInBuffer, WaitSe
     /// Arena's failed state: the share of the time a resource is down for failures.
     ResourceDown,
     /// Failures of a resource that started in the measured time, per repeat.
-    ResourceFailures }
+    ResourceFailures,
+    /// Arena's waiting time in a Request's queue: seconds until a transporter unit is free.
+    UnitWaitSeconds,
+    /// Arena's number busy: units of a transporter that belong to a part, at any moment.
+    TransporterBusy,
+    /// Arena's utilization of a transporter: the share of its units busy.
+    TransporterInUse }
 public sealed record Measure(MeasureKind Kind, string Key, Estimate Value);
 /// What Record elements collected, as Arena reports counters and tallies.
 /// <param name="Value">A counter's count per repeat, or a tally's average observation per repeat. Null if nothing was observed.</param>

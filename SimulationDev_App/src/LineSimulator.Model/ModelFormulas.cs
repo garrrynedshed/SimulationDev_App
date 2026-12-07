@@ -51,10 +51,17 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
             case "NE" when element.Type == ElementTypes.Location:
                 return new(false, _ => (double)((Location)Node()).EnRoute);
             case "NE": throw new FormatException($"NE({target}): '{element.DisplayName}' is not a Location.");
-            case "NQ" when element.Type is ElementTypes.Process or ElementTypes.Seize or ElementTypes.Buffer or ElementTypes.Batch or ElementTypes.Hold or ElementTypes.Match:
+            // Arena's NT and MT: a transporter's busy units, and all its units.
+            case "NT" or "MT" when element.Type == ElementTypes.Transporter:
+                Transporter? fleet = null;
+                Transporter Fleet() => fleet ??= sim.Transporters.First(t => t.Key == structure.KeyOf(element.Id));
+                return function == "NT" ? new(false, _ => (double)Fleet().Busy) : new(false, _ => (double)Fleet().Units.Count);
+            case "NT" or "MT": throw new FormatException($"{function}({target}): '{element.DisplayName}' is not a Transporter.");
+            case "NQ" when element.Type is ElementTypes.Process or ElementTypes.Seize or ElementTypes.Buffer or ElementTypes.Batch or ElementTypes.Hold
+                or ElementTypes.Match or ElementTypes.Request:
                 return new(false, _ => (double)(Node() switch { Process p => p.Queued, Seize s => s.Queued, Batch b => b.Waiting,
-                    Hold h => h.Queued, Engine.Match m => m.Queued, PartBuffer b => b.Inside, _ => 0 }));
-            case "NQ": throw new FormatException($"NQ({target}): '{element.DisplayName}' has no queue. Use a Process, Seize, Hold, Match, Buffer or Batch.");
+                    Hold h => h.Queued, Engine.Match m => m.Queued, Engine.Request r => r.Queued, PartBuffer b => b.Inside, _ => 0 }));
+            case "NQ": throw new FormatException($"NQ({target}): '{element.DisplayName}' has no queue. Use a Process, Seize, Hold, Match, Request, Buffer or Batch.");
             case "NR" or "MR" when element.Type == ElementTypes.Resource:
                 return function == "NR" ? new(false, _ => (double)Pool().Busy) : new(false, _ => (double)Pool().StaffedCapacity);
             // Arena's resource states, to compare with IDLE_RES, BUSY_RES, INACTIVE_RES and FAILED_RES.

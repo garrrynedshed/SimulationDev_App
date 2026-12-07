@@ -39,10 +39,11 @@ public static class Experiment
                 ? new Resource(sim,structure.KeyOf(e.Id),(int)e.Number("count")) : new Resource(sim,structure.KeyOf(e.Id),schedule));
         var nodes = new Dictionary<string, Node>();
         var sequences = structure.InOrder.Any(e => e.Type == T.Sequence) ? new TransferBlocks.SequenceSet(doc, structure, sim, formulas) : null;
+        var transporters = TransporterBlocks.Build(sim, doc, structure);
         if (hourly != null)
             foreach (var resource in resources.Values)
                 hourly.Resources.Add(resource.Key, resource.MeasureByClockHour(clockStart));
-        foreach (var element in structure.InOrder.Where(e => e.Type is not (T.Resource or T.Statistic or T.Failure or T.Sequence)))
+        foreach (var element in structure.InOrder.Where(e => e.Type is not (T.Resource or T.Statistic or T.Failure or T.Sequence or T.Transporter)))
         {
             var e = SavedDistributions.EffectiveElement(doc, element);
             string key = structure.KeyOf(e.Id);
@@ -117,7 +118,11 @@ public static class Experiment
                 T.ReadWrite => ReadWriteBlock.Build(sim, e, key, formulas, fileDirectory ?? Environment.CurrentDirectory),
                 T.Dispose => new Dispose(sim, key),
                 T.Travel => new Travel(sim, key, Time("travelTime", "travelTimeVaries"), FormulaTime("travelTime")),
-                T.Location => new Location(sim, key),
+                T.Location => new Location(sim, key, e.To[0] == null ? 0 : 1),
+                T.Request => TransporterBlocks.BuildRequest(sim, e, key, transporters[e.Choice(TransporterBlocks.Carrier)], formulas),
+                T.Transport => new Transport(sim, key, transporters[e.Choice(TransporterBlocks.Carrier)],
+                    TransferBlocks.WhereTo(sim, e, key, doc, structure, formulas, sequences)),
+                T.Free => new Free(sim, key, transporters[e.Choice(TransporterBlocks.Carrier)]),
                 T.Route or T.PickStation => TransferBlocks.Build(sim, e, key, doc, structure, formulas, sequences,
                     Time(TransferBlocks.RouteTime, TransferBlocks.RouteTimeVaries), FormulaTime(TransferBlocks.RouteTime)),
                 T.Buffer => new PartBuffer(sim, key, (int)e.Number("holds")),
@@ -136,8 +141,10 @@ public static class Experiment
                 _ => throw new InvalidOperationException($"No engine element for {e.Type}.")
             };
         }
+        // Every exit is connected, except that of a place for transporter units only.
         foreach (var e in structure.InOrder)
-            for (int i = 0; i < e.To.Length; i++) nodes[e.Id].To(nodes[e.To[i]!], i);
+            for (int i = 0; i < e.To.Length; i++)
+                if (e.To[i] is { } to) nodes[e.Id].To(nodes[to], i);
         foreach (var e in structure.InOrder.Where(e => e.Type == T.Statistic)) StatisticBlock.Build(sim, e, structure.KeyOf(e.Id), formulas);
         foreach (var e in structure.InOrder.Where(e => e.Type == T.Failure))
             FailureBlock.Build(e, structure.KeyOf(e.Id), resources[e.Choice(FailureBlock.Resource)], formulas);
@@ -428,6 +435,10 @@ public static class Experiment
                         Measures.Add((MeasureKind.HeldSeconds, h.Key, h.WaitSeconds.Mean));
                         Measures.Add((MeasureKind.PartsWaiting, h.Key, h.PartsWaiting.Mean));
                         break;
+                    case Request r:
+                        Measures.Add((MeasureKind.UnitWaitSeconds, r.Key, r.WaitSeconds.Mean));
+                        Measures.Add((MeasureKind.PartsWaiting, r.Key, r.PartsWaiting.Mean));
+                        break;
                     case Match m:
                         Measures.Add((MeasureKind.MatchSeconds, m.Key, m.WaitSeconds.Mean));
                         Measures.Add((MeasureKind.PartsWaiting, m.Key, m.PartsWaiting.Mean));
@@ -456,6 +467,11 @@ public static class Experiment
                     Measures.Add((MeasureKind.ResourceDown, r.Key, r.Failed.Mean));
                     Measures.Add((MeasureKind.ResourceFailures, r.Key, r.Failures));
                 }
+            }
+            foreach (var t in sim.Transporters)
+            {
+                Measures.Add((MeasureKind.TransporterBusy, t.Key, t.BusyUnits.Mean));
+                Measures.Add((MeasureKind.TransporterInUse, t.Key, t.BusyUnits.Mean / t.Units.Count));
             }
         }
     }

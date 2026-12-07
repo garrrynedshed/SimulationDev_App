@@ -89,6 +89,9 @@ public sealed class Part
     public Location? Station { get; internal set; }
     /// The location the part is on its way to, while a route takes it there.
     internal Location? HeadingTo { get; set; }
+    /// The transporter units the part holds, from its Request until its Free. They stay with this part, not its copies.
+    internal List<Transporter.Unit>? Carriers { get; set; }
+    internal Transporter.Unit? Carrier(Transporter transporter) => Carriers?.Find(unit => unit.Owner == transporter);
 
     /// A new part with the same entity values, attributes and times. Reservations stay with this part.
     internal Part Clone(long id) => new()
@@ -348,6 +351,7 @@ public sealed class Simulation(int seed, int replication, ISimulationListener? l
     private readonly Dictionary<string, Node> nodes = [];
     private readonly List<Node> inOrder = [];
     private readonly List<Resource> resources = [];
+    private readonly List<Transporter> transporters = [];
     internal ResourceScheduler ResourceRequests { get; } = new();
     private long sequence, mark;
     private int stepsAtThisTime;
@@ -360,6 +364,7 @@ public sealed class Simulation(int seed, int replication, ISimulationListener? l
     public bool Measuring => Now > Warmup;
     public IReadOnlyList<Node> Nodes => inOrder;
     public IReadOnlyList<Resource> Resources => resources;
+    public IReadOnlyList<Transporter> Transporters => transporters;
     public Node this[string key] => nodes[key];
     public long Created { get; internal set; }
     public Dictionary<string,object> Variables { get; } = new(StringComparer.OrdinalIgnoreCase);
@@ -428,6 +433,7 @@ public sealed class Simulation(int seed, int replication, ISimulationListener? l
         Consumed += members;
         batch.Members = null;
     }
+    internal void Add(Transporter transporter) => transporters.Add(transporter);
     internal void Add(Resource resource)
     {
         resources.Add(resource);
@@ -510,6 +516,7 @@ public sealed class Simulation(int seed, int replication, ISimulationListener? l
         if (Ending == RunEnding.FullTime) Now = end;
         foreach (var element in elements) element.Finish();
         foreach (var resource in resources) resource.Finish();
+        foreach (var transporter in transporters) transporter.Finish();
         Entities.Finish();
         statistics?.Finish();
         foreach (var e in elements.Where(e => e is not Dispose && e.Inside != e.Entered + e.Produced - e.Left - e.Consumed))
@@ -762,6 +769,8 @@ public abstract class Element : Node
     {
         if (into == null && part.Reservations is { Count: > 0 })
             throw new FormatException($"{Key}: part {part.Id} would end here while still holding a resource. Add a Release before it.");
+        if (into == null && part.Carriers is [var unit, ..])
+            throw new FormatException($"{Key}: part {part.Id} would end here while still holding a unit of {unit.Owner.Key}. Add a Free before it.");
         Consumed++;
         Content.Add(-1);
         Sim.InLine--;

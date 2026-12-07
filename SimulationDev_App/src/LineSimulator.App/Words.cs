@@ -118,7 +118,8 @@ public sealed class Words
     public (string What, string Average, string Range) Describe(Measure m)
     {
         string name = Name(m.Key);
-        int places = Math.Abs(m.Kind is MeasureKind.WaitSeconds or MeasureKind.HeldSeconds or MeasureKind.MatchSeconds ? m.Value.Mean / 60 : m.Value.Mean) >= 1 ? 1 : 2;
+        int places = Math.Abs(m.Kind is MeasureKind.WaitSeconds or MeasureKind.HeldSeconds or MeasureKind.MatchSeconds or MeasureKind.UnitWaitSeconds
+            ? m.Value.Mean / 60 : m.Value.Mean) >= 1 ? 1 : 2;
         string Show(double x) => Rounded(x, places);
         string Both(Func<double, string> f) => !m.Value.HasInterval ? "unavailable (one repeat)" : $"{f(m.Value.Low)} to {f(m.Value.High)}";
         return m.Kind switch
@@ -136,6 +137,9 @@ public sealed class Words
             MeasureKind.MatchSeconds => ($"{name}: wait for a match, min", Show(m.Value.Mean / 60), Both(x => Show(x / 60))),
             MeasureKind.ResourceDown => ($"{name}: down for failures (% of the time)", Percent(m.Value.Mean), Both(Percent)),
             MeasureKind.ResourceFailures => ($"{name}: failures per repeat", m.Value.Mean.ToString("0.###", Culture), Both(Show)),
+            MeasureKind.UnitWaitSeconds => ($"{name}: wait for a transporter unit, min", Show(m.Value.Mean / 60), Both(x => Show(x / 60))),
+            MeasureKind.TransporterBusy => ($"{name}: units busy, at any moment", Show(m.Value.Mean), Both(Show)),
+            MeasureKind.TransporterInUse => ($"{name}: mean use (% of its units)", Percent(m.Value.Mean), Both(Percent)),
             _ => ($"{name}: wait before work starts, min", Show(m.Value.Mean / 60), Both(x => Show(x / 60)))
         };
     }

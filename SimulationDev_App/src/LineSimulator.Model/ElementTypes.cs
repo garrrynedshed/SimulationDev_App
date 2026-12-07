@@ -43,7 +43,8 @@ public static class ElementTypes
         Seize = "seize", TrySeize = "trySeize", Release = "release", ShiftClock = "shiftClock", Record = "record",
         Batch = "batch", Separate = "separate", Hold = "hold", Signal = "signal", Search = "search", Remove = "remove",
         Match = "match", Pickup = "pickup", Dropoff = "dropoff", Statistic = "statistic", Failure = "failure", ReadWrite = "readWrite",
-        Location = "location", Route = "route", PickStation = "pickStation", Sequence = "sequence";
+        Location = "location", Route = "route", PickStation = "pickStation", Sequence = "sequence",
+        Transporter = "transporter", Request = "request", Transport = "transport", Free = "free";
     public const string Same = "same", Random = "random", Always = "always", Output = "output", Scrap = "scrap", Neither = "neither";
 
     public static readonly IReadOnlyDictionary<string, double> SecondsPerUnit =
@@ -251,6 +252,7 @@ public static class ElementTypes
         CollectionBlock.Type,
         ReadWriteBlock.Type,
         .. TransferBlocks.Types,
+        .. TransporterBlocks.Types,
         new(Dispose, "Dispose", "Flow", "Where parts leave the model.", "M17 4v12M3 10h10M9 6l4 4-4 4")
         {
             Fields = [new("countAs", "Count these parts as", FieldKind.Choice) { Options = [new(Output, "Output"), new(Scrap, "Scrap"), new(Neither, "Neither")] }]

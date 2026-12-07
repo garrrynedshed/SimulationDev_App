@@ -123,6 +123,8 @@ public sealed class Dispose(Simulation sim, string key) : Element(sim, key, 0)
     {
         if (part.Reservations is { Count: > 0 })
             throw new FormatException($"{Key}: part {part.Id} left while still holding a resource. Add a Release on this route.");
+        if (part.Carriers is [var unit, ..])
+            throw new FormatException($"{Key}: part {part.Id} left while still holding a unit of {unit.Owner.Key}. Add a Free on this route.");
         Sim.InLine--;
         Sim.Disposed++;
         Sim.Entities.Left(part, disposed: true);

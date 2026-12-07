@@ -112,6 +112,9 @@ public static class ResultsWorkbook
         MeasureKind.MatchSeconds => "Wait for a match (s)",
         MeasureKind.ResourceDown => "Down for failures, share of the time",
         MeasureKind.ResourceFailures => "Failures per repeat",
+        MeasureKind.UnitWaitSeconds => "Wait for a transporter unit (s)",
+        MeasureKind.TransporterBusy => "Units busy, at any moment",
+        MeasureKind.TransporterInUse => "Use, share of its units",
         _ => kind.ToString()
     };
 
