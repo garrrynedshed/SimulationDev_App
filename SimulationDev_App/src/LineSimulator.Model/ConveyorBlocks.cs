@@ -8,6 +8,8 @@ public static class ConveyorBlocks
 {
     public const string Belt = "conveyor", Segments = "segments", Speed = "speed", CellSize = "cellSize", Kind = "conveyorType", Cells = "cells";
     public const string NonAccumulating = "nonAccumulating", Accumulating = "accumulating";
+    /// Whether a conveyor runs at the start of each repeat, or waits for a Start.
+    public const string Status = "status", Running = "running", Stopped = "stopped";
     /// Fields that hold one formula on one line.
     public static readonly string[] OneLineFields = [Cells];
 
@@ -34,7 +36,11 @@ public static class ConveyorBlocks
                         "Every part on it stops while a part stands at a location: from its Access until it rides on, and from its arrival until its Exit."),
                     new(Accumulating, "Parts behind it bunch up",
                         "The belt keeps running. A part that catches up with one standing still stops behind it, nose to tail, and goes on with it.")],
-                    Arena = "Type: Non-Accumulating or Accumulating" }]
+                    Arena = "Type: Non-Accumulating or Accumulating" },
+                new(Status, "At the start of each repeat", FieldKind.Choice) { Options = [
+                    new(Running, "It runs"),
+                    new(Stopped, "It is stopped, until a Start", "Parts can get on and off, but nothing on it moves until a Start.")],
+                    MissingValue = Value.Choice(Running), OmitWhenDefault = true, Arena = "Initial Status: Active or Inactive" }]
         },
         new(ElementTypes.Access, "Access", "Transfer",
             "Waits until the cells a part needs are free on a conveyor, just behind the part's location, and takes them. The wait counts "
@@ -58,15 +64,31 @@ public static class ConveyorBlocks
             Exits = [""],
             Fields = [BeltField()]
         },
+        new(ElementTypes.StartConveyor, "Start", "Transfer",
+            "Sets a conveyor running again as each part passes. The parts on it go on as before. Takes no time.",
+            "M2 15h16M8 4v7l5.5-3.5z")
+        {
+            Exits = [""],
+            Fields = [BeltField()]
+        },
+        new(ElementTypes.StopConveyor, "Stop", "Transfer",
+            "Stops a conveyor, with every part on it, as each part passes. Parts can still get on and off it. Takes no time.",
+            "M2 15h16M7 4.5h6v6H7z")
+        {
+            Exits = [""],
+            Fields = [BeltField()]
+        },
     ];
 
-    public static bool Uses(Element e) => e.Type is ElementTypes.Conveyor or ElementTypes.Access or ElementTypes.Convey or ElementTypes.Exit;
+    public static bool Uses(Element e) => e.Type is ElementTypes.Conveyor or ElementTypes.Access or ElementTypes.Convey or ElementTypes.Exit
+        or ElementTypes.StartConveyor or ElementTypes.StopConveyor;
 
     /// The canvas summary.
     public static string Summary(Element e) => e.Type switch
     {
         ElementTypes.Conveyor => e[Speed].Number is { } speed
-            ? $"{Value.ShowNumber(speed, CultureInfo.CurrentCulture)} m/s{(e.Choice(Kind) == Accumulating ? ", accumulating" : "")}" : "",
+            ? $"{Value.ShowNumber(speed, CultureInfo.CurrentCulture)} m/s{(e.Choice(Kind) == Accumulating ? ", accumulating" : "")}"
+                + (e.Choice(Status) == Stopped ? ", stopped" : "") : "",
         ElementTypes.Access => e[Cells].IsBlank ? "1 cell"
             : double.TryParse(e.Choice(Cells), NumberStyles.Float, CultureInfo.InvariantCulture, out double n)
                 ? $"{Value.ShowNumber(n, CultureInfo.CurrentCulture)} {(n == 1 ? "cell" : "cells")}" : "Cells by formula",
@@ -108,6 +130,8 @@ public static class ConveyorBlocks
         {
             case ElementTypes.Conveyor:
                 CheckSegments(doc, e, faults);
+                if (e.Choice(Status) == Stopped && !doc.Elements.Any(s => s.Type == ElementTypes.StartConveyor && s.Choice(Belt) == e.Id))
+                    faults.Add(new(Status, "No Start names this conveyor, so it never runs. Add a Start, or let it run from the start.", false));
                 break;
             case ElementTypes.Access:
                 CheckCells(e, formulas, faults);
@@ -210,7 +234,8 @@ public static class ConveyorBlocks
                 cells += WholeCells(metres, cellMetres)!.Value;
                 path.Add((structure.KeyOf(to!.Id), cells));
             }
-            built[e.Id] = new Conveyor(sim, structure.KeyOf(e.Id), path, cellMetres, e.Number(Speed), e.Choice(Kind) == Accumulating);
+            built[e.Id] = new Conveyor(sim, structure.KeyOf(e.Id), path, cellMetres, e.Number(Speed), e.Choice(Kind) == Accumulating,
+                e.Choice(Status) == Stopped);
         }
         return built;
     }

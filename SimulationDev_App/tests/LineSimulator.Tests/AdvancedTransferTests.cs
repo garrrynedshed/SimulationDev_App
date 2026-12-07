@@ -26,6 +26,7 @@ internal static class AdvancedTransferTests
         Loops();
         AgainstStepper();
         ConveyorProblems();
+        StartAndStop();
     }
 
     internal static Simulation Hour(ModelDoc doc)
@@ -493,7 +494,7 @@ internal static class AdvancedTransferTests
     private static void Accumulation()
     {
         // The same belt and machine, with parts that get on at 0 s, 4 s and 8 s.
-        ModelDoc Model(bool accumulating, double unload)
+        ModelDoc Model(bool accumulating, double unload, double stopAt = 0)
         {
             var b = new ModelTests.Builder();
             string load = b.Add(ElementTypes.Location, "Load"), end = b.Add(ElementTypes.Location, "End");
@@ -507,6 +508,14 @@ internal static class AdvancedTransferTests
             if (unload > 0) way.Add(b.Station("Unload", unload));
             way.AddRange([GetOff(b, "Get off", belt), b.Station("Machine", 15), Tally(b, "Done", "TNOW"), Tally(b, "Held", "NEA(Belt)"), b.Add("dispose", "Out")]);
             b.Line([.. way]);
+            if (stopAt > 0)
+            {
+                // A Stop that another part passes, and the belt does not start again.
+                string stop = b.Add(ElementTypes.StopConveyor, "Stop");
+                b.Editor.SetValue(stop, ConveyorBlocks.Belt, Value.Choice(belt));
+                b.Line(OnePart(b, "Signal", stopAt), stop, Tally(b, "Held when stopped", "NEA(Belt)"), Tally(b, "Riding when stopped", "NEC(Belt)"),
+                    b.Add("dispose", "Signal done", ("countAs", ElementTypes.Neither, "")));
+            }
             return b.Doc(1, 0, 1);
         }
         static double Transfer(ModelDoc doc) => Experiment.Run(doc).Entities.FirstOrDefault()?.TransferSeconds?.Mean ?? double.NaN;
@@ -529,6 +538,12 @@ internal static class AdvancedTransferTests
             Math.Abs(Transfer(Model(false, 3)) - 47.0 / 3) < 1e-9, $"{Transfer(Model(false, 3))} s of transfer on average");
         Check.That("An accumulating belt runs on while a part unloads: the others are at the end at 15 s and 30 s",
             Math.Abs(Transfer(Model(true, 3)) - 43.0 / 3) < 1e-9, $"{Transfer(Model(true, 3))} s of transfer on average");
+
+        // Stopped at 20 s, the third part is still held up behind the second, which waits at the end for the machine.
+        var stopped = Hour(Model(true, 0, stopAt: 20));
+        Check.That("A part held up behind another still counts in NEA when the belt stops",
+            stopped.Statistics.Tally("Held when stopped") is { Count: 1, Maximum: 1 } && stopped.Statistics.Tally("Riding when stopped") is { Count: 1, Maximum: 1 },
+            $"{Show(stopped.Statistics.Tally("Held when stopped"))}; {Show(stopped.Statistics.Tally("Riding when stopped"))}");
     }
 
     private static void Loops()
@@ -738,5 +753,56 @@ internal static class AdvancedTransferTests
         w.Line(OnePart(w, "Part", 0), place, Tally(w, "Wrong", "NEC(Load)"), w.Add("dispose", "Out"));
         string wrong = string.Join("; ", Checker.Check(w.Doc(1, 0, 1)).SelectMany(p => p.Faults.Select(f => f.Fix)));
         Check.That("NEC, NEA and LEC name a conveyor", wrong.Contains("NEC(Load): 'Load' is not a Conveyor."), wrong);
+    }
+
+    private static void StartAndStop()
+    {
+        // A belt from Load to End, 10 m long. A part gets on at 0 s and rides to End. Other parts can pass a Stop at 4 s
+        // and a Start at 10 s.
+        (ModelDoc Doc, string Belt) Model(bool stopped, bool stop, bool start, bool accumulating = false)
+        {
+            var b = new ModelTests.Builder();
+            string load = b.Add(ElementTypes.Location, "Load"), end = b.Add(ElementTypes.Location, "End");
+            string belt = Belt(b, "Belt", "Load | End | 10", accumulating);
+            if (stopped) b.Editor.SetValue(belt, ConveyorBlocks.Status, Value.Choice(ConveyorBlocks.Stopped));
+            b.Line(OnePart(b, "Part", 0, "Ride"), load, GetOn(b, "Get on", belt), Ride(b, "Ride", belt, end));
+            b.Line(end, GetOff(b, "Get off", belt), Tally(b, "Arrived", "TNOW"), Tally(b, "Riding", "NEC(Belt)"), b.Add("dispose", "Out"));
+            void Switch(string type, string name, double at)
+            {
+                string id = b.Add(type, name);
+                b.Editor.SetValue(id, ConveyorBlocks.Belt, Value.Choice(belt));
+                b.Line(OnePart(b, name + " signal", at), id, Tally(b, name + " riding", "NEC(Belt)"), Tally(b, name + " held", "NEA(Belt)"),
+                    b.Add("dispose", name + " done", ("countAs", ElementTypes.Neither, "")));
+            }
+            if (stop) Switch(ElementTypes.StopConveyor, "Stop", 4);
+            if (start) Switch(ElementTypes.StartConveyor, "Start", 10);
+            return (b.Doc(1, 0, 1), belt);
+        }
+        double Arrived(ModelDoc doc) => Hour(doc).Statistics.Tally("Arrived") is { Count: 1, Mean: { } at } ? at : double.NaN;
+        var (whole, _) = Model(false, true, true);
+        Ready(whole, "A belt with a Stop and a Start is ready");
+        Check.That("Stopped at 4 s with the part 4 m along, and started again at 10 s, the part arrives at 16 s; without them, at 10 s",
+            Arrived(whole) == 16 && Arrived(Model(false, false, false).Doc) == 10, $"{Arrived(whole)} s and {Arrived(Model(false, false, false).Doc)} s");
+        var sim = Hour(whole);
+        Check.That("NEC still counts the part while the belt stands", sim.Statistics.Tally("Start riding") is { Count: 1, Mean: 1 } && !sim.Conveyors.Single().Stopped,
+            Show(sim.Statistics.Tally("Start riding")));
+        double? Transfer(ModelDoc doc) => Experiment.Run(doc).Entities.FirstOrDefault(e => e.Type == "Ride")?.TransferSeconds?.Mean;
+        Check.That("The ride counts as transfer time, stopped or not: 16 s", Transfer(whole) is { } transfer && Math.Abs(transfer - 16) < 1e-9,
+            $"{Transfer(whole)} s");
+        var bunches = Hour(Model(false, true, true, accumulating: true).Doc);
+        Check.That("An accumulating belt stops too: at 16 s", bunches.Statistics.Tally("Arrived") is { Count: 1, Mean: 16 },
+            Show(bunches.Statistics.Tally("Arrived")));
+        Check.That("A part that stands only because the belt is stopped is not held up behind another: NEA is 0",
+            bunches.Statistics.Tally("Stop held") is { Count: 1, Maximum: 0 }, Show(bunches.Statistics.Tally("Stop held")));
+
+        var (waits, _) = Model(true, false, true);
+        Check.That("A belt that starts stopped takes the part on at once, and carries it from the Start at 10 s: at End at 20 s", Arrived(waits) == 20,
+            $"{Arrived(waits)} s");
+        Check.That("Starting stopped is part of the model, and survives saving and opening",
+            new Structure(waits).Signature != new Structure(Model(false, false, true).Doc).Signature
+            && new Structure(ModelFile.Read(ModelFile.Write(waits))).Signature == new Structure(waits).Signature);
+        var (never, belt) = Model(true, false, false);
+        Check.That("A belt that starts stopped needs a Start", Fault(never, belt, ConveyorBlocks.Status)
+            == "No Start names this conveyor, so it never runs. Add a Start, or let it run from the start.", Fault(never, belt, ConveyorBlocks.Status) ?? "no fault");
     }
 }

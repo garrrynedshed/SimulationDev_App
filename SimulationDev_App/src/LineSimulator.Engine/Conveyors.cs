@@ -56,11 +56,14 @@ public sealed class Conveyor
     /// In the order the parts asked.
     private readonly List<Claim> waiting = [];
     private long updated;
+    private int held;
     private Simulation.Ticket? next;
     private long nextAt;
 
     public string Key { get; }
     public bool Accumulating { get; }
+    /// Arena's inactive conveyor: nothing on it moves until a Start. Parts can still get on and off.
+    public bool Stopped { get; private set; }
     public double MetresPerSecond { get; }
     public double CellMetres { get; }
     public int TotalCells { get; }
@@ -71,7 +74,7 @@ public sealed class Conveyor
     /// Arena's NEC: parts riding to a location.
     public int Conveying => rides.Count(r => r.Riding);
     /// Arena's NEA: parts held up behind another, on an accumulating conveyor.
-    public int Accumulated => Accumulating ? rides.Count(r => r.Riding && !r.Moving) : 0;
+    public int Accumulated => held;
     /// Arena's LEC: the length that the parts on the conveyor take, in metres.
     public double LengthTaken => rides.Sum(r => r.Cells) * CellMetres;
     /// Parts waiting for space.
@@ -79,9 +82,11 @@ public sealed class Conveyor
 
     /// <param name="path">The locations along the conveyor, in order, each with its distance from the first in cells. A
     /// path that ends at the location where it starts is a loop.</param>
+    /// <param name="stopped">The conveyor starts stopped, until a Start.</param>
     public Conveyor(Simulation sim, string key, IReadOnlyList<(string Location, int Cell)> path, double cellMetres, double metresPerSecond,
-        bool accumulating)
+        bool accumulating, bool stopped = false)
     {
+        Stopped = stopped;
         if (path.Count < 2 || path[0].Cell != 0) throw new ArgumentException("A conveyor needs at least two locations, the first at cell 0.", nameof(path));
         for (int i = 1; i < path.Count; i++)
             if (path[i].Cell <= path[i - 1].Cell) throw new ArgumentException("Each location must be farther along the conveyor than the one before.", nameof(path));
@@ -158,6 +163,24 @@ public sealed class Conveyor
         Changed();
     }
 
+    /// Arena's Stop: the belt stands still, with every part on it, until a Start.
+    public void Stop()
+    {
+        if (Stopped) return;
+        Advance();
+        Stopped = true;
+        Changed();
+    }
+
+    /// Arena's Start: the belt runs again, and the parts on it go on as before.
+    public void Start()
+    {
+        if (!Stopped) return;
+        Advance();
+        Stopped = false;
+        Changed();
+    }
+
     // ---------------------------------------------------------------- how the belt moves
     /// Brings the parts that move to where they are now.
     private void Advance()
@@ -217,6 +240,17 @@ public sealed class Conveyor
     private bool Holds(Ride ahead, Ride behind) => !ahead.Moving && Gap(behind, ahead) == 0;
 
     private void SetMoving()
+    {
+        SetRunning();
+        // On a stopped belt every part stands, but only those nose to tail behind a part that stands for its own reason
+        // count as held up.
+        held = Accumulating ? rides.Count(r => r.Riding && !r.Moving) : 0;
+        if (Stopped)
+            foreach (var ride in rides) ride.Moving = false;
+    }
+
+    /// Which parts would move if the belt ran.
+    private void SetRunning()
     {
         if (!Accumulating)
         {
@@ -412,6 +446,17 @@ public sealed class Convey : Element
         while (arrived.TryDequeue(out var part)) OfferAlong(part, rides[part]);
     }
     protected override void Departed(Part part) => rides.Remove(part);
+}
+
+/// Arena's Start and Stop: a part that passes sets its conveyor running again, or stops it with every part on it.
+public sealed class ConveyorSwitch(Simulation sim, string key, Conveyor conveyor, bool start) : PassThrough(sim, key)
+{
+    protected internal override int Choose(Part part) => 0;
+    protected internal override void Passed(Part part)
+    {
+        if (start) conveyor.Start();
+        else conveyor.Stop();
+    }
 }
 
 /// Arena's Exit: the part gets off its conveyor and gives back its cells.

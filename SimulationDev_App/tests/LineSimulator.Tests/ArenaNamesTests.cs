@@ -11,7 +11,7 @@ internal static class ArenaNamesTests
     private static readonly HashSet<string> ArenaModules = ["Create", "Process", "Seize", "Release", "Decide", "Assign", "Record", "Batch",
         "Separate", "Dispose", "Resource", "Hold", "Signal", "Search", "Remove", "Match", "Pickup", "Dropoff", "Statistic", "Failure", "ReadWrite",
         "Route", "PickStation", "Sequence", "Transporter", "Request", "Transport", "Free", "Conveyor", "Access", "Convey", "Exit",
-        "Store", "Unstore", "Adjust Variable", "StateSet"];
+        "Start", "Stop", "Store", "Unstore", "Adjust Variable", "StateSet"];
 
     internal static void Run()
     {

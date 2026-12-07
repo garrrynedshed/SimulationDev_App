@@ -45,7 +45,7 @@ public static class ElementTypes
         Match = "match", Pickup = "pickup", Dropoff = "dropoff", Statistic = "statistic", Failure = "failure", ReadWrite = "readWrite",
         Location = "location", Route = "route", PickStation = "pickStation", Sequence = "sequence", Enter = "enter", Leave = "leave",
         Transporter = "transporter", Request = "request", Transport = "transport", Free = "free",
-        Conveyor = "conveyor", Access = "access", Convey = "convey", Exit = "exit",
+        Conveyor = "conveyor", Access = "access", Convey = "convey", Exit = "exit", StartConveyor = "startConveyor", StopConveyor = "stopConveyor",
         Store = "store", Unstore = "unstore", AdjustVariable = "adjustVariable", StateSet = "stateSet";
     public const string Same = "same", Random = "random", Always = "always", Output = "output", Scrap = "scrap", Neither = "neither";
 

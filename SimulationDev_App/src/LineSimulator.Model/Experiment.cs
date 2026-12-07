@@ -171,6 +171,7 @@ public static class Experiment
                 T.Convey => new Convey(sim, key, conveyors[e.Choice(ConveyorBlocks.Belt)],
                     TransferBlocks.WhereTo(sim, e, key, doc, structure, formulas, sequences)),
                 T.Exit => new Exit(sim, key, conveyors[e.Choice(ConveyorBlocks.Belt)]),
+                T.StartConveyor or T.StopConveyor => new ConveyorSwitch(sim, key, conveyors[e.Choice(ConveyorBlocks.Belt)], e.Type == T.StartConveyor),
                 T.Route or T.PickStation => TransferBlocks.Build(sim, e, key, doc, structure, formulas, sequences,
                     Time(TransferBlocks.RouteTime, TransferBlocks.RouteTimeVaries), FormulaTime(TransferBlocks.RouteTime)),
                 T.Buffer => new PartBuffer(sim, key, (int)e.Number("holds")),

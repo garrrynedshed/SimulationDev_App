@@ -275,7 +275,8 @@ public static class Checker
                 if (next.Type == ElementTypes.Station) return false;
                 if (next.Type is ElementTypes.Buffer or ElementTypes.Decide or ElementTypes.Assign or CollectionBlock.Key or ElementTypes.Record
                     or ElementTypes.Batch or ElementTypes.Separate or ElementTypes.Signal or ElementTypes.Search or ElementTypes.Remove
-                    or ElementTypes.Pickup or ElementTypes.Dropoff or ElementTypes.ReadWrite) todo.Push(next);
+                    or ElementTypes.Pickup or ElementTypes.Dropoff or ElementTypes.ReadWrite or ElementTypes.StartConveyor or ElementTypes.StopConveyor)
+                    todo.Push(next);
             }
         return true;
     }
