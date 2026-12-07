@@ -36,7 +36,8 @@ public static class ElementTypes
 {
     public const string Create = "create", Process = "process", Decide = "decide", Dispose = "dispose", Resource = "resource",
         Assign = "assign", Travel = "travel", Station = "station", Buffer = "buffer", Breakdown = "breakdown", Changeover = "changeover",
-        Seize = "seize", TrySeize = "trySeize", Release = "release", ShiftClock = "shiftClock", Record = "record";
+        Seize = "seize", TrySeize = "trySeize", Release = "release", ShiftClock = "shiftClock", Record = "record",
+        Batch = "batch", Separate = "separate";
     public const string Same = "same", Random = "random", Always = "always", Output = "output", Scrap = "scrap", Neither = "neither";
 
     public static readonly IReadOnlyDictionary<string, double> SecondsPerUnit =
@@ -155,6 +156,32 @@ public static class ElementTypes
                 new("since", "Start time, in seconds (such as Entity.CreateTime)", FieldKind.Script)
                     { MissingValue = Value.Blank, Shown = e => e.Choice("recordType") == RecordBlock.Interval }]
         },
+        new(Batch, "Batch", "Flow", "Collects parts until a batch is complete, then sends them on as one part. A Separate can split a temporary batch again.",
+            "M3 3.5h4v4H3zM3 12.5h4v4H3zM7 5.5l4 4.5-4 4.5M11 7h6v6h-6z")
+        {
+            Exits = [""],
+            Fields = [
+                new("batchType", "Batch type", FieldKind.Choice) { Options = [new("temporary", "Temporary", "A Separate can take the parts out again."),
+                    new("permanent", "Permanent", "The parts become one for good.")] },
+                new("batchSize", "Parts per batch", FieldKind.Whole, "parts"),
+                new("batchRule", "Which parts go together", FieldKind.Choice) { Options = [new("any", "Any, in the order they arrive"),
+                    new("attribute", "Only parts with the same value of")] },
+                new("batchBy", "Value that must match (such as Entity.Type)", FieldKind.Script) { MissingValue = Value.Blank, Shown = e => e.Choice("batchRule") == "attribute" },
+                new("saveCriterion", "The batch takes the attribute values of", FieldKind.Choice) { Options = [new("first", "The first part"),
+                    new("last", "The last part"), new("sum", "All parts, added up"), new("product", "All parts, multiplied")] },
+                new("batchEntityType", "Entity type of the batch (blank: unchanged)", FieldKind.Script) { MissingValue = Value.Blank }]
+        },
+        new(Separate, "Separate", "Flow", "Splits a temporary batch into its parts again, or sends copies of each part on.",
+            "M3 7h6v6H3zM9 10l4-4.5M9 10l4 4.5M13 2.5h4v4h-4zM13 13.5h4v4h-4z")
+        {
+            Exits = ["Original", "Duplicate"],
+            Fields = [
+                new("separateType", "Separate by", FieldKind.Choice) { Options = [new("duplicate", "Copying each part", "The part leaves by Original, its copies by Duplicate."),
+                    new("split", "Splitting a temporary batch", "Its parts come out again and leave together.")] },
+                new("copies", "Copies of each part (formula; blank: 1)", FieldKind.Script) { MissingValue = Value.Blank, Shown = e => e.Choice("separateType") == "duplicate" },
+                new("memberValues", "The parts' attribute values", FieldKind.Choice) { Options = [new("retain", "Keep their own"),
+                    new("take", "Take those of the batch")], Shown = e => e.Choice("separateType") == "split" }]
+        },
         CollectionBlock.Type,
         new(Dispose, "Dispose", "Flow", "Where parts leave the model.", "M17 4v12M3 10h10M9 6l4 4-4 4")
         {
@@ -210,7 +237,8 @@ public static class ElementTypes
     private static readonly Dictionary<string, ElementType> byKey = All.ToDictionary(t => t.Key);
     public static ElementType Get(string key) => byKey[key];
     /// The exits an element has now. Most types have fixed exits; an N-way Decide has one per branch, then Else.
-    public static string[] ExitsOf(Element e) => DecideBranches.IsNWay(e) ? DecideBranches.Labels(e) : Get(e.Type).Exits;
+    public static string[] ExitsOf(Element e) => DecideBranches.IsNWay(e) ? DecideBranches.Labels(e)
+        : e.Type == Separate && e.Choice("separateType") == "split" ? [""] : Get(e.Type).Exits;
     /// True for elements that stand on the canvas by themselves.
     public static bool Exists(string key) => byKey.TryGetValue(key, out var t) && !t.IsAttachment;
 }

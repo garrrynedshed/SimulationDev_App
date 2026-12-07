@@ -56,10 +56,15 @@ public sealed record RunResult
     public required IReadOnlyList<Improvement> Improvements { get; init; }
     public required IReadOnlyList<StationTime> Stations { get; init; }
     public required IReadOnlyList<Measure> Measures { get; init; }
-    /// Totals over the unchanged model's repeats, including warm-up.
+    /// Totals over the unchanged model's repeats, including warm-up. PartsIn counts every part made, batches and
+    /// copies included, so PartsIn = PartsOut + PartsInside + PartsEnded + PartsInBatches.
     public required long PartsIn { get; init; }
     public required long PartsOut { get; init; }
     public required long PartsInside { get; init; }
+    /// Parts that ended without reaching a Dispose: those batched permanently, and temporary batches that were split.
+    public long PartsEnded { get; init; }
+    /// Parts held in temporary batches at the end.
+    public long PartsInBatches { get; init; }
 }
 
 /// A run that could not give a result. The texts are for the user.

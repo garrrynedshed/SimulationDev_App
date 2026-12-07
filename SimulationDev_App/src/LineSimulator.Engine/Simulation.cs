@@ -59,8 +59,41 @@ public sealed class Part
     public object? Attribute(string name) => attributes?.GetValueOrDefault(name);
     public void SetAttribute(string name, object value) => (attributes ??= new())[name] = value;
     public long Id { get; internal init; }
+    /// Arena's Entity.SerialNumber: the Id of the part it was copied from, for a copy made by a Separate.
+    public long SerialNumber { get; internal set; }
     public string CreateKey { get; internal init; } = "";
     public long CreatedAt { get; internal init; }
+    /// The parts a temporary batch holds, for a Separate to take out again.
+    internal List<Part>? Members { get; set; }
+
+    /// A new part with the same entity values, attributes and times. Reservations stay with this part.
+    internal Part Clone(long id) => new()
+    {
+        Id = id, SerialNumber = SerialNumber, CreateKey = CreateKey, CreatedAt = CreatedAt, EntityType = EntityType,
+        LineEntry = LineEntry, Waiting = Waiting, Working = Working, BlockedTime = BlockedTime,
+        attributes = attributes == null ? null : new(attributes)
+    };
+
+    /// Arena's Sum and Product save criteria: each numeric attribute becomes the sum or product over the parts that
+    /// have it. Text attributes keep this part's value.
+    internal void Combine(IReadOnlyList<Part> parts, bool sum)
+    {
+        foreach (string name in parts.SelectMany(p => p.attributes?.Keys ?? Enumerable.Empty<string>()).Distinct().ToList())
+        {
+            var numbers = parts.Select(p => p.Attribute(name)).OfType<double>().ToList();
+            if (numbers.Count > 0) SetAttribute(name, sum ? numbers.Sum() : numbers.Aggregate(1.0, (a, b) => a * b));
+        }
+    }
+
+    /// Arena's "Take All Representative Values": a part leaving a split batch takes the batch's values.
+    internal void TakeValuesOf(Part batch)
+    {
+        attributes = batch.attributes == null ? null : new(batch.attributes);
+        EntityType = batch.EntityType;
+    }
+
+    /// Parts held in this batch and, in turn, in the batches it holds.
+    internal long MemberCount => Members?.Sum(m => 1 + m.MemberCount) ?? 0;
     /// Arena's Entity.Type: set by the Create, changed by Assign, read by formulas and entity statistics.
     public string EntityType { get; set; } = "";
     public Element At { get; internal set; } = null!;
@@ -182,6 +215,10 @@ public sealed class Simulation(int seed, int replication, ISimulationListener? l
     public int Repeat => replication + 1;
     public long InLine { get; internal set; }
     public long Disposed { get; internal set; }
+    /// Parts that ended without reaching a Dispose: those batched permanently, and batches that were split.
+    public long Consumed { get; internal set; }
+    /// Parts held in temporary batches, waiting for a Separate.
+    public long Stored { get; internal set; }
     public long Inside => inOrder.OfType<Element>().Sum(e => e.Inside);
     public long EventCount { get; private set; }
 
@@ -212,6 +249,15 @@ public sealed class Simulation(int seed, int replication, ISimulationListener? l
     }
 
     internal void Add(Node node) { nodes.Add(node.Key, node); inOrder.Add(node); }
+
+    /// A batch ended or left the model: the parts it held end with it.
+    internal void EndMembers(Part batch)
+    {
+        long members = batch.MemberCount;
+        Stored -= members;
+        Consumed += members;
+        batch.Members = null;
+    }
     internal void Add(Resource resource)
     {
         resources.Add(resource);
@@ -281,9 +327,10 @@ public sealed class Simulation(int seed, int replication, ISimulationListener? l
         Now = end;
         foreach (var element in elements) element.Finish();
         foreach (var resource in resources) resource.Finish();
-        foreach (var e in elements.Where(e => e is not Dispose && e.Inside != e.Entered - e.Left))
-            throw new InvalidOperationException($"{e.Key} holds {e.Inside} parts, but {e.Entered} entered and {e.Left} left.");
-        if (Created != Disposed + Inside) throw new InvalidOperationException($"Parts lost: {Created} in, {Disposed} out, {Inside} inside.");
+        foreach (var e in elements.Where(e => e is not Dispose && e.Inside != e.Entered + e.Produced - e.Left - e.Consumed))
+            throw new InvalidOperationException($"{e.Key} holds {e.Inside} parts, but {e.Entered} entered, {e.Produced} were made there, {e.Left} left and {e.Consumed} ended there.");
+        if (Created != Disposed + Consumed + Stored + Inside)
+            throw new InvalidOperationException($"Parts lost: {Created} in, {Disposed} out, {Consumed} ended in batches, {Stored} in batches, {Inside} inside.");
     }
 
     private void PublishClock()
@@ -405,6 +452,10 @@ public abstract class Element : Node
     public TimeAverage Content { get; }
     public long Entered { get; private set; }
     public long Left { get; private set; }
+    /// Parts made here other than by a Create: batches, copies, and parts taken out of a batch.
+    public long Produced { get; private set; }
+    /// Parts that ended here: those put into a batch, and batches that were split.
+    public long Consumed { get; private set; }
     /// Counted from what the element really stores, so that it can be compared with Entered and Left.
     public abstract long Inside { get; }
 
@@ -473,12 +524,64 @@ public abstract class Element : Node
     }
 
     /// For elements that bring new parts into the model.
-    protected void MakePart()
+    protected Part MakePart(string entityType = "")
     {
-        var part = new Part { Id = ++Sim.Created, CreateKey = Key, CreatedAt = Sim.Now };
+        long id = ++Sim.Created;
+        var part = new Part { Id = id, SerialNumber = id, CreateKey = Key, CreatedAt = Sim.Now, EntityType = entityType };
         Sim.MovementTrace?.Record(part, Sim.Now, AnimationMovementKind.Created, Key);
         Sim.Listener?.PartCreated(part, this, Sim.Now);
         Receive(part);
+        return part;
+    }
+
+    /// For elements that combine parts. The part stops being one here. Into a batch, it waits there until a
+    /// Separate takes it out again; otherwise it ends.
+    protected void Absorb(Part part, Part? into)
+    {
+        if (into == null && part.Reservations is { Count: > 0 })
+            throw new FormatException($"{Key}: part {part.Id} would end here while still holding a resource. Add a Release before it.");
+        Consumed++;
+        Content.Add(-1);
+        Sim.InLine--;
+        if (into == null)
+        {
+            Sim.Consumed++;
+            Sim.EndMembers(part);
+        }
+        else
+        {
+            (into.Members ??= []).Add(part);
+            Sim.Stored++;
+        }
+        Sim.MovementTrace?.Record(part, Sim.Now, AnimationMovementKind.Disposed, Key);
+    }
+
+    /// For elements that combine or copy parts: a new part here, with the values of "like". A copy keeps its
+    /// Entity.SerialNumber, as in Arena; a batch is a new entity and gets its own.
+    protected Part Produce(Part like, bool copy)
+    {
+        var part = like.Clone(++Sim.Created);
+        if (!copy) part.SerialNumber = part.Id;
+        Begin(part);
+        Sim.Listener?.PartCreated(part, this, Sim.Now);
+        return part;
+    }
+
+    /// For elements that split batches: a part held in a batch is one again, here.
+    protected void Restore(Part member)
+    {
+        Sim.Stored--;
+        Begin(member);
+    }
+
+    private void Begin(Part part)
+    {
+        part.At = this;
+        part.EnteredAt = Sim.Now;
+        Produced++;
+        Sim.InLine++;
+        Content.Add(1);
+        Sim.MovementTrace?.Record(part, Sim.Now, AnimationMovementKind.Created, Key);
     }
 
     internal void Settle()

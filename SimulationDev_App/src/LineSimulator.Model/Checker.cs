@@ -91,6 +91,12 @@ public static class Checker
                     else if (f.Key == "lines") formulas?.Assign(e,e.Id);
                     else if (f.Key == "condition" || f.Key == "priority" && !e[f.Key].IsBlank) formulas?.Numeric(e, e.Id, f.Key);
                     else if (f.Key == "chances") DecideBranches.Chances(e);
+                    else if (f.Key == "copies" && !e[f.Key].IsBlank) formulas?.Numeric(e, e.Id, f.Key);
+                    else if (f.Key == "batchBy")
+                    {
+                        if (e[f.Key].Text.Trim() == "") faults.Add(new(f.Key, "Enter the value that parts in one batch must share, such as Entity.Type.", true));
+                        else formulas?.Reader(e[f.Key].Text.Trim());
+                    }
                     else if (f.Key == "conditions")
                     {
                         var lines = DecideBranches.Lines(e);
@@ -209,7 +215,8 @@ public static class Checker
             foreach (var next in e.To.Select(doc.Find).OfType<Element>().Where(n => seen.Add(n.Id)))
             {
                 if (next.Type == ElementTypes.Station) return false;
-                if (next.Type is ElementTypes.Buffer or ElementTypes.Decide or ElementTypes.Assign or CollectionBlock.Key or ElementTypes.Record) todo.Push(next);
+                if (next.Type is ElementTypes.Buffer or ElementTypes.Decide or ElementTypes.Assign or CollectionBlock.Key or ElementTypes.Record
+                    or ElementTypes.Batch or ElementTypes.Separate) todo.Push(next);
             }
         return true;
     }

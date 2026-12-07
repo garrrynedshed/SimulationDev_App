@@ -62,6 +62,11 @@ internal static class WordSimulationReport
                     Metric("Parts entered", r => r.Result.PartsIn.ToString("N0"));
                     Metric("Parts exited", r => r.Result.PartsOut.ToString("N0"));
                     Metric("Parts remaining", r => r.Result.PartsInside.ToString("N0"));
+                    if (current.Result.PartsEnded + current.Result.PartsInBatches + (comparison?.Result.PartsEnded ?? 0) + (comparison?.Result.PartsInBatches ?? 0) > 0)
+                    {
+                        Metric("Parts ended in batches", r => r.Result.PartsEnded.ToString("N0"));
+                        Metric("Parts held in batches at the end", r => r.Result.PartsInBatches.ToString("N0"));
+                    }
                     body.Add(Table(metrics, comparison == null ? [5100, 4260] : [3000, 3180, 3180]));
                     void AddVisits(FinishedRun scenario, string scenarioName)
                     {

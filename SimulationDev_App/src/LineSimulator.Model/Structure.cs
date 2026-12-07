@@ -97,6 +97,7 @@ public sealed class Structure
                 : e.Choice("cycleVaries") == "formula" ? e.Choice("cycle")
                 : e.Choice("workVaries") == "formula" ? e.Choice("work") : "";
             formula += "\n" + e.Choice("priority");
+            foreach (string field in new[] { "value", "expression", "since", "copies", "batchBy" }) formula += "\n" + e.Choice(field);
             foreach (System.Text.RegularExpressions.Match reference in System.Text.RegularExpressions.Regex.Matches(formula, @"\b([a-zA-Z_][a-zA-Z0-9_]*)\.(?:state|count|busy|capacity)\b",System.Text.RegularExpressions.RegexOptions.IgnoreCase))
             {
                 string name = reference.Groups[1].Value;

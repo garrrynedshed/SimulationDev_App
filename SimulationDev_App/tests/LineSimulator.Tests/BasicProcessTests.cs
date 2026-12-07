@@ -13,6 +13,8 @@ internal static class BasicProcessTests
         NWayDecide();
         Check.Title("Basic Process: Record");
         Record();
+        Check.Title("Basic Process: Batch and Separate");
+        BatchAndSeparate();
     }
 
     private static string Output(ModelTests.Builder b, string name) => b.Add("dispose", name, ("countAs", "output", ""));
@@ -189,5 +191,144 @@ internal static class BasicProcessTests
             long expected = warmup == 0 ? 10 : 20;
             Check.Same($"NC reads the counter during the run, warm-up {warmup} h", expected, Entered(sim, structure, early));
         }
+    }
+
+    private static void BatchAndSeparate()
+    {
+        // Temporary batches of four go through an oven together, then come apart.
+        var b = new ModelTests.Builder();
+        string create = b.Add("create", "In", ("arrivals", "random", ""), ("interval", 20, "s"));
+        string weigh = b.Add("assign", "Weigh");
+        b.Editor.SetValue(weigh, "lines", Value.Choice("W = 1 + MOD(Entity.SerialNumber, 3)"));
+        string batch = b.Add("batch", "Load", ("batchSize", 4, ""), ("saveCriterion", "sum", ""));
+        b.Editor.SetValue(batch, "batchEntityType", Value.Choice("Tray"));
+        string load = b.Add("record", "Load weight", ("recordType", "expression", ""));
+        b.Editor.SetValue(load, "expression", Value.Choice("W"));
+        string oven = b.Station("Oven", 60);
+        string split = b.Add("separate", "Unload", ("separateType", "split", ""));
+        string done = Output(b, "Done");
+        b.Line(create, weigh, batch, load, oven, split, done);
+        b.Editor.SetValue(Editor.SettingsId, "declarations", Value.Choice("attribute W number"));
+        Check.Same("Splitting a batch leaves one exit", 1, b.Editor.Doc.Find(split)!.To.Length);
+        var doc = b.Doc(10, 0, 1);
+        if (!Ready(doc, "Model with a temporary batch is ready")) return;
+        Check.That("Batch and Separate survive saving and opening", new Structure(ModelFile.Read(ModelFile.Write(doc))).Signature == new Structure(doc).Signature);
+        var structure = new Structure(doc);
+        var sim = Experiment.Build(doc, 0);
+        int restored = 0, wrongSerial = 0, wrongType = 0;
+        sim[structure.KeyOf(batch)].InsertAfter(new Assign(sim, "Tray?", p => { if (p.EntityType != "Tray") wrongType++; }));
+        var watch = new Assign(sim, "Watch", p => { restored++; if (p.SerialNumber != p.Id || p.EntityType != "") wrongSerial++; });
+        sim[structure.KeyOf(split)].InsertAfter(watch);
+        sim.Run(0, 10 * 3600);
+        long trays = ((Element)sim[structure.KeyOf(oven)]).Entered, outParts = Entered(sim, structure, done);
+        Check.That("Four parts make a batch and come out together", trays > 100 && outParts % 4 == 0 && restored == outParts && outParts >= 4 * (trays - 1), $"{trays} trays, {outParts} parts out");
+        Check.That("A batch is a new entity of the type given; its parts keep their own", wrongType == 0 && wrongSerial == 0);
+        Check.That("Every part is accounted for", sim.Created == sim.Disposed + sim.Consumed + sim.Stored + sim.Inside && sim.Consumed == outParts / 4 && sim.Stored % 4 == 0,
+            $"{sim.Created} = {sim.Disposed} + {sim.Consumed} + {sim.Stored} + {sim.Inside}");
+        var weights = sim.Statistics.Tally("Load weight")!;
+        Check.That("Sum adds the attribute over the batch", weights.Minimum >= 4 && weights.Maximum <= 12 && Math.Abs(weights.Mean!.Value - 8) < 0.2, $"{weights.Mean:0.###}");
+
+        var result = Experiment.Run(doc with { Settings = doc.Settings.SetItem("repeats", new(2)) });
+        Check.That("Results balance with batches", result.PartsIn == result.PartsOut + result.PartsInside + result.PartsEnded + result.PartsInBatches && result.PartsEnded > 0,
+            $"{result.PartsIn} = {result.PartsOut} + {result.PartsInside} + {result.PartsEnded} + {result.PartsInBatches}");
+        Check.That("Parts waiting in a batch are measured", result.Measures.Any(m => m.Kind == MeasureKind.PartsInBuffer && m.Key == structure.KeyOf(batch)));
+
+        var traced = Experiment.Build(doc, 0);
+        var trace = traced.RunWithAnimationTrace(0, 3600)!;
+        var moves = trace.Frames.SelectMany(f => f.Movements).ToList();
+        Check.That("Animation shows parts going into a batch and coming out again",
+            moves.Any(m => m.Kind == AnimationMovementKind.Disposed && m.Key == structure.KeyOf(batch))
+            && moves.Any(m => m.Kind == AnimationMovementKind.Created && m.Key == structure.KeyOf(split)));
+
+        // The save criterion decides which values a permanent batch keeps.
+        foreach (var (save, minimum) in new[] { ("first", 1.0), ("last", 2.0), ("sum", 3.0), ("product", 2.0) })
+        {
+            b = new ModelTests.Builder();
+            create = b.Add("create", "In", ("arrivals", "random", ""), ("interval", 20, "s"));
+            weigh = b.Add("assign", "Number");
+            b.Editor.SetValue(weigh, "lines", Value.Choice("W = Entity.SerialNumber"));
+            batch = b.Add("batch", "Pair", ("batchType", "permanent", ""), ("batchSize", 2, ""), ("saveCriterion", save, ""));
+            load = b.Add("record", "Kept", ("recordType", "expression", ""));
+            b.Editor.SetValue(load, "expression", Value.Choice("W"));
+            done = Output(b, "Done");
+            b.Line(create, weigh, batch, load, b.Station("Press", 30), done);
+            b.Editor.SetValue(Editor.SettingsId, "declarations", Value.Choice("attribute W number"));
+            doc = b.Doc(2, 0, 1);
+            Ready(doc, $"Permanent batch keeping the {save} is ready");
+            structure = new Structure(doc);
+            sim = Experiment.Build(doc, 0);
+            sim.Run(0, 2 * 3600);
+            Check.That($"Save criterion {save}: the first batch keeps {minimum}", sim.Statistics.Tally("Kept")!.Minimum == minimum, $"{sim.Statistics.Tally("Kept")!.Minimum}");
+            if (save == "first")
+                Check.That("A permanent batch ends its parts", sim.Consumed == 2 * ((Element)sim[structure.KeyOf(batch)]).Produced && sim.Stored == 0
+                    && sim.Created == sim.Disposed + sim.Consumed + sim.Inside);
+        }
+
+        // Batching by value: only parts of the same color go together.
+        b = new ModelTests.Builder();
+        create = b.Add("create", "In", ("arrivals", "random", ""), ("interval", 20, "s"));
+        weigh = b.Add("assign", "Paint");
+        b.Editor.SetValue(weigh, "lines", Value.Choice("Color = PICK(50, \"Red\", 50, \"Blue\")"));
+        batch = b.Add("batch", "Pair", ("batchSize", 2, ""), ("batchRule", "attribute", ""));
+        string count = b.Add("record", "Waiting", ("recordType", "expression", ""));
+        split = b.Add("separate", "Apart", ("separateType", "split", ""));
+        done = Output(b, "Done");
+        b.Line(create, weigh, batch, count, split, done);
+        b.Editor.SetValue(Editor.SettingsId, "declarations", Value.Choice("attribute Color text"));
+        Check.That("Batching by value asks which value", Checker.Check(b.Editor.Doc).Any(p => p.Faults.Any(f => f.Field == "batchBy" && f.Missing)));
+        b.Editor.SetValue(batch, "batchBy", Value.Choice("Color"));
+        b.Editor.SetValue(count, "expression", Value.Choice("NQ(Pair)"));
+        doc = b.Doc(5, 0, 1);
+        Ready(doc, "Model batching by color is ready");
+        structure = new Structure(doc);
+        sim = Experiment.Build(doc, 0);
+        var colors = new List<string>();
+        var data = new ModelFormulas(doc, sim, structure);
+        var color = data.Reader("Color");
+        sim[structure.KeyOf(split)].InsertAfter(new Assign(sim, "Look", p => colors.Add((string)color(p)!)));
+        sim.Run(0, 5 * 3600);
+        Check.That("Parts of one batch share their color", colors.Count > 100 && colors.Chunk(2).All(pair => pair.Length == 2 && pair[0] == pair[1]), $"{colors.Count} parts");
+        var queue = sim.Statistics.Tally("Waiting")!;
+        Check.That("NQ of a Batch counts the parts still waiting for theirs", queue.Minimum == 0 && queue.Maximum <= 2, $"{queue.Minimum} to {queue.Maximum}");
+
+        // Copies leave by Duplicate and keep the original's serial number and values.
+        b = new ModelTests.Builder();
+        create = b.Add("create", "In", ("arrivals", "random", ""), ("interval", 20, "s"));
+        weigh = b.Add("assign", "Number");
+        b.Editor.SetValue(weigh, "lines", Value.Choice("W = Entity.SerialNumber"));
+        string copy = b.Add("separate", "Copy");
+        b.Editor.SetValue(copy, "copies", Value.Choice("2.9"));
+        string originals = Output(b, "Originals"), copies = Neither(b, "Copies");
+        b.Line(create, weigh, copy, originals);
+        b.Editor.Connect(copy, 1, copies);
+        b.Editor.SetValue(Editor.SettingsId, "declarations", Value.Choice("attribute W number"));
+        doc = b.Doc(5, 0, 1);
+        Ready(doc, "Model with copies is ready");
+        structure = new Structure(doc);
+        sim = Experiment.Build(doc, 0);
+        data = new ModelFormulas(doc, sim, structure);
+        var w = data.Reader("W");
+        int sameSerial = 0, seen = 0;
+        sim[structure.KeyOf(copy)].InsertAfter(new Assign(sim, "Look", p => { seen++; if (p.SerialNumber != p.Id && (double)w(p)! == p.SerialNumber) sameSerial++; }), 1);
+        sim.Run(0, 5 * 3600);
+        Check.That("Each part leaves with two copies (2.9 is cut to 2)", Entered(sim, structure, copies) == 2 * Entered(sim, structure, originals) && seen == Entered(sim, structure, copies),
+            $"{Entered(sim, structure, originals)} originals, {Entered(sim, structure, copies)} copies");
+        Check.That("Copies keep Entity.SerialNumber and attributes", sameSerial == seen && seen > 0);
+        b.Editor.SetValue(copy, "separateType", Value.Choice("split"));
+        Check.That("Switching to split keeps the Original connection", b.Editor.Doc.Find(copy)!.To.SequenceEqual([originals]));
+
+        // Mistakes stop the run with a clear message.
+        b = new ModelTests.Builder();
+        b.Line(b.Add("create", "In", ("arrivals", "random", ""), ("interval", 20, "s")), b.Add("separate", "Apart", ("separateType", "split", "")), Output(b, "Done"));
+        var problem = Check.Throws<RunProblemException>(() => Experiment.Run(b.Doc(1, 0, 1)));
+        Check.That("Splitting a part that is not a batch is explained", problem?.Message.Contains("is not a temporary batch") == true, problem?.Message ?? "no problem");
+        b = new ModelTests.Builder();
+        create = b.Add("create", "In", ("arrivals", "random", ""), ("interval", 20, "s"));
+        string pool = b.Add("resource", "Crane", ("count", 2, ""));
+        string seize = b.Add("seize", "Hook", ("resource", pool, ""));
+        batch = b.Add("batch", "Pair", ("batchType", "permanent", ""), ("batchSize", 2, ""));
+        b.Line(create, seize, batch, Output(b, "Done"));
+        problem = Check.Throws<RunProblemException>(() => Experiment.Run(b.Doc(1, 0, 1)));
+        Check.That("A part cannot end in a batch while holding a resource", problem?.Message.Contains("still holding a resource") == true, problem?.Message ?? "no problem");
     }
 }

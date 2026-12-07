@@ -40,10 +40,10 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
         Resource Pool() => pool ??= sim.Resources.First(r => r.Key == structure.KeyOf(element.Id));
         switch (function)
         {
-            case "NQ" when element.Type is ElementTypes.Process or ElementTypes.Seize or ElementTypes.Buffer:
-                return new(false, _ => (double)(Node() switch { Process p => p.Queued, Seize s => s.Queued,
+            case "NQ" when element.Type is ElementTypes.Process or ElementTypes.Seize or ElementTypes.Buffer or ElementTypes.Batch:
+                return new(false, _ => (double)(Node() switch { Process p => p.Queued, Seize s => s.Queued, Batch b => b.Waiting,
                     PartBuffer b => b.Inside, _ => 0 }));
-            case "NQ": throw new FormatException($"NQ({target}): '{element.DisplayName}' has no queue. Use a Process, Seize or Buffer.");
+            case "NQ": throw new FormatException($"NQ({target}): '{element.DisplayName}' has no queue. Use a Process, Seize, Buffer or Batch.");
             case "NR" or "MR" when element.Type == ElementTypes.Resource:
                 return function == "NR" ? new(false, _ => (double)Pool().Busy) : new(false, _ => (double)Pool().StaffedCapacity);
             default: throw new FormatException($"{function}({target}): '{element.DisplayName}' is not a Resource.");
@@ -136,7 +136,7 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
         }
         Func<Part,double>? read = name.ToUpperInvariant() switch
         {
-            "TIMENOW" or "TNOW" => _ => sim.Seconds, "PARTNUMBER" or "ENTITY.SERIALNUMBER" => p => p.Id, "LINEENTRY" => p => p.LineEntry/1e6,
+            "TIMENOW" or "TNOW" => _ => sim.Seconds, "PARTNUMBER" => p => p.Id, "ENTITY.SERIALNUMBER" => p => p.SerialNumber, "LINEENTRY" => p => p.LineEntry/1e6,
             "ELAPSEDINLINE" => p => (sim.Now-p.LineEntry)/1e6, "WAITINGTIME" or "ENTITY.WAITTIME" => p => p.Waiting/1e6,
             "WORKINGTIME" => p => p.Working/1e6, "BLOCKEDTIME" => p => p.BlockedTime/1e6,
             "REPEAT" or "NREP" => _ => sim.Repeat, "PARTSINLINE" => _ => sim.InLine,
@@ -276,6 +276,19 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
                 };
             }
         }
+    }
+
+    /// Arena's "# of Duplicates", worked out for each part. A fraction is cut off, as in Arena.
+    public Func<Part, int> Copies(Element element, string key)
+    {
+        if (element["copies"].IsBlank) return _ => 1;
+        var copies = Numeric(element, key, "copies");
+        return part =>
+        {
+            double n = Math.Truncate(copies(part));
+            return n is >= 0 and <= 1_000_000 ? (int)n
+                : throw new FormatException($"{element.DisplayName}: the number of copies must be from 0 to 1,000,000, not {n}.");
+        };
     }
 
     public Action<Part>? ServiceStart(Element element)

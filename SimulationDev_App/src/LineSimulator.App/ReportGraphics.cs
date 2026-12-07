@@ -73,7 +73,8 @@ internal static class ReportGraphics
                     stations.Select(row => (structure.ByKey(row.Key)?.DisplayName ?? row.Key, row.Working * 100)).ToArray(), true));
             else
                 figures.Add(Ranked("Entities across the run", "Counts across baseline repeats, including warm-up.",
-                    [("Entered", result.PartsIn), ("Exited", result.PartsOut), ("Inside at end", result.PartsInside)], false));
+                    [("Entered", result.PartsIn), ("Exited", result.PartsOut), ("Inside at end", result.PartsInside),
+                        .. result.PartsEnded + result.PartsInBatches > 0 ? new (string, double)[] { ("Ended in batches", result.PartsEnded), ("Held in batches", result.PartsInBatches) } : []], false));
         }
         return figures;
 

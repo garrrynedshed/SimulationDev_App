@@ -55,6 +55,12 @@ public static class Experiment
                 CollectionBlock.Key => new Assign(sim, key, (recording?.Observe(e, sim, formulas) + hourly?.Observe(e,key,sim,formulas,clockStart)) ?? (_ => { })),
                 T.Assign => new Assign(sim,key,formulas.Assign(e,key)),
                 T.Record => new Assign(sim, key, formulas.Record(e, key)),
+                T.Batch => new Batch(sim, key, new((int)e.Number("batchSize"), e.Choice("batchType") == "permanent",
+                    e.Choice("saveCriterion") switch { "last" => BatchSave.Last, "sum" => BatchSave.Sum, "product" => BatchSave.Product, _ => BatchSave.First },
+                    e.Choice("batchRule") == "attribute" ? formulas.Reader(e.Choice("batchBy").Trim()) : null,
+                    e.Choice("batchEntityType").Trim() is { Length: > 0 } entityType ? entityType : null)),
+                T.Separate when e.Choice("separateType") == "split" => new Separate(sim, key, e.Choice("memberValues") == "take"),
+                T.Separate => new Separate(sim, key, formulas.Copies(e, key)),
                 T.Create when e.Choice("arrivals") == "distribution" => new Create(sim,key,null,e.Choice("firstArrival") == "zero",
                     TimeFit.ParseArrival(e["interval"],Factor("interval")).ArrivalClock(sim,key,e.DisplayName,Factor("interval"))),
                 T.Create => new Create(sim, key, e.Choice("arrivals") == T.Always ? null : Duration.Random(Seconds("interval")), e.Choice("firstArrival") == "zero"),
@@ -160,7 +166,8 @@ public static class Experiment
             // A measure such as a waiting time does not exist in a repeat in which nothing waited there.
             Measures = [.. baseRuns[0].Measures.Select((m, i) => (m.Kind, m.Key, Values: baseRuns.Select(r => r.Measures[i].Value).OfType<double>().ToList()))
                 .Where(m => m.Values.Count == repeats).Select(m => new Measure(m.Kind, m.Key, Estimate.Of(m.Values)))],
-            PartsIn = baseRuns.Sum(r => r.In), PartsOut = baseRuns.Sum(r => r.Out), PartsInside = baseRuns.Sum(r => r.Inside)
+            PartsIn = baseRuns.Sum(r => r.In), PartsOut = baseRuns.Sum(r => r.Out), PartsInside = baseRuns.Sum(r => r.Inside),
+            PartsEnded = baseRuns.Sum(r => r.Ended), PartsInBatches = baseRuns.Sum(r => r.InBatches)
         };
 
         double[] Gains(double[] changed) => Difference(changed, baseline);
@@ -247,7 +254,7 @@ public static class Experiment
     private sealed class Detail
     {
         public readonly double Good;
-        public readonly long In, Out, Inside;
+        public readonly long In, Out, Inside, Ended, InBatches;
         public readonly List<StationTime> Stations = [];
         public readonly Dictionary<string,long> Seizures = [];
         public readonly List<(MeasureKind Kind, string Key, double? Value)> Measures = [];
@@ -256,7 +263,7 @@ public static class Experiment
 
         public Detail(Simulation sim, Structure structure, double hours)
         {
-            (In, Out, Inside) = (sim.Created, sim.Disposed, sim.Inside);
+            (In, Out, Inside, Ended, InBatches) = (sim.Created, sim.Disposed, sim.Inside, sim.Consumed, sim.Stored);
             Counters = sim.Statistics.Counters.ToDictionary(StringComparer.OrdinalIgnoreCase);
             Tallies = sim.Statistics.Tallies.ToDictionary(StringComparer.OrdinalIgnoreCase);
             foreach (var node in sim.Nodes)
@@ -278,6 +285,9 @@ public static class Experiment
                         Measures.Add((MeasureKind.WaitSeconds, hold.Key, hold.WaitSeconds.Mean));
                         break;
                     case Release:
+                        break;
+                    case Batch batch:
+                        Measures.Add((MeasureKind.PartsInBuffer, batch.Key, batch.Content.Mean));
                         break;
                     case Create c:
                         if (structure.ByKey(c.Key)!.Choice("arrivals") != T.Always) Measures.Add((MeasureKind.PartsWaitingToEnter, c.Key, c.Content.Mean));
