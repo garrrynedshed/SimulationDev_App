@@ -113,6 +113,22 @@ In the application:
 
 The results follow Arena's Category Overview: parts by entity type, queues, resources and units busy, transporters, conveyors, and value-added, non-value-added, transfer, wait and other time. Blocked time, waiting for room, is the application's own. Each average has a half width, a 95% confidence interval over the repeats. The results also export to an Excel workbook.
 
+## Input Analyzer
+
+Data Analysis fits distributions to a recorded sample, as Arena's Input Analyzer does, beside its own descriptive ranking.
+
+| Arena | In the application |
+|---|---|
+| Fit All | Fits the Beta, Erlang, Exponential, Gamma, Lognormal, Normal, Poisson, Triangular, Uniform and Weibull families, and lists them best first, by square error. A sample whose values are all the same gets a constant. |
+| Each family's fit | Maximum likelihood where the family has a usual form. The Beta is fitted by its moments, over the sample's range widened by a little at each end. A family that starts at 0 is moved up by the largest whole number below the lowest value, as in `11 + EXPO(2.5)`. |
+| Square Error | The squared differences between each interval's share of the sample and the fit's chance of the interval, added up. |
+| Chi Square Test | Intervals that expect fewer than 5 values are joined to their neighbours. The degrees of freedom are the intervals, less 1, less the parameters fitted. |
+| Kolmogorov-Smirnov Test | With Stephens's correction for the sample size. Not given for the Poisson, whose values are whole numbers. |
+| Empirical | CONT, linear across each interval of the histogram, or DISC for whole numbers. |
+| The expression, copied into a module | **Apply formula** puts the chosen fit into a Create's time between arrivals, or a Process's or Station's time, as a formula in seconds. A sample recorded in minutes is multiplied by 60. |
+
+The p-values use parameters fitted to the same sample, so they are on the high side. A histogram of whole numbers that span fewer than 40 values has one interval for each. Otherwise it has about the square root of the number of values, from 5 to 40.
+
 ## Expressions
 
 | Arena | In the application |
@@ -139,4 +155,5 @@ A formula with a name or function the application does not know is refused befor
   - ReadWrite: Write to File, Excel and Access files, the keyboard and the screen.
   - Assign: Entity Picture.
 - **Data:** sets other than resource sets, costs, entity pictures, and a variable's Clear Option and Report Statistics. A Statistic collects a variable's average over time.
+- **Analysis:** the Input Analyzer's Johnson fit, and a choice of the number of intervals; the Output Analyzer's comparisons of scenarios; and the Process Analyzer's grid of scenarios.
 - **Expressions:** the stream argument, and Arena's other variables and functions, such as EntitiesWIP, the conveyor variables ICS and CLA, and the module counters such as `Process 1.NumberIn`.

@@ -11,13 +11,18 @@ internal sealed class AnalysisFitPanel : StackPanel
     {
         public override string ToString() => Element.DisplayName + (Element.Type switch { "create" => " · Create interarrival", "station" => " · Station cycle", _ => " · Process service" });
     }
+    /// A formula from the Input Analyzer, given the factor from the recording's unit to seconds.
+    internal sealed record FormulaChoice(string Shown, Func<double, string> Formula)
+    {
+        public override string ToString() => Shown;
+    }
     private readonly Workspace workspace;
     private readonly AnalysisPlot plot;
-    internal readonly ComboBox Families = new(), Targets = new(), Units = new();
+    internal readonly ComboBox Families = new(), Targets = new(), Units = new(), Formulas = new();
     internal readonly TextBox Parameters = new();
-    internal readonly Button Apply, SaveFit;
+    internal readonly Button Apply, SaveFit, ApplyFormula;
     internal readonly TextBlock Status = Ui.Say("", 13);
-    private readonly TextBlock parameterLabel = Ui.Say("Parameters", 12), ranking = Ui.Say("", 13);
+    private readonly TextBlock parameterLabel = Ui.Say("Parameters", 12), ranking = Ui.Say("", 13), tests = Ui.Say("", 12);
     private List<AnalysisFit> fits = [];
     private double[] sorted = [];
     private AnalysisFit? selected;
@@ -51,12 +56,27 @@ internal sealed class AnalysisFitPanel : StackPanel
         SaveFit.VerticalAlignment = VerticalAlignment.Bottom;
         row.Children.Add(SaveFit.With(new(6, 0, 0, 0)));
         Children.Add(row);
+        tests.Margin = new Thickness(0, 6, 0, 0);
+        tests.TextWrapping = TextWrapping.Wrap;
+        tests.ToolTip = "Arena's Input Analyzer: each family fitted by maximum likelihood where it has a usual form, ranked by square error " +
+            "over the histogram's intervals. A p-value below 0.05 says the sample did not come from the fit. The parameters come from the " +
+            "same sample, so the p-values are on the high side.";
+        Children.Add(tests);
+        var formulaRow = new WrapPanel();
+        Formulas.MinWidth = 260;
+        Formulas.MaxWidth = 520;
+        formulaRow.Children.Add(Ui.Stack(Ui.Say("Formula for the model target (seconds)", 12), Formulas).With(new(0, 2, 10, 0)));
+        ApplyFormula = Ui.Button("Apply formula", ApplyFormulaSelected);
+        ApplyFormula.VerticalAlignment = VerticalAlignment.Bottom;
+        formulaRow.Children.Add(ApplyFormula);
+        Children.Add(formulaRow);
         Children.Add(Status);
         Units.ItemsSource = new[] { "s", "min", "h", "ms" };
         Families.SelectionChanged += (_, _) => { if (!resetting) SelectFamily(); };
         Parameters.TextChanged += (_, _) => { if (!resetting) PreviewEdit(); };
         Units.SelectionChanged += (_, _) => { if (!resetting) UpdateAction(); };
         Targets.SelectionChanged += (_, _) => { if (!resetting) UpdateAction(); };
+        Formulas.SelectionChanged += (_, _) => { if (!resetting) UpdateAction(); };
     }
 
     internal void WorkspaceChanged()
@@ -80,6 +100,8 @@ internal sealed class AnalysisFitPanel : StackPanel
         plot.Fits = [];
         plot.Fit = selected = null;
         sorted = [];
+        Formulas.ItemsSource = null;
+        tests.Text = "";
     }
 
     internal void ShowFits(double[] sample, string unit, string? reason, AnalysisFitSource source)
@@ -95,6 +117,8 @@ internal sealed class AnalysisFitPanel : StackPanel
             plot.Fits = [];
             fits = [];
             Families.ItemsSource = null;
+            Formulas.ItemsSource = null;
+            tests.Text = "";
             Parameters.Clear();
             Targets.SelectedIndex = -1;
             string? known = unit.Trim().ToLowerInvariant() switch
@@ -112,12 +136,14 @@ internal sealed class AnalysisFitPanel : StackPanel
             fits = AnalysisFit.Rank(sorted);
             Families.ItemsSource = fits.Select(f => f.Family).ToList();
             Families.SelectedIndex = 0;
+            ShowInputFits();
         }
         catch (FormatException ex)
         {
             ranking.Text = ex.Message;
             Apply.IsEnabled = false;
             SaveFit.IsEnabled = false;
+            ApplyFormula.IsEnabled = false;
             Status.Text = "";
         }
         finally { resetting = false; }
@@ -125,6 +151,29 @@ internal sealed class AnalysisFitPanel : StackPanel
         {
             WorkspaceChanged();
             SelectFamily();
+        }
+    }
+
+    /// Arena's Input Analyzer beside the descriptive ranking: every family it can fit, best first, with its tests, and
+    /// the formulas that apply one to the model target.
+    private void ShowInputFits()
+    {
+        try
+        {
+            var inputFits = InputAnalyzer.FitAll(sorted);
+            string P(FitTest? test) => test == null ? "n/a" : test.PValue < 0.005 ? "< 0.005" : test.PValue.ToString("F3", CultureInfo.CurrentCulture);
+            tests.Text = "Input Analyzer, best first (square error; chi-square and Kolmogorov-Smirnov p-values)\n" + string.Join("\n",
+                inputFits.Select((f, i) => $"{i + 1}. {f.Expression}   square error {f.SquareError.ToString("G3", CultureInfo.CurrentCulture)}" +
+                    $"   chi-square p {P(f.ChiSquare)}   K-S p {P(f.KolmogorovSmirnov)}"));
+            var choices = inputFits.Select(f => new FormulaChoice($"{f.Family} · {f.Expression}", f.Scaled)).ToList();
+            choices.Add(new("Empirical, from the histogram", factor => InputAnalyzer.Empirical(sorted, factor: factor)));
+            Formulas.ItemsSource = choices;
+            Formulas.SelectedIndex = 0;
+        }
+        catch (FormatException ex)
+        {
+            tests.Text = "Input Analyzer: " + ex.Message;
+            Formulas.ItemsSource = null;
         }
     }
 
@@ -170,6 +219,8 @@ internal sealed class AnalysisFitPanel : StackPanel
         Apply.IsEnabled = selected != null && target != null && Units.SelectedItem != null &&
             !workspace.Editor.Locked && ReferenceEquals(target.Element, workspace.Doc.Find(target.Element.Id));
         SaveFit.IsEnabled = selected != null && Units.SelectedItem != null && !workspace.Editor.Locked;
+        ApplyFormula.IsEnabled = Formulas.SelectedItem is FormulaChoice && target != null && Units.SelectedItem != null &&
+            !workspace.Editor.Locked && ReferenceEquals(target.Element, workspace.Doc.Find(target.Element.Id));
         if (selected == null) Status.Text = "";
         else if (workspace.Editor.Locked) Status.Text = "Wait for the run to finish before applying.";
         else if (Units.SelectedItem == null) Status.Text = "Choose the time unit used in the recording.";
@@ -188,6 +239,20 @@ internal sealed class AnalysisFitPanel : StackPanel
         }
         var error = workspace.Editor.ApplyFit(target.Element.Id, selected.Family, Seconds(selected, unit));
         Status.Text = error ?? $"Applied {selected.Family}: {sourceFit!.Describe()} → {target}. {sourceFit.Warning(target.Element.Type)} Use Edit → Undo to revert.";
+    }
+
+    private void ApplyFormulaSelected()
+    {
+        if (Formulas.SelectedItem is not FormulaChoice choice || Targets.SelectedItem is not Target target || Units.SelectedItem is not string unit) return;
+        if (!ReferenceEquals(target.Element, workspace.Doc.Find(target.Element.Id)))
+        {
+            WorkspaceChanged();
+            Status.Text = "The target changed. Select the current model element.";
+            return;
+        }
+        string formula = choice.Formula(Factor(unit));
+        var error = workspace.Editor.ApplyFormula(target.Element.Id, formula);
+        Status.Text = error ?? $"Applied {formula} seconds: {sourceFit!.Describe()} → {target}. {sourceFit.Warning(target.Element.Type)} Use Edit → Undo to revert.";
     }
 
     private void OpenSaveFit()
@@ -211,9 +276,11 @@ internal sealed class AnalysisFitPanel : StackPanel
         });
     }
 
+    private static double Factor(string unit) => unit switch { "min" => 60, "h" => 3600, "ms" => .001, _ => 1 };
+
     private static double[] Seconds(AnalysisFit fit, string unit)
     {
-        double factor = unit switch { "min" => 60, "h" => 3600, "ms" => .001, _ => 1 };
+        double factor = Factor(unit);
         return fit.Parameters.Select(parameter => parameter * factor).ToArray();
     }
 }
