@@ -25,7 +25,7 @@ In the application:
 | Decide | Decide | 2-way and N-way, by chance or by condition. A Decide can also branch by the current shift or the clock hour, which Arena does with a condition. |
 | Batch | Batch | Temporary or permanent, any entity or by attribute, and the save criteria First, Last, Sum and Product. |
 | Separate | Separate | Duplicate Original, and Split Existing Batch with Retain Original Entity Values or Take All Representative Values. |
-| Assign | Assign | Variables, attributes, Entity.Type, Entity.Sequence and Entity.Jobstep. |
+| Assign | Assign | Variables, attributes, Entity.Type, Entity.Sequence and Entity.Jobstep. Variable Array (1D) and (2D) are one value of an array, such as `Demand(2) = 5` or `Rates(Row, 3) = 0`. |
 | Record | Record | Count, Time Interval, Time Between and Expression. |
 | Dispose | Dispose | Arena counts every part that leaves. Here, "Count these parts as" chooses output, scrap or neither. |
 
@@ -36,7 +36,7 @@ In the application:
 | Resource | Resource | Capacity is "How many". Based on Schedule is "Daily staffing shifts". A resource's failures are Failure elements. |
 | Schedule | On the element that uses it | Arrival rates by time of day on a Create, and staffing shifts on a Resource. |
 | Set | A set of resources on a Process | Its members are listed in order on the Process. Each member has one unit. |
-| Attribute, Variable | "Model names" in Run settings | One per line, such as `attribute Weight number` or `variable Count number = 0`. Text values are declared with `text`. |
+| Attribute, Variable | "Model names" in Run settings | One per line, such as `attribute Weight number` or `variable Count number = 0`. Text values are declared with `text`. Rows, or rows and columns, after the name make an array: `variable Demand(3) number = 10, 20, 30`, or `variable Rates(2, 3) number = 1, 2, 3; 4, 5, 6` with a semicolon after each row. One starting value can stand for all of them. Formulas read `Demand(2)` and `Rates(1, 3)`, counting from 1; a fraction is cut off. Each repeat starts again from the starting values, as Arena's Clear Option System does. |
 
 ## Advanced Process
 
@@ -53,6 +53,10 @@ In the application:
 | ReadWrite | ReadWrite | Reads CSV and text files. The File data module's settings, such as the End of File Action, are on the ReadWrite. To write files, use a Data collection. |
 | Failure | Failure | Time and Count failures, Uptime in this State only: Busy, and the Ignore, Wait and Preempt rules. |
 | Statistic | Statistic | Time-Persistent, Output and Frequency. Record makes Arena's Counter and Tally statistics. |
+
+| Arena data module | In the application | Notes |
+|---|---|---|
+| Expression | `expression` in "Model names", in Run settings | Such as `expression Work = TRIA(5, 8, 12)`, or an array such as `expression TypeTime(3) = 10, EXPO(4), 5`, which formulas read as `TypeTime(2)`. An expression is worked out each time it is used, with the random numbers of the element that uses it: naming it gives the same run as writing its formula in place. An expression can use others, but not itself. It is a number or text, as its formula is. |
 
 ## Advanced Transfer
 
@@ -122,7 +126,7 @@ A formula with a name or function the application does not know is refused befor
 
 ## Not in the application yet
 
-- **Advanced Process:** Store, Unstore and Adjust Variable, and the Advanced Set, Expression, StateSet and Storage data modules.
+- **Advanced Process:** Store, Unstore and Adjust Variable, and the Advanced Set, StateSet and Storage data modules.
 - **Advanced Transfer:** Enter and Leave; Start and Stop for conveyors; Allocate, Move, Halt and Activate; guided transporters, and units that start at different locations; Entity.CurrentStation and Entity.PlannedStation; station sets; and Activity Areas. Travel covers a timed move between elements in the meantime.
 - **Module options:**
   - Process: the Specific Member, Largest Remaining Capacity and Smallest Number Busy selection rules.
@@ -130,5 +134,5 @@ A formula with a name or function the application does not know is refused befor
   - Record: Entity Statistics, and Record into Set.
   - ReadWrite: Write to File, Excel and Access files, the keyboard and the screen.
   - Assign: Entity Picture.
-- **Data:** arrays, sets other than resource sets, costs, entity pictures, and StateSets.
+- **Data:** sets other than resource sets, costs, entity pictures, StateSets, and a variable's Clear Option and Report Statistics. A Statistic collects a variable's average over time.
 - **Expressions:** the stream argument, and Arena's other variables and functions, such as EntitiesWIP, the conveyor variables ICS and CLA, and the module counters such as `Process 1.NumberIn`.

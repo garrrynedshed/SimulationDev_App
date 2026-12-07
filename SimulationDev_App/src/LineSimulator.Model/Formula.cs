@@ -22,6 +22,7 @@ internal sealed class Formula<T>
     private readonly Func<double>? draw;
     private readonly Func<string,Expr?,Expr>? utilization;
     private readonly Func<string,string,Expr>? reference;
+    private readonly Func<string,Expr[],Expr?>? indexed;
     private int index;
     private const string Dotted = "(?i:EQ|NE|LT|GT|LE|GE|AND|OR)";
     private static readonly Regex Lex = new($"""\G(?:\s+|"(?:[^"]|"")*"|\.{Dotted}\.|(?:[0-9]+(?:\.(?!{Dotted}\.)[0-9]*)?|\.[0-9]+)(?:[Ee][+-]?[0-9]+)?|[A-Za-z_][A-Za-z_0-9.]*|\*\*|==|&&|\|\||<=|>=|<>|!=|[=<>+*/(),-])""");
@@ -32,14 +33,20 @@ internal sealed class Formula<T>
     /// Functions that draw random numbers. Arena's names are listed with the originals.
     internal static readonly HashSet<string> RandomFunctions = ["PICK", "EXPONENTIAL", "UNIFORM", "NORMAL", "TRIANGULAR",
         "EXPO", "UNIF", "NORM", "TRIA", "ERLA", "GAMM", "BETA", "LOGN", "WEIB", "POIS", "DISC", "CONT", "JOHN"];
+    /// Every function name, so that an array or expression cannot take one: Name(1) would mean two things.
+    internal static readonly HashSet<string> FunctionNames = new([.. RandomFunctions, .. ReferenceFunctions, "RESOURCEUTILIZATION", "COALESCE", "IF",
+        "MIN", "MAX", "MN", "MX", "MOD", "AMOD", "ROUND", "ROUNDUP", "ABS", "SQRT", "EP", "EXP", "LN", "LOG", "AINT", "ANINT",
+        "SIN", "COS", "TAN", "ASIN", "ACOS", "ATAN", "HSIN", "HCOS", "HTAN"], StringComparer.OrdinalIgnoreCase);
 
+    /// <param name="indexed">Reads one value of an array, such as Demand(2), or null when the name is not an array.</param>
     public Formula(string source, Func<string, Expr> resolve, Func<double>? draw, Func<string,Expr?,Expr>? utilization = null,
-        Func<string,string,Expr>? reference = null)
+        Func<string,string,Expr>? reference = null, Func<string,Expr[],Expr?>? indexed = null)
     {
         this.resolve = resolve;
         this.draw = draw;
         this.utilization = utilization;
         this.reference = reference;
+        this.indexed = indexed;
         var words = new List<string>();
         int end = 0;
         foreach (Match m in Lex.Matches(source))
@@ -153,7 +160,7 @@ internal sealed class Formula<T>
         if (Peek != ")")
             while (true) { args.Add(Expression(1)); if (Peek != ",") break; index++; }
         Expect(")");
-        return Function(token.ToUpperInvariant(), [.. args]);
+        return indexed?.Invoke(token, [.. args]) ?? Function(token.ToUpperInvariant(), [.. args]);
     }
     private static void Numeric(params Expr[] values)
     {

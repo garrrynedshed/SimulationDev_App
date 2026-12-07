@@ -313,7 +313,7 @@ public static class ElementTypes
 
     public static readonly Field[] SettingsFields =
     [
-        new("declarations", "Model names (one declaration per line)", FieldKind.Script) { Arena = "The Attribute and Variable data modules" },
+        new("declarations", "Model names (one declaration per line)", FieldKind.Script) { Arena = "The Attribute, Variable and Expression data modules, with their rows and columns" },
         new("scheduleClockStart", "Clock at simulation start (HH:mm)", FieldKind.Script) { MissingValue = Value.Blank, Arena = "Start Date and Time, in Run Setup" },
         new("hours", "Simulated time, each repeat", FieldKind.Number, "h of production") { Min = 0.001, Max = 100_000, Arena = "Replication Length less the Warm-up Period, in Run Setup: Arena counts the warm-up in the replication" },
         new("warmup", "Warm-up, not counted", FieldKind.Number, "h") { Min = 0, Max = 100_000, Arena = "Warm-up Period, in Run Setup" },

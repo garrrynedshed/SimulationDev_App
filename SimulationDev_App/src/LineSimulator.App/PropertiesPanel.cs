@@ -286,7 +286,9 @@ public sealed class PropertiesPanel : ScrollViewer
             }
             if (f.Key == "csvFile") return;
             if (f.Key == "declarations")
-                panel.Children.Add(Ui.Say("Examples: attribute Weight number, variable Count number = 0, variable LastType text = \"\". Put each on its own line.",12,Ui.Muted));
+                panel.Children.Add(Ui.Say("Examples: attribute Weight number, variable Count number = 0, variable LastType text = \"\", "
+                    + "variable Demand(3) number = 10, 20, 30, expression Work = TRIA(5, 8, 12). Put each on its own line. An array has its rows, "
+                    + "or rows and columns, after its name; formulas read Demand(2). An expression is worked out each time it is used.",12,Ui.Muted));
             else
             {
                 string[] names;

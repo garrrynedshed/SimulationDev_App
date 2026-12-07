@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Globalization;
 using LineSimulator.Engine;
 using LineSimulator.Model;
 using ModelElement = LineSimulator.Model.Element;
@@ -16,6 +17,10 @@ internal static class ArenaExpressionTests
         Parameters();
         SystemValues();
         QueueAndResourceValues();
+        Check.Title("Arena's arrays and Expression data module");
+        Arrays();
+        Expressions();
+        ArrayProblems();
     }
 
     private static ModelDoc Declared(string declarations) =>
@@ -184,5 +189,140 @@ internal static class ArenaExpressionTests
         Check.That("NR of something that is not a Resource is refused", Checker.Check(b.Editor.Doc).Any(p => p.Faults.Any(f => f.Fix.Contains("is not a Resource"))));
         b.Editor.SetValue(check, "lines", Value.Choice("Seen = NQ(Nowhere)"));
         Check.That("NQ of an unknown name is refused", Checker.Check(b.Editor.Doc).Any(p => p.Faults.Any(f => f.Fix.Contains("no element named"))));
+    }
+
+    private static void Arrays()
+    {
+        var formulas = Formulas(Declared("variable Demand(3) number = 10, 20, 30\nvariable Rates(2, 3) number = 1, 2, 3; 4, 5, 6\n"
+            + "variable Zero(4) number = 7\nvariable Colors(2) text = \"Red, dark\", \"Blue\"\nvariable LOG number = 2"));
+        (string Formula, double Expected)[] cases = [("Demand(1)", 10), ("Demand(3)", 30), ("Demand(2.9)", 20), ("Rates(2, 1)", 4), ("Rates(1,3)", 3),
+            ("Rates(2, Demand(1) / 5 + 1)", 6), ("Zero(4)", 7), ("Colors(1) == \"Red, dark\"", 1), ("LOG(100) + LOG", 4)];
+        foreach (var (formula, expected) in cases)
+            Check.That($"{formula} = {expected}", Evaluate(formulas, formula) == expected, $"got {Evaluate(formulas, formula)}");
+        formulas.Assignments(["Colors(2) = \"Green\"", "Rates(IF(Demand(1) == 10, 2, 1), 2) = -5"], line => $"line {line}", "assign 1")!(new Part());
+        formulas.Setter("Demand(2)", CultureInfo.InvariantCulture)(new Part(), "42");
+        Check.That("Assign sets one value of an array, at an index that holds a comparison, and ReadWrite reads into one",
+            Evaluate(formulas, "Colors(2) == \"Green\"") == 1 && Evaluate(formulas, "Rates(2, 2)") == -5 && Evaluate(formulas, "Rates(1, 2)") == 2
+            && Evaluate(formulas, "Demand(2)") == 42 && Evaluate(formulas, "Demand(1) + Demand(3)") == 40);
+        var names = ModelFormulas.Names(Declared("variable Demand(3) number = 0\nattribute Grid(2, 2) number\nexpression Work = 5")).ToList();
+        Check.That("Arrays and expressions are offered by name, with an index", names.Contains("Demand(1)") && names.Contains("Grid(1, 1)") && names.Contains("Work"),
+            string.Join(", ", names.Take(4)));
+
+        // Each part counts itself in the row of its step, and keeps the time in an attribute array.
+        var b = new ModelTests.Builder();
+        string create = b.Add("create", "In", ("arrivals", "random", ""), ("interval", 1, "min"));
+        string assign = b.Add("assign", "Count");
+        b.Editor.SetValue(assign, "lines", Value.Choice("Step = MOD(Entity.SerialNumber, 3) + 1\nDemand(Step) = Demand(Step) + 1\nSeen(Step) = TNOW\n"
+            + "Hits(IF(Step == 1, 1, 2)) = Hits(IF(Step == 1, 1, 2)) + 1"));
+        b.Line(create, assign, b.Station("Press", 20), b.Add("dispose", "Done", ("countAs", "output", "")));
+        b.Editor.SetValue(Editor.SettingsId, "declarations", Value.Choice("attribute Step number\nattribute Seen(3) number\nvariable Demand(3) number = 0\n"
+            + "variable Hits(2) number = 100, 0"));
+        var doc = b.Doc(10, 0, 1);
+        Check.Same("A model with arrays is ready", 0, Checker.Check(doc).Count);
+        var structure = new Structure(doc);
+        var sim = Experiment.Build(doc, 0);
+        var data = new ModelFormulas(doc, sim, structure);
+        var demand = Enumerable.Range(1, 3).Select(k => data.Reader($"Demand({k})")).ToArray();
+        var seen = data.Reader("Seen(Step)");
+        var counts = new double[3];
+        int parts = 0, wrong = 0;
+        sim[structure.KeyOf(assign)].InsertAfter(new Assign(sim, "Read", p =>
+        {
+            parts++;
+            counts[p.SerialNumber % 3]++;
+            if (Enumerable.Range(0, 3).Any(k => (double)demand[k](p)! != counts[k]) || (double)seen(p)! != sim.Seconds) wrong++;
+        }));
+        sim.Run(0, 36000);
+        var none = new Part();
+        Check.That("Parts count themselves into a variable array, by a row from an attribute, and keep times in an attribute array",
+            parts > 500 && wrong == 0 && (double)data.Reader("Hits(1)")(none)! == 100 + counts[1] && (double)data.Reader("Hits(2)")(none)! == counts[0] + counts[2],
+            $"{wrong} of {parts} wrong");
+        b.Editor.SetValue(assign, "lines", Value.Choice("Step = Entity.SerialNumber\nDemand(Step) = 1"));
+        var late = Check.Throws<FormatException>(() => Experiment.Build(b.Editor.Doc, 0).Run(0, 36000));
+        Check.That("An index outside the array stops the run, naming the line", late?.Message.Contains("Count, line 2") == true
+            && late.Message.Contains("Demand: row 4 is not from 1 to 3") == true, late?.Message ?? "ran");
+    }
+
+    private static void Expressions()
+    {
+        var formulas = Formulas(Declared("variable Demand(3) number = 10, 20, 30\nexpression Twice = Demand(2) * 2\n"
+            + "expression Grid(2, 2) = 1, Demand(3); Twice, MAX(4, 3)\nexpression Label = \"Hello\"\nexpression Names(2) = Label, \"World\""));
+        (string Formula, double Expected)[] cases = [("Twice", 40), ("Grid(1, 2)", 30), ("Grid(2, 1)", 40), ("Grid(2, 2) + Twice", 44),
+            ("Label == \"Hello\"", 1), ("Names(1) == Label", 1)];
+        foreach (var (formula, expected) in cases)
+            Check.That($"{formula} = {expected}", Evaluate(formulas, formula) == expected, $"got {Evaluate(formulas, formula)}");
+        formulas.Assignments(["Demand(2) = 5"], line => $"line {line}", "assign 1")!(new Part());
+        Check.That("An expression is worked out each time it is used", Evaluate(formulas, "Twice") == 10 && Evaluate(formulas, "Grid(2, 1)") == 10);
+
+        // A machine's random time, written in place and as an expression, gives the same run: an expression draws from
+        // the stream of the element that uses it.
+        string Run(string declarations, string cycle)
+        {
+            var b = new ModelTests.Builder();
+            string create = b.Add("create", "In", ("arrivals", "random", ""), ("interval", 1, "min"));
+            string press = b.Station("Press", 20);
+            b.Line(create, press, b.Add("dispose", "Done", ("countAs", "output", "")));
+            b.Editor.SetValue(press, "cycleVaries", Value.Choice("formula"));
+            b.Editor.SetValue(press, "cycle", new(null, cycle, "s"));
+            b.Editor.SetValue(Editor.SettingsId, "declarations", Value.Choice(declarations));
+            var doc = b.Doc(10, 0, 1);
+            if (Checker.Check(doc) is [var problem, ..]) return problem.Faults[0].Fix;
+            var sim = Experiment.Build(doc, 0);
+            sim.Run(0, 36000);
+            return sim.Fingerprint();
+        }
+        string inPlace = Run("", "EXPO(45)");
+        Check.That("A random expression gives the same run as its formula written in place, alone or in an array",
+            Run("expression Work = EXPO(45)", "Work") == inPlace && Run("expression Work(2) = EXPO(45), 5", "Work(1)") == inPlace
+            && Run("expression Work = EXPO(45)\nexpression Slow = Work", "Slow") == inPlace && inPlace != Run("", "EXPO(46)"), inPlace);
+        string loop = Run("expression A = B + 1\nexpression B = 2 * A", "A");
+        Check.That("An expression that uses itself, through another, is refused before the run", loop.Contains("A uses itself"), loop);
+        string unused = Run("expression Spare = TRIA(1, 2)", "5");
+        Check.That("A mistake in an expression shows before the run, even when nothing uses it", unused.Contains("Expression Spare")
+            && unused.Contains("TRIANGULAR"), unused);
+    }
+
+    private static void ArrayProblems()
+    {
+        (string Declarations, string Says)[] declarations = [
+            ("variable Demand(3) number = 1, 2", "Give Demand one value for every row, or 3 values"),
+            ("variable Rates(2, 2) number = 1, 2, 3, 4", "2 rows of 2 values"),
+            ("variable Rates(2, 2) number = 1, 2; 3", "2 rows of 2 values"),
+            ("variable Demand(3) number = 1, , 3", "One of the values of Demand is empty"),
+            ("variable Colors(2) text = Red, \"Blue\"", "Red is not text in quotes"),
+            ("attribute Seen(3) number = 0", "Attributes start unset"),
+            ("variable MIN(2) number = 0", "MIN is the name of a function"),
+            ("expression TRIA = 5", "TRIA is the name of a function"),
+            ("variable Big(1000, 1000) number = 0", "at most 100,000 values"),
+            ("variable None(0) number = 0", "at least one row"),
+            ("variable Demand(3) number", "Give the variable a starting value"),
+            ("expression Work =", "Enter the formula after ="),
+            ("expression Work(2) = 1", "Give Work 2 values, one for each row"),
+            ("variable Count number = 0\nexpression Count = 1", "Duplicate or reserved name 'Count'")];
+        foreach (var (declared, says) in declarations)
+        {
+            var problem = Check.Throws<FormatException>(() => Formulas(Declared(declared)));
+            Check.That($"{declared.Replace('\n', ';')} is refused", problem?.Message.Contains(says) == true, problem?.Message ?? "accepted");
+        }
+        var formulas = Formulas(Declared("variable Demand(3) number = 0\nvariable Count number = 0\nattribute Seen(2, 2) number\n"
+            + "expression Twice = 2\nexpression Mixed(2) = 1, \"a\""));
+        (string Formula, string Says)[] formulasThatFail = [
+            ("Demand", "Demand is an array. Give its row, such as Demand(1)"),
+            ("Seen(1)", "Seen has two indexes, its row and column"),
+            ("Demand(4)", "Demand: row 4 is not from 1 to 3"),
+            ("Demand(0.5)", "Demand: row 0 is not from 1 to 3"),
+            ("Demand(\"1\")", "The row of Demand must be numbers"),
+            ("Count(1)", "Count has one value. Write it without brackets"),
+            ("Mixed(1)", "its values must all be numbers, or all text")];
+        foreach (var (formula, says) in formulasThatFail)
+        {
+            var problem = Check.Throws<FormatException>(() => formulas.Reader(formula));
+            Check.That($"{formula} is refused before the run", problem?.Message.Contains(says) == true, problem?.Message ?? "accepted");
+        }
+        foreach (var (line, says) in new[] { ("Twice = 3", "Twice is an expression"), ("Demand = 3", "Demand is an array"), ("Seen(1, 3) = 1", "Seen: column 3") })
+        {
+            var problem = Check.Throws<FormatException>(() => formulas.Assignments([line], n => $"line {n}", "assign 1"));
+            Check.That($"An assignment {line} is refused", problem?.Message.Contains(says) == true, problem?.Message ?? "accepted");
+        }
     }
 }

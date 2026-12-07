@@ -28,6 +28,8 @@ public static class Checker
         ModelFormulas? formulas = null;
         try { formulas = new(doc, new(doc.Seed,0), new Structure(doc)); }
         catch (FormatException ex) { problems.Add(new(Editor.SettingsId,"Run settings",[new("declarations", ex.Message,false)])); }
+        try { formulas?.CheckExpressions(); }
+        catch (FormatException ex) { problems.Add(new(Editor.SettingsId,"Run settings",[new("declarations", ex.Message,false)])); }
         int clockStart = 0;
         try { clockStart = ResourceFields.ClockStart(doc); }
         catch (FormatException ex) { problems.Add(new(Editor.SettingsId,"Run settings",[new("scheduleClockStart",ex.Message,false)])); }
