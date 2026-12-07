@@ -162,5 +162,10 @@ public sealed class Workspace
         return new FinishedRun(result, doc);
     }, stop);
 
+    /// Runs one scenario of a model, as the Process Analyzer does, in a worker of its own, without looking for what limits
+    /// output.
+    public Task<RunResult> RunScenarioAsync(ModelDoc doc, CancellationToken stop) =>
+        Task.Run(() => new WorkerClient(workerPath).RunAsync(doc, _ => { }, stop, exportCsv: false, findLimits: false), stop);
+
     public void StopRun() => stopping?.Cancel();
 }

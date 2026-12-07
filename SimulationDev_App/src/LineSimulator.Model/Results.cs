@@ -99,8 +99,44 @@ public sealed record HourlyWait(string Key, int Hour, long Count, double TotalWa
 public sealed record CompletedVisits(string Key, long Count, double WaitSeconds, double StaySeconds,
     long FirstContactCount, double FirstContactSeconds);
 
+/// A response's value in each repeat of the unchanged model, as Arena's Output Analyzer reads one from a run, for
+/// comparisons between runs. RunResponses.Name gives the name the results show.
+/// <param name="Key">The same in each scenario of a model: "output", "parts/out", a measure's kind and element key, or a
+/// statistic's kind and name.</param>
+public sealed record RunResponse(string Key, double[] Repeats);
+
+/// The names of a run's responses, as the results show them. Results name elements by key, so that renaming an element
+/// does not change them.
+public static class RunResponses
+{
+    public static string Name(Structure structure, string key)
+    {
+        if (key.StartsWith("measure/", StringComparison.Ordinal) && key.Split('/', 3) is [_, var kind, var element]
+            && Enum.TryParse(kind, out MeasureKind measure))
+            return $"{structure.ByKey(element)?.DisplayName ?? element}: {ResultsWorkbook.Describe(measure)}";
+        foreach (var (prefix, what) in Statistics)
+            if (key.StartsWith(prefix, StringComparison.Ordinal)) return key[prefix.Length..] + what;
+        return key switch
+        {
+            "output" => "Output, good parts per hour",
+            "parts/in" => "All parts: in per repeat",
+            "parts/out" => "All parts: out per repeat",
+            "parts/inside" => "All parts: in the model at any moment",
+            "parts/time" => "All parts: time in the model (s)",
+            "parts/waiting" => "All parts: waiting (s)",
+            _ => key
+        };
+    }
+
+    private static readonly (string Prefix, string What)[] Statistics =
+        [("counter/", ": count per repeat"), ("tally/", ": average"), ("level/", ": average over time"), ("end/", ": at the end")];
+}
+
 public sealed record RunResult
 {
+    /// Output, the parts' figures, each measure and each statistic, with a value in every repeat. A measure that some
+    /// repeat did not observe, such as a wait where nothing waited, is left out. Empty in results from earlier versions.
+    public IReadOnlyList<RunResponse> Responses { get; init; } = [];
     public HourlyResource[] HourlyResources { get; init; } = [];
     public HourlyWait[] HourlyWaits { get; init; } = [];
     public CompletedVisits[] Visits { get; init; } = [];

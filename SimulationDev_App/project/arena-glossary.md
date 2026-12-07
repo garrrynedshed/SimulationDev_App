@@ -129,6 +129,21 @@ Data Analysis fits distributions to a recorded sample, as Arena's Input Analyzer
 
 The p-values use parameters fitted to the same sample, so they are on the high side. A histogram of whole numbers that span fewer than 40 values has one interval for each. Otherwise it has about the square root of the number of values, from 5 to 40.
 
+## Output Analyzer and Process Analyzer
+
+Each run keeps each response's value in each repeat: output, the parts' counts and times, each measure in the results, and each statistic. A response that some repeat did not observe, such as a wait where nothing waited, is left out.
+
+| Arena | In the application |
+|---|---|
+| Output Analyzer: Compare Means | **Result details → Compare scenario** compares each response that both runs report. Runs with as many repeats are compared repeat by repeat, by a paired t. Others are compared by Welch's t, which does not take the variances to be equal. Each row gives the difference, its 95% interval and the p-value, and is marked when the interval leaves out 0. |
+| Compare Variances, One-Way ANOVA | In the model's code, with checks, but not yet on screen: an F test of two variances, and a one-way analysis of variance. |
+| Process Analyzer: controls | **Analysis → Scenarios** offers each number an element shows, such as a resource's count or a work time, and each variable whose starting value is one number. Each resource's count is chosen at first. |
+| Scenarios | Each scenario has a name and a value for each chosen control. Scenarios save to a file of their own, with the extension .scenarios. |
+| Responses | Each response of the runs, by name. **Copy all responses** copies every scenario's controls and averages for a spreadsheet. |
+| Identify Best Scenarios | The scenario with the best average, higher or lower as chosen, and each scenario that a paired comparison does not show worse by more than a tolerance. The comparisons hold together at 95% confidence: each uses 1 − 0.05 / (scenarios − 1). |
+
+Every scenario uses the run settings' repeats and seed, so each repeat draws the same random numbers in every scenario. Scenarios run one after the other, without looking for what limits output. A scenario with a value the model cannot take, such as half a person, reports the problem, and the others still run.
+
 ## Expressions
 
 | Arena | In the application |
@@ -155,5 +170,5 @@ A formula with a name or function the application does not know is refused befor
   - ReadWrite: Write to File, Excel and Access files, the keyboard and the screen.
   - Assign: Entity Picture.
 - **Data:** sets other than resource sets, costs, entity pictures, and a variable's Clear Option and Report Statistics. A Statistic collects a variable's average over time.
-- **Analysis:** the Input Analyzer's Johnson fit, and a choice of the number of intervals; the Output Analyzer's comparisons of scenarios; and the Process Analyzer's grid of scenarios.
+- **Analysis:** the Input Analyzer's Johnson fit, and a choice of the number of intervals. The Output Analyzer's data files, batch means, plots, and its variance tests on screen. A number of repeats for each scenario, and the Process Analyzer's charts.
 - **Expressions:** the stream argument, and Arena's other variables and functions, such as EntitiesWIP, the conveyor variables ICS and CLA, and the module counters such as `Process 1.NumberIn`.

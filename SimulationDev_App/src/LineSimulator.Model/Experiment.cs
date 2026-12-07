@@ -169,7 +169,10 @@ public static class Experiment
         if (doc.Elements.Count == 0) throw new RunProblemException(new("The model is empty", "Add elements before running it.", []));
     }
 
-    public static RunResult Run(ModelDoc doc, Action<RunProgress>? progress = null, CancellationToken stop = default, string? csvStaging = null, string? csvDirectory = null)
+    /// <param name="limits">Also find what limits output, by running the model again with each candidate 10% faster.
+    /// Scenarios to compare leave it out.</param>
+    public static RunResult Run(ModelDoc doc, Action<RunProgress>? progress = null, CancellationToken stop = default, string? csvStaging = null,
+        string? csvDirectory = null, bool limits = true)
     {
         CheckRunnable(doc, csvDirectory);
         var structure = new Structure(doc);
@@ -178,7 +181,7 @@ public static class Experiment
         double hours = doc.Setting("hours"), warmup = doc.Setting("warmup");
 
         // Step 1: the unchanged model, and everything that could limit it 10% shorter.
-        var candidates = repeats == 1 ? [] : Candidates(structure);
+        var candidates = repeats == 1 || !limits ? [] : Candidates(structure);
         var baseRuns = new Detail[repeats];
         var hourly = new HourlyObservations[repeats];
         AnimationTrace? animationTrace = null;
@@ -224,6 +227,7 @@ public static class Experiment
                     g.Sum(v => v.FirstContactCount), g.Sum(v => v.FirstContactSeconds)))],
             ResourceSeizures = baseRuns[0].Seizures.Keys.ToDictionary(key => key, key => baseRuns.Select(run => run.Seizures[key]).ToArray()),
             Statistics = RecordedStatistics(baseRuns),
+            Responses = Responses(baseRuns, baseline),
             Frequencies = FrequencyStatistics(doc, baseRuns),
             Entities = EntityStatistics(baseRuns),
             Output = output, LowestRun = baseline.Min(), HighestRun = baseline.Max(),
@@ -285,6 +289,32 @@ public static class Experiment
     }
 
     private static double[] Difference(double[] a, double[] b) => [.. a.Zip(b, (x, y) => x - y)];
+
+    /// Each response with a value in every repeat, in the order of the results.
+    private static RunResponse[] Responses(Detail[] runs, double[] output)
+    {
+        var list = new List<RunResponse> { new("output", output) };
+        void Add(string key, IEnumerable<double?> values)
+        {
+            double?[] each = [.. values];
+            if (each.All(v => v is { } x && double.IsFinite(x))) list.Add(new(key, [.. each.Select(v => v!.Value)]));
+        }
+        Add("parts/in", runs.Select(r => (double?)r.AllParts.In));
+        Add("parts/out", runs.Select(r => (double?)r.AllParts.Out));
+        Add("parts/inside", runs.Select(r => (double?)r.AllParts.WorkInProcess));
+        Add("parts/time", runs.Select(r => r.AllParts.Total.Mean));
+        Add("parts/waiting", runs.Select(r => r.AllParts.Total.Count > 0 ? r.AllParts.Waiting : null));
+        for (int i = 0; i < runs[0].Measures.Count; i++)
+        {
+            var (kind, key, _) = runs[0].Measures[i];
+            Add($"measure/{kind}/{key}", runs.Select(r => r.Measures[i].Value));
+        }
+        foreach (string name in runs[0].Counters.Keys.Order(StringComparer.OrdinalIgnoreCase)) Add($"counter/{name}", runs.Select(r => (double?)r.Counters[name]));
+        foreach (string name in runs[0].Tallies.Keys.Order(StringComparer.OrdinalIgnoreCase)) Add($"tally/{name}", runs.Select(r => r.Tallies[name].Mean));
+        foreach (string name in runs[0].Levels.Keys.Order(StringComparer.OrdinalIgnoreCase)) Add($"level/{name}", runs.Select(r => (double?)r.Levels[name].Mean));
+        foreach (string name in runs[0].Outputs.Keys.Order(StringComparer.OrdinalIgnoreCase)) Add($"end/{name}", runs.Select(r => (double?)r.Outputs[name]));
+        return [.. list];
+    }
 
     /// Counters: the count in each repeat. Tallies: the average observation in each repeat that observed anything.
     private static RecordedStatistic[] RecordedStatistics(Detail[] runs) =>

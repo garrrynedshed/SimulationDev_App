@@ -171,4 +171,61 @@ public static class Probability
         }
         return Math.Clamp(2 * sum, 0, 1);
     }
+
+    /// The chance that a Student t variable is above t. The degrees of freedom need not be whole, as in Welch's test.
+    public static double StudentTAbove(double t, double degreesOfFreedom)
+    {
+        if (double.IsNaN(t)) throw new ArgumentOutOfRangeException(nameof(t));
+        if (!(degreesOfFreedom > 0)) throw new ArgumentOutOfRangeException(nameof(degreesOfFreedom));
+        if (double.IsInfinity(t)) return t > 0 ? 0 : 1;
+        double tail = 0.5 * BetaBelow(degreesOfFreedom / 2, 0.5, degreesOfFreedom / (degreesOfFreedom + t * t));
+        return t >= 0 ? tail : 1 - tail;
+    }
+
+    /// The t that a Student t variable is at most with the given chance.
+    public static double StudentTQuantile(double chance, double degreesOfFreedom)
+    {
+        if (!(chance > 0 && chance < 1)) throw new ArgumentOutOfRangeException(nameof(chance));
+        if (!(degreesOfFreedom > 0)) throw new ArgumentOutOfRangeException(nameof(degreesOfFreedom));
+        if (chance == 0.5) return 0;
+        double above = Math.Min(chance, 1 - chance);
+        double t = Halve(x => StudentTAbove(x, degreesOfFreedom) > above);
+        return chance < 0.5 ? -t : t;
+    }
+
+    /// The chance that an F variable, with the given degrees of freedom above and below, is above f.
+    public static double FAbove(double f, double numeratorDegrees, double denominatorDegrees)
+    {
+        if (double.IsNaN(f)) throw new ArgumentOutOfRangeException(nameof(f));
+        if (!(numeratorDegrees > 0)) throw new ArgumentOutOfRangeException(nameof(numeratorDegrees));
+        if (!(denominatorDegrees > 0)) throw new ArgumentOutOfRangeException(nameof(denominatorDegrees));
+        if (f <= 0) return 1;
+        if (double.IsPositiveInfinity(f)) return 0;
+        return BetaBelow(denominatorDegrees / 2, numeratorDegrees / 2, denominatorDegrees / (denominatorDegrees + numeratorDegrees * f));
+    }
+
+    /// The f that an F variable is at most with the given chance.
+    public static double FQuantile(double chance, double numeratorDegrees, double denominatorDegrees)
+    {
+        if (!(chance > 0 && chance < 1)) throw new ArgumentOutOfRangeException(nameof(chance));
+        return Halve(x => FAbove(x, numeratorDegrees, denominatorDegrees) > 1 - chance);
+    }
+
+    // The point above 0 where below(x) turns from true to false, for a below that is true near 0 and false far out.
+    private static double Halve(Func<double, bool> below)
+    {
+        double low = 0, high = 1;
+        while (below(high))
+        {
+            low = high;
+            high *= 2;
+            if (double.IsInfinity(high)) return double.MaxValue;
+        }
+        for (int i = 0; i < 2000 && high - low > 4 * double.Epsilon && high - low > 1e-15 * high; i++)
+        {
+            double middle = low + (high - low) / 2;
+            if (below(middle)) low = middle; else high = middle;
+        }
+        return low + (high - low) / 2;
+    }
 }

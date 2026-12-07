@@ -34,6 +34,7 @@ These entries record the team's verification. Customer review is pending in the 
     - Run errors from the engine name the element, such as "Machine:", instead of an internal key such as "resource 1:".
     - Variables and attributes can be arrays with one or two indexes, such as `variable Demand(3) number = 10, 20, 30`, read and assigned as `Demand(2)`. An expression, declared as `expression Work = TRIA(5, 8, 12)`, is worked out each time a formula names it, with the random numbers of the element that uses it.
   - **Input Analyzer:** Data Analysis fits ten of Arena's families to a recorded sample and lists them best first, by square error, with the p-values of a chi-square test and a Kolmogorov-Smirnov test. **Apply formula** puts the chosen fit, or the sample's empirical CONT or DISC, into a Create, Process or Station as a formula in seconds, as one undoable edit. The checks compare the probability functions with published values, and fit samples of 5,000 drawn from known distributions.
+  - **Output Analyzer and Process Analyzer:** each run keeps each response's value in each repeat. **Compare scenario** compares the means of the responses that both runs report, by a paired t or Welch's t, with 95% intervals and p-values. **Analysis → Scenarios** runs the model with chosen controls, such as resource counts and variables, set scenario by scenario, with the same random numbers. It marks the best scenarios for a response, within a tolerance, and saves the scenarios to a file. The checks compare the t and F distributions and the tests with SciPy's values.
   - **Advanced Transfer:** Location (Arena's Station), Route, PickStation and Sequence, transporters with Request, Transport and Free, and conveyors with Access, Convey and Exit.
     - A Route sends each part to a location, to the next location in its sequence, or to the location a text formula names. It takes a route time, which counts as transfer time. At the end, a part waits until the element after its location has room.
     - PickStation sends each part to the location with the smallest or the largest value of a formula, such as NE, the number of parts on their way there.
@@ -41,7 +42,7 @@ These entries record the team's verification. Customer review is pending in the 
     - Transporters, such as forklifts: a Request waits for a unit, chosen by Arena's selection rules, and then for the unit to come to the part. A Transport carries the part to a location, over the transporter's distances at its speed. A Free gives the unit back where it is. The results give each transporter's units busy and the wait at each Request.
     - Conveyors: an Access waits until the cells a part needs are free behind its location on the belt. A Convey carries the part along the belt to a location, and an Exit gives its cells back. A belt that does not accumulate stops while a part stands on it, such as for an unload time; on an accumulating belt, the parts behind bunch up. A belt can run in a loop. The results give each conveyor's parts and use, and the wait at each Access. The checks compare 24 random cases, to the microsecond, with a second-by-second stepper from the blocking-conveyor prototype.
   - **Status:**
-    - The engine and model checks pass on Linux: 917 checks in the main suite, plus the 56 time-fit and 40 layout checks.
+    - The engine and model checks pass on Linux: 972 checks in the main suite, plus the 56 time-fit and 40 layout checks.
     - The Windows window, the new canvas elements and their property panels compile but have not been run. Native acceptance is pending.
     - Results are not marked out of date when a file that a ReadWrite reads changes. Run the model again after editing the file.
     - In animation, a routed, transported or conveyed part stays at its Route's, Transport's or Convey's place until it arrives. It does not yet move along a path to its location, and transporter units and conveyors are not drawn.
@@ -49,7 +50,6 @@ These entries record the team's verification. Customer review is pending in the 
   - **Still to come for R5:**
     - Data modules with a spreadsheet view.
     - Advanced Transfer: Enter and Leave, and Start and Stop for conveyors.
-    - Output analysis in Arena's style: comparisons of scenarios, and a grid of scenarios.
     - A wider DOE importer, with a regression suite of imported models.
 
 ## Maintenance
