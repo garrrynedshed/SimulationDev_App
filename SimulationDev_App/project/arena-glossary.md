@@ -1,0 +1,112 @@
+# Arena glossary
+
+The application follows Arena's modules and expression language, but labels its fields in plain English. This page maps Arena's names to the application's, for people who know Arena.
+
+In the application:
+
+- Rest the pointer on a field in the properties panel to see what Arena calls it.
+- For an element that Arena does not have, the properties panel says how Arena models it, under the element's description. The toolbox tooltip says the same.
+
+## What works differently from Arena
+
+- **Formula times are in seconds.** In Arena, an expression is in the units chosen beside it. Here, a formula in a time field always gives seconds, so a five-minute mean is `EXPO(300)`. A Failure is the exception: it has its own unit choice.
+- **The warm-up comes before the simulated time.** Arena's Replication Length includes the Warm-up Period. Here, "Simulated time, each repeat" is counted after the warm-up. An Arena run of 10 days with a 2-day warm-up is a 2-day warm-up and 8 days of simulated time here. TFIN, the end time, is the same in both.
+- **Room can run out.** A Station holds one part, and a Buffer a limited number. A part moves on only when the next element has room. Until then it waits where it is, and a Process keeps its resource. In Arena, parts wait only in queues, which have no limit. In a model without Stations or Buffers, nothing runs out of room, as in Arena.
+- **No stream numbers.** Arena's optional stream argument, as in `EXPO(5, 2)`, is not accepted. Each element draws its own random numbers, so changing one element leaves the others' draws as they were.
+- **Every day is 24 hours.** There is no Hours Per Day setting. Schedules repeat every day.
+
+## Basic Process
+
+| Arena | In the application | Notes |
+|---|---|---|
+| Create | Create | Time Between Arrivals: Random (Expo) is "At random times", Constant is "Specified distribution" with a number, Expression is "Formula (seconds)" and Schedule is "By schedule". "Always available" is the application's own: a new part as soon as the last one moves on. |
+| Process | Process | The actions are Seize Delay Release, Seize Delay, Delay Release and Delay. For a set of resources, the selection rules are Cyclical, Preferred Order and Random. Allocation is "Time counts as". |
+| Decide | Decide | 2-way and N-way, by chance or by condition. A Decide can also branch by the current shift or the clock hour, which Arena does with a condition. |
+| Batch | Batch | Temporary or permanent, any entity or by attribute, and the save criteria First, Last, Sum and Product. |
+| Separate | Separate | Duplicate Original, and Split Existing Batch with Retain Original Entity Values or Take All Representative Values. |
+| Assign | Assign | Variables, attributes and Entity.Type. |
+| Record | Record | Count, Time Interval, Time Between and Expression. |
+| Dispose | Dispose | Arena counts every part that leaves. Here, "Count these parts as" chooses output, scrap or neither. |
+
+| Arena data module | In the application | Notes |
+|---|---|---|
+| Entity | Entity.Type | An entity type is text, set by a Create, an Assign or a Batch. |
+| Queue | "Queue order" on each Process and Seize | First in first out, last in first out, or by a priority formula. Parts waiting for one resource at several elements share its queue, in priority order. |
+| Resource | Resource | Capacity is "How many". Based on Schedule is "Daily staffing shifts". A resource's failures are Failure elements. |
+| Schedule | On the element that uses it | Arrival rates by time of day on a Create, and staffing shifts on a Resource. |
+| Set | A set of resources on a Process | Its members are listed in order on the Process. Each member has one unit. |
+| Attribute, Variable | "Model names" in Run settings | One per line, such as `attribute Weight number` or `variable Count number = 0`. Text values are declared with `text`. |
+
+## Advanced Process
+
+| Arena | In the application | Notes |
+|---|---|---|
+| Hold | Hold | Wait for Signal, Scan for Condition and Infinite Hold. |
+| Signal | Signal | |
+| Search | Search | A Hold's queue, a batch, or an expression. The place found is in J. |
+| Remove | Remove | From a Hold's queue. |
+| Match | Match | Two to five queues, Any Entities or Based on Attribute. A formula gives each part's queue, where Arena has an entry point for each. |
+| Pickup, Dropoff | Pickup, Dropoff | |
+| Seize, Release | Seize, Release | Try Seize is the application's own: it takes the resource if it is free, and otherwise sends the part on by Unavailable at once. |
+| Delay | Process, with "Work only, without a resource" | |
+| ReadWrite | ReadWrite | Reads CSV and text files. The File data module's settings, such as the End of File Action, are on the ReadWrite. To write files, use a Data collection. |
+| Failure | Failure | Time and Count failures, Uptime in this State only: Busy, and the Ignore, Wait and Preempt rules. |
+| Statistic | Statistic | Time-Persistent, Output and Frequency. Record makes Arena's Counter and Tally statistics. |
+
+## The application's own elements
+
+| Element | What it does | How Arena models it |
+|---|---|---|
+| Station | A machine that works on one part at a time. It stops when the next element is full. | A Process that seizes, works and releases a resource with a capacity of 1. Arena's Station module is something else: a place that parts are routed to. |
+| Buffer | Space for a limited number of parts. When it is full, the element before it stops. | Arena's queues have no limit. Seize a resource with that capacity on the way in, and release it on the way out. |
+| Travel | Parts move for a time, each on its own. A part waits at the end until the next element has room. | A Route between stations, or a Delay. |
+| Breakdown | Dropped onto a Station: it breaks down after a working time, and is repaired. | A Failure whose up time counts only while busy. |
+| Changeover | Dropped onto a Station: extra time every so many parts. | A further delay every so many parts, counted in a variable. |
+| Try Seize | Takes a resource if it is free; if not, the part goes on by Unavailable at once. | A Decide by condition, such as `NR(Machine) < MR(Machine)`, with a Seize on its True branch. |
+| Shift Clock | Keeps Clock.Shift and Clock.Hour for conditions to read. | Schedule data modules, and conditions on TNOW. |
+| Data collection | Writes chosen values to a CSV file as parts pass. | A ReadWrite of type Write to File. |
+
+## Run Setup
+
+| Arena (Run > Setup) | In the application (Run settings) |
+|---|---|
+| Number of Replications | Repeats |
+| Warm-up Period | Warm-up, not counted |
+| Replication Length | Warm-up plus "Simulated time, each repeat" |
+| Terminating Condition | Stop each repeat early when |
+| Start Date and Time | Clock at simulation start: a time of day only |
+| Base Time Units | Seconds, for every formula |
+| Hours Per Day | Always 24 |
+| Initialize Between Replications | Each repeat starts empty, with new statistics |
+
+## Results
+
+The results follow Arena's Category Overview: parts by entity type, queues, resources and units busy, and value-added, non-value-added, transfer, wait and other time. Blocked time, waiting for room, is the application's own. Each average has a half width, a 95% confidence interval over the repeats. The results also export to an Excel workbook.
+
+## Expressions
+
+| Arena | In the application |
+|---|---|
+| Distributions | EXPO, UNIF, NORM, TRIA, ERLA, GAMM, BETA, LOGN, WEIB, POIS, DISC, CONT and JOHN, without the stream argument. The long names EXPONENTIAL, UNIFORM, NORMAL and TRIANGULAR also work. |
+| Math functions | ABS, SQRT, EP (or EXP), LN, LOG, MOD, AMOD, AINT, ANINT, MN (or MIN), MX (or MAX), SIN, COS, TAN, ASIN, ACOS, ATAN, HSIN, HCOS and HTAN. |
+| Comparisons and logic | `==`, `<>`, `<`, `>`, `<=` and `>=`, with Arena's `.EQ.`, `.NE.`, `.LT.`, `.GT.`, `.LE.` and `.GE.`. `&&` and `.AND.`, `\|\|` and `.OR.`. |
+| Variables | TNOW, NREP, MREP, TFIN, J, and the resource states IDLE_RES, BUSY_RES, INACTIVE_RES and FAILED_RES. |
+| Entity attributes | Entity.SerialNumber, Entity.CreateTime, Entity.WaitTime and Entity.Type. |
+| Functions that name an element | NQ, NR, MR, NC, TAVG, TNUM, DAVG and STATE. Arena's `NQ(Inspect.Queue)` also works, as `NQ(Inspect)`. |
+
+The application adds IF(condition, then, else), COALESCE, ROUND, ROUNDUP, PICK and ResourceUtilization. It also has the part values PartNumber, LineEntry, ElapsedInLine, WaitingTime, WorkingTime and BlockedTime, Clock.Hour and Clock.Shift, and element values such as `Paint.Count` and `Staff.Busy`.
+
+A formula with a name or function the application does not know is refused before the run, with "Unknown value" or "Unknown function".
+
+## Not in the application yet
+
+- **Advanced Process:** Store, Unstore and Adjust Variable, and the Advanced Set, Expression, StateSet and Storage data modules.
+- **Advanced Transfer:** Station, Route, Transporter, Conveyor and the modules that go with them, such as Enter, Leave, PickStation, Request, Transport, Access and Convey. Travel covers a timed move between elements in the meantime.
+- **Module options:**
+  - Process: the Specific Member, Largest Remaining Capacity and Smallest Number Busy selection rules.
+  - Separate: Percent Cost to Duplicates, and Take Specific Representative Values.
+  - Record: Entity Statistics, and Record into Set.
+  - ReadWrite: Write to File, Excel and Access files, the keyboard and the screen.
+  - Assign: Entity Picture.
+- **Data:** arrays, sets other than resource sets, costs, entity pictures, and StateSets.
+- **Expressions:** the stream argument, and Arena's other variables and functions, such as EntitiesWIP and the module counters such as `Process 1.NumberIn`.

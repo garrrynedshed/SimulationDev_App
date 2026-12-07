@@ -138,7 +138,8 @@ public sealed partial class SimulationView : UserControl
                 tool.Content = Ui.Row(icon, Ui.Say(t.Name, 13).With(new(4, 0, 0, 0)));
                 tool.Width = grid.Children.Count % 2 == 0 ? 101 : 103;
                 if (t.Key == "collection") tool.Width = 204;
-                tool.ToolTip = t.Description;
+                tool.ToolTip = new TextBlock { Text = t.Arena is { } arena ? $"{t.Description}\nIn Arena: {arena}" : t.Description,
+                    TextWrapping = TextWrapping.Wrap, MaxWidth = 360 };
                 System.Windows.Automation.AutomationProperties.SetName(tool, t.Name);
                 Point down = default;
                 tool.PreviewMouseLeftButtonDown += (_, e) => down = e.GetPosition(this);

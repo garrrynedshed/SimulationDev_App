@@ -18,14 +18,14 @@ public static class ReadWriteBlock
     {
         Exits = ["Read", "File ended"],
         Fields = [
-            new(File, "File to read (.csv or .txt)", FieldKind.Script),
-            new(Into, "Read into, one name per line in the order of the columns (- skips a column)", FieldKind.Script),
+            new(File, "File to read (.csv or .txt)", FieldKind.Script) { Arena = "Operating System File Name, in the File data module" },
+            new(Into, "Read into, one name per line in the order of the columns (- skips a column)", FieldKind.Script) { Arena = "Assignments" },
             new(Headings, "The first line of the file", FieldKind.Choice) { Options = [new("yes", "Has headings: skip it"), new("no", "Has values: read it")] },
             new(AtEnd, "When every line has been read", FieldKind.Choice) { Options = [
                 new(Exit, "Parts leave by File ended", "Arena's Dispose: connect File ended to a Dispose to end them there."),
                 new(Rewind, "Start again from the first line"),
                 new(Ignore, "Parts read nothing", "Arena's Ignore: the values stay as they were."),
-                new(Error, "Stop the run")] },
+                new(Error, "Stop the run")], Arena = "End of File Action, in the File data module: Dispose, Rewind, Ignore or Error" },
             new(Style, "File style", FieldKind.Choice) { Options = [
                 new("standard", "Standard", "Commas between values and a point before decimals."),
                 new("excel", "Excel on this PC", "The list separator and decimal sign of this PC's region settings.")] }]

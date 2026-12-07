@@ -20,22 +20,24 @@ public static class FailureBlock
     {
         IsShared = true, HasEntry = false,
         Fields = [
-            new(Resource, "Resource that fails", FieldKind.Reference) { ReferenceTo = ElementTypes.Resource },
+            new(Resource, "Resource that fails", FieldKind.Reference) { ReferenceTo = ElementTypes.Resource, Arena = "Failures, in the Resource data module" },
             new(Kind, "It fails after", FieldKind.Choice) { Options = [
                 new(AfterTime, "An up time", "Arena's time failure: the up time runs from the start, and again from the end of each repair."),
-                new(AfterUses, "A number of uses", "Arena's count failure: each time a part gives the resource back is one use.")] },
-            new(UpTime, "Up time (formula)", FieldKind.Script) { Shown = ByTime },
-            new(UpUnit, "Up time is in", FieldKind.Choice) { Options = Units, Shown = ByTime },
+                new(AfterUses, "A number of uses", "Arena's count failure: each time a part gives the resource back is one use.")], Arena = "Type: Time or Count" },
+            new(UpTime, "Up time (formula)", FieldKind.Script) { Shown = ByTime, Arena = "Up Time" },
+            new(UpUnit, "Up time is in", FieldKind.Choice) { Options = Units, Shown = ByTime, Arena = "Up Time Units" },
             new(Counts, "The up time counts", FieldKind.Choice) { Options = [
                 new(Always, "All the time"),
-                new(WhileBusy, "Only while it is busy", "Arena's Uptime in this State only: Busy, for wear that comes with use.")], Shown = ByTime },
-            new(Uses, "Uses before it fails (formula)", FieldKind.Script) { Shown = e => !ByTime(e) },
-            new(DownTime, "Down time (formula)", FieldKind.Script),
-            new(DownUnit, "Down time is in", FieldKind.Choice) { Options = Units },
+                new(WhileBusy, "Only while it is busy", "Arena's Uptime in this State only: Busy, for wear that comes with use.")], Shown = ByTime,
+                Arena = "Uptime in this State only" },
+            new(Uses, "Uses before it fails (formula)", FieldKind.Script) { Shown = e => !ByTime(e), Arena = "Count" },
+            new(DownTime, "Down time (formula)", FieldKind.Script) { Arena = "Down Time" },
+            new(DownUnit, "Down time is in", FieldKind.Choice) { Options = Units, Arena = "Down Time Units" },
             new(Rule, "If parts are at work when it fails", FieldKind.Choice) { Options = [
                 new(Ignore, "They finish; the down time starts at once", "Arena's Ignore: once they finish, the resource is down for what is left of the down time."),
                 new(Wait, "They finish first; then the down time starts", "Arena's Wait: no other part starts in the meantime."),
-                new(Preempt, "They stop, and finish after the repair", "Arena's Preempt: parts in a Process stop at once and finish their remaining time after the repair, ahead of the parts that came after them.")] }]
+                new(Preempt, "They stop, and finish after the repair", "Arena's Preempt: parts in a Process stop at once and finish their remaining time after the repair, ahead of the parts that came after them.")],
+                Arena = "Failure Rule, in the Resource data module: Ignore, Wait or Preempt" }]
     };
 
     private static bool ByTime(Element e) => e.Choice(Kind) != AfterUses;

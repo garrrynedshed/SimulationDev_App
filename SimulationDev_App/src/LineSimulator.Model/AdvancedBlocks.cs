@@ -40,19 +40,20 @@ public static class AdvancedBlocks
                 new(Kind, "Parts wait for", FieldKind.Choice) { Options = [
                     new(ForSignal, "A signal", "A Signal element with the value each part waits for releases it."),
                     new(ForCondition, "A condition to be true", "Checked as each part comes in, and again after every change. The parts go one at a time, in the order they came."),
-                    new(ForRemove, "A Remove to take them out", "Until then they wait, as in Arena's infinite hold.")] },
-                new(WaitFor, "Signal value each part waits for (formula)", FieldKind.Script) { Shown = e => e.Choice(Kind) == ForSignal },
+                    new(ForRemove, "A Remove to take them out", "Until then they wait, as in Arena's infinite hold.")],
+                    Arena = "Type: Wait for Signal, Scan for Condition or Infinite Hold" },
+                new(WaitFor, "Signal value each part waits for (formula)", FieldKind.Script) { Shown = e => e.Choice(Kind) == ForSignal, Arena = "Wait for Value" },
                 new(Limit, "Most parts one signal releases here (formula; blank: all)", FieldKind.Script)
-                    { MissingValue = Value.Blank, Shown = e => e.Choice(Kind) == ForSignal },
-                new(Condition, "Let the first part go when this is true", FieldKind.Script) { Shown = e => e.Choice(Kind) == ForCondition }]
+                    { MissingValue = Value.Blank, Shown = e => e.Choice(Kind) == ForSignal, Arena = "Limit" },
+                new(Condition, "Let the first part go when this is true", FieldKind.Script) { Shown = e => e.Choice(Kind) == ForCondition, Arena = "Condition" }]
         },
         new(ElementTypes.Signal, "Signal", "Flow", "Sends a signal as each part passes. It releases the parts in Holds that wait for its value. Takes no time.",
             "M10 9.5a1 1 0 1 0 .01 0M10 12v5M6.5 6a5 5 0 0 0 0 7M13.5 6a5 5 0 0 1 0 7M4 3.5a9 9 0 0 0 0 12M16 3.5a9 9 0 0 1 0 12")
         {
             Exits = [""],
             Fields = [
-                new(SignalValue, "Signal value (formula)", FieldKind.Script),
-                new(SignalLimit, "Most parts it releases in all (formula; blank: all)", FieldKind.Script) { MissingValue = Value.Blank }]
+                new(SignalValue, "Signal value (formula)", FieldKind.Script) { Arena = "Signal Value" },
+                new(SignalLimit, "Most parts it releases in all (formula; blank: all)", FieldKind.Script) { MissingValue = Value.Blank, Arena = "Limit" }]
         },
         new(ElementTypes.Search, "Search", "Flow", "Finds the first part in a Hold's queue or a batch, or the first value, for which a condition is true, and puts its place in J. Takes no time.",
             "M8.5 3.5a5 5 0 1 0 .01 0M12 12l5 5")
@@ -62,49 +63,51 @@ public static class AdvancedBlocks
                 new(SearchType, "Search", FieldKind.Choice) { Options = [
                     new(InQueue, "A Hold's queue", "J is the place of the part found, counted from 1."),
                     new(InBatch, "The parts in this batch", "The parts a temporary batch holds. J is the place of the part found."),
-                    new(ForValues, "Values of J", "J goes from the first value to the last, until the condition is true.")] },
-                new(Queue, "Hold", FieldKind.Reference) { ReferenceTo = ElementTypes.Hold, Shown = e => e.Choice(SearchType) == InQueue },
-                new(SearchCondition, "Condition (true for the one looked for)", FieldKind.Script),
-                new(From, "First place or value of J (formula; blank: 1)", FieldKind.Script) { MissingValue = Value.Blank },
-                new(To, "Last place or value of J (formula; blank: the last part)", FieldKind.Script) { MissingValue = Value.Blank }]
+                    new(ForValues, "Values of J", "J goes from the first value to the last, until the condition is true.")],
+                    Arena = "Type: Search a Queue, Search a Batch or Search an Expression" },
+                new(Queue, "Hold", FieldKind.Reference) { ReferenceTo = ElementTypes.Hold, Shown = e => e.Choice(SearchType) == InQueue, Arena = "Queue Name" },
+                new(SearchCondition, "Condition (true for the one looked for)", FieldKind.Script) { Arena = "Search Condition" },
+                new(From, "First place or value of J (formula; blank: 1)", FieldKind.Script) { MissingValue = Value.Blank, Arena = "Starting Value" },
+                new(To, "Last place or value of J (formula; blank: the last part)", FieldKind.Script) { MissingValue = Value.Blank, Arena = "Ending Value" }]
         },
         new(ElementTypes.Remove, "Remove", "Flow", "As each part passes, takes the part at a place in a Hold's queue out, by Removed. The part goes on by Original, first. Takes no time.",
             "M3 4h9v12H3zM8 10h9M14 7l3 3-3 3")
         {
             Exits = ["Original", "Removed"],
             Fields = [
-                new(Queue, "From the queue of", FieldKind.Reference) { ReferenceTo = ElementTypes.Hold },
-                new(Place, "Place in the queue (formula; blank: 1, the first)", FieldKind.Script) { MissingValue = Value.Blank }]
+                new(Queue, "From the queue of", FieldKind.Reference) { ReferenceTo = ElementTypes.Hold, Arena = "Queue Name" },
+                new(Place, "Place in the queue (formula; blank: 1, the first)", FieldKind.Script) { MissingValue = Value.Blank, Arena = "Rank of Entity" }]
         },
         new(ElementTypes.Match, "Match", "Flow", "Parts wait in up to five queues until there is one in each, then one from each queue leaves at once, by its queue's exit.",
             "M3 5h5l3 5M3 15h5l3-5M11 10h6M14 7l3 3-3 3")
         {
             Exits = ["Queue 1", "Queue 2"],
             Fields = [
-                new(MatchCount, "Parts to match, one from each queue", FieldKind.Whole, "queues") { MissingValue = new Value(2), Min = 2, Max = 5 },
+                new(MatchCount, "Parts to match, one from each queue", FieldKind.Whole, "queues") { MissingValue = new Value(2), Min = 2, Max = 5, Arena = "Number to Match" },
                 new(MatchQueue, "Queue of each part (formula, from 1)", FieldKind.Script),
                 new(MatchType, "Which parts match", FieldKind.Choice) { Options = [new(AnyParts, "Any, in the order they came"),
-                    new(SameValue, "Only parts with the same value of")] },
-                new(MatchBy, "Value that must match (such as Order)", FieldKind.Script) { MissingValue = Value.Blank, Shown = e => e.Choice(MatchType) == SameValue }]
+                    new(SameValue, "Only parts with the same value of")], Arena = "Type: Any Entities or Based on Attribute" },
+                new(MatchBy, "Value that must match (such as Order)", FieldKind.Script) { MissingValue = Value.Blank, Shown = e => e.Choice(MatchType) == SameValue,
+                    Arena = "Attribute Name" }]
         },
         new(ElementTypes.Pickup, "Pickup", "Flow", "As each part passes, it takes parts waiting in a Hold's queue with it, as a group. A Dropoff or Separate takes them out again. Takes no time.",
             "M3 13h9v4H3zM5 3h5v5H5zM7.5 8v4M13 15h4M15 12v6")
         {
             Exits = [""],
             Fields = [
-                new(Queue, "From the queue of", FieldKind.Reference) { ReferenceTo = ElementTypes.Hold },
-                new(PickupCount, "How many (formula; blank: 1)", FieldKind.Script) { MissingValue = Value.Blank },
-                new(PickupFrom, "From place in the queue (formula; blank: 1, the first)", FieldKind.Script) { MissingValue = Value.Blank }]
+                new(Queue, "From the queue of", FieldKind.Reference) { ReferenceTo = ElementTypes.Hold, Arena = "Queue Name" },
+                new(PickupCount, "How many (formula; blank: 1)", FieldKind.Script) { MissingValue = Value.Blank, Arena = "Quantity" },
+                new(PickupFrom, "From place in the queue (formula; blank: 1, the first)", FieldKind.Script) { MissingValue = Value.Blank, Arena = "Starting Rank" }]
         },
         new(ElementTypes.Dropoff, "Dropoff", "Flow", "Takes parts out of the group each part carries, after a Pickup or a temporary Batch. The part goes on by Original, first, and those dropped off by Members.",
             "M3 3h9v4H3zM5 12h5v5H5zM7.5 7v4M13 5h4")
         {
             Exits = ["Original", "Members"],
             Fields = [
-                new(DropCount, "How many (formula; blank: 1)", FieldKind.Script) { MissingValue = Value.Blank },
-                new(DropFrom, "From place in the group (formula; blank: 1, the first)", FieldKind.Script) { MissingValue = Value.Blank },
+                new(DropCount, "How many (formula; blank: 1)", FieldKind.Script) { MissingValue = Value.Blank, Arena = "Quantity" },
+                new(DropFrom, "From place in the group (formula; blank: 1, the first)", FieldKind.Script) { MissingValue = Value.Blank, Arena = "Starting Rank" },
                 new(DropValues, "Their attribute values", FieldKind.Choice) { Options = [new(Retain, "Keep their own"),
-                    new(Take, "Take those of the part that carried them")] }]
+                    new(Take, "Take those of the part that carried them")], Arena = "Member Attributes" }]
         }
     ];
 

@@ -95,6 +95,7 @@ public sealed class PropertiesPanel : ScrollViewer
         }
         panel.Children.Add(Ui.Heading(e.Kind.Name));
         panel.Children.Add(Ui.Say(e.Kind.Description, 13, Ui.Muted));
+        if (e.Kind.Arena is { } arena) panel.Children.Add(Ui.Say($"In Arena: {arena}", 12, Ui.Muted).With(new(0, 4, 0, 0)));
         AddInput(panel, "name", "Name", TextField("name", e.Name, 200, 40, t => workspace.Editor.Rename(e.Id, t)));
         foreach (var f in e.ShownFields.Where(f => !IsBreakdown(f) && !IsChangeover(f))) AddField(panel, e.Id, f, e[f.Key]);
 
@@ -227,7 +228,7 @@ public sealed class PropertiesPanel : ScrollViewer
         {
             Choice[] choices = f.Kind == FieldKind.Choice ? [.. f.Options.Select(o => new Choice(o.Code, o.Label))]
                 : [new("", "Choose"), .. workspace.Doc.Elements.Where(e => e.Type == f.ReferenceTo).Select(e => new Choice(e.Id, e.DisplayName))];
-            AddInput(panel, f.Key, f.Label, Combo(choices, value.Text, c => workspace.Editor.SetValue(id, f.Key, Value.Choice(c))));
+            AddInput(panel, f.Key, f.Label, Combo(choices, value.Text, c => workspace.Editor.SetValue(id, f.Key, Value.Choice(c))), tip: ArenaTip(f));
             if (f.Options.FirstOrDefault(o => o.Code == value.Text)?.Hint is { } hint) panel.Children.Add(Ui.Say(hint, 12, Ui.Muted));
             return;
         }
@@ -245,7 +246,7 @@ public sealed class PropertiesPanel : ScrollViewer
             script.MinHeight = script.AcceptsReturn ? 80 : 28;
             script.TextWrapping = TextWrapping.Wrap;
             AddInput(panel,f.Key,arrivalDistribution ? "Interarrival distribution (s)" : arrivalFormula ? "Time between arrivals, formula (s)"
-                : formula ? f.Label+" formula (s)" : f.Label,script);
+                : formula ? f.Label+" formula (s)" : f.Label,script,tip: ArenaTip(f));
             if (arrivalDistribution) return;
             if (f.Key == CreateArrivals.ScheduleField)
             {
@@ -333,7 +334,7 @@ public sealed class PropertiesPanel : ScrollViewer
             row.Children.Add(units);
         }
         row.Children.Add(Ui.Say(f.Suffix).With(new(7, 3, 0, 0)));
-        AddInput(panel, f.Key, f.Key == "count" ? "Always available" : f.Label, box, row);
+        AddInput(panel, f.Key, f.Key == "count" ? "Always available" : f.Label, box, row, ArenaTip(f));
         if (f.Key == "hourEnd") panel.Children.Add(Ui.Say("End before start to wrap through midnight. For example, 22 to 6 covers 22:00 through 05:59.", 12, Ui.Muted));
 
         void SaveChoice(string choice) => workspace.Editor.SetValue(id, f.Key, Value.Choice(choice));
@@ -350,15 +351,25 @@ public sealed class PropertiesPanel : ScrollViewer
                 else if (choice.Length == 0) SaveChoice(choice);
             });
             picker.IsEnabled = choices.Length > 0;
-            AddInput(panel, f.Key, f.Label, picker);
+            AddInput(panel, f.Key, f.Label, picker, tip: ArenaTip(f));
         }
     }
 
-    private void AddInput(Panel panel, string key, string label, Control input, UIElement? row = null)
+    /// Arena's name for a field, for people who know Arena.
+    private static string? ArenaTip(Field f) => f.Arena is { } arena ? $"In Arena: {arena}" : null;
+
+    /// <param name="tip">Shown when the pointer rests on the label or the input.</param>
+    private void AddInput(Panel panel, string key, string label, Control input, UIElement? row = null, string? tip = null)
     {
         inputs[key] = input;
         System.Windows.Automation.AutomationProperties.SetName(input, label);
-        panel.Children.Add(Ui.Say(label).With(new(0, 8, 0, 2)));
+        var heading = Ui.Say(label).With(new(0, 8, 0, 2));
+        if (tip != null)
+        {
+            heading.ToolTip = input.ToolTip = tip;
+            System.Windows.Automation.AutomationProperties.SetHelpText(input, tip);
+        }
+        panel.Children.Add(heading);
         panel.Children.Add(row ?? input);
         AddMessage(panel, key);
     }

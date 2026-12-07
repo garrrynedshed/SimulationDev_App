@@ -19,8 +19,9 @@ public static class StatisticBlock
                 new(OverTime, "Its average over time", "Arena's time-persistent statistic, with its smallest and largest values, such as NQ(Paint) + NQ(Dry). DAVG reads the average so far."),
                 new(AtEnd, "Its value at the end of each repeat", "Arena's output statistic, such as NC(Done) / (TNOW / 3600)."),
                 new(Frequency, "The share of the time at each of its values", "Arena's frequency statistic, for states and counts, such as STATE(Machine) "
-                    + "or NQ(Paint). The values of STATE are named as the resource's states: idle, busy, inactive and failed.")] },
-            new(Formula, "Formula", FieldKind.Script)]
+                    + "or NQ(Paint). The values of STATE are named as the resource's states: idle, busy, inactive and failed.")],
+                Arena = "Type: Time-Persistent, Output or Frequency. Record makes Arena's Counter and Tally statistics." },
+            new(Formula, "Formula", FieldKind.Script) { Arena = "Expression" }]
     };
 
     public static string NameOf(Element e) => e.Name.Trim();
