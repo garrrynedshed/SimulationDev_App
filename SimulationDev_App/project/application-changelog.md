@@ -19,6 +19,23 @@ These entries record the team's verification. Customer review is pending in the 
 - Reusable named distribution fits from Data Analysis, including independent saved entries on each refit. Check persistence, seeded equivalence and the native Create/Process workflow before documenting availability. [R7 project record](requirements.md#r7-upload-and-transform-data-starting-with-time-studies)
 - Shift-aware routing with a standalone Shift Clock, named daily shift sets and formulas that receive the time before staffing or flow when events are tied. Native acceptance is pending. [R5 project record](requirements.md#r5-arena-style-elements-in-one-windows-application)
 - Offline production-line twin validation still needs matching real records for two held-out weeks. Full five-station animation acceptance still needs trace and performance measurements. [Student verification plan](student-r2-validation.md)
+- Arena modules and expressions, in development on branch `claude/intelligent-archimedes-8y3o8z`. [R5 project record](requirements.md#r5-arena-style-elements-in-one-windows-application)
+  - **Expressions:** Arena's expression language in formulas. This covers distributions such as EXPO and TRIA, math functions, and system variables such as TNOW and NREP. It also covers NQ, NR, MR, NC, TAVG, DAVG, and STATE with FAILED_RES and the other resource states.
+  - **Basic Process:** N-way Decide by chance or by condition, Record, Batch, and Separate. The Create options are parts per arrival, a maximum number of arrivals, entity types, and arrivals by formula or schedule. Process actions come with queue order and resource set rules.
+  - **Run setup and reports:** a stop condition, and repeats that end when nothing is left to happen. Arena's category overview covers parts by entity type, queues and units busy, value-added, non-value-added and transfer time, and half widths. Results also export to an Excel workbook.
+  - **Advanced Process:** Hold (for a signal, a condition or a Remove), Signal, Search, Remove, Match, Pickup, Dropoff, Statistic and Failure.
+    - Statistic gives an average over time or a value at the end of each repeat.
+    - Failure takes an up time, which can count only while busy, or a number of uses. It follows Arena's Ignore, Wait and Preempt rules, and the report gives each resource's share of time down and its failures.
+  - **Status:**
+    - The engine and model checks pass on Linux: 584 checks in the main suite, plus the 56 time-fit and 40 layout checks.
+    - The Windows window, the new canvas elements and their property panels compile but have not been run. Native acceptance is pending.
+  - **Still to come for R5:**
+    - Arena's ReadWrite and StateSet modules.
+    - Arena's names for existing fields, and formulas in every time field.
+    - Data modules with a spreadsheet view.
+    - Advanced Transfer: stations, routes, transporters and conveyors, building on the blocking-conveyor prototype.
+    - Input and output analysis in Arena's style.
+    - A wider DOE importer, with a regression suite of imported models.
 
 ## Maintenance
 
