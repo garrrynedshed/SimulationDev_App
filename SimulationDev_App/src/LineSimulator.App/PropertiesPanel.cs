@@ -272,7 +272,7 @@ public sealed class PropertiesPanel : ScrollViewer
                     + "A repeat also ends when nothing is left to happen. Rates are then per hour of the time measured.",12,Ui.Muted));
             if (f.Key == "resourceMembers")
             {
-                var members = workspace.Doc.Elements.Where(e => e.Type == ElementTypes.Resource && e["count"].Number == 1);
+                var members = workspace.Doc.Elements.Where(e => e.Type == ElementTypes.Resource);
                 var add = Combo([new("","Append a member"), .. members.Select(e => new Choice(e.Id,$"{e.DisplayName} ({e.Id})"))],"", member => {
                     if (member.Length > 0 && !workspace.Doc.Find(id)!.MemberIds.Contains(member))
                         script.Text = (script.Text.TrimEnd() + "\n" + member).TrimStart();

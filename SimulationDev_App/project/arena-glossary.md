@@ -23,7 +23,7 @@ In the application:
 | Arena | In the application | Notes |
 |---|---|---|
 | Create | Create | Time Between Arrivals: Random (Expo) is "At random times", Constant is "Specified distribution" with a number, Expression is "Formula (seconds)" and Schedule is "By schedule". "Always available" is the application's own: a new part as soon as the last one moves on. |
-| Process | Process | The actions are Seize Delay Release, Seize Delay, Delay Release and Delay. For a set of resources, the selection rules are Cyclical, Preferred Order and Random. Allocation is "Time counts as". |
+| Process | Process | The actions are Seize Delay Release, Seize Delay, Delay Release and Delay. For a set of resources, the selection rules are Cyclical, Random, Preferred Order, Specific Member, Largest Remaining Capacity and Smallest Number Busy. Each chooses among the members with a unit free. For the last two, ties go to the first in the list. Set Index is "Member's place in the list", a formula worked out when the part arrives. Save Attribute is "Save the member's place in attribute", which needs a declared numeric attribute. Members may have several units, and a part takes one. Allocation is "Time counts as". |
 | Decide | Decide | 2-way and N-way, by chance or by condition. A Decide can also branch by the current shift or the clock hour, which Arena does with a condition. |
 | Batch | Batch | Temporary or permanent, any entity or by attribute, and the save criteria First, Last, Sum and Product. |
 | Separate | Separate | Duplicate Original, and Split Existing Batch with Retain Original Entity Values or Take All Representative Values. |
@@ -172,7 +172,6 @@ A formula with a name or function the application does not know is refused befor
 - **Advanced Process:** queue and storage sets, and storages named by an attribute or an expression; a StateSet state tied to a failure, a resource's Initial State, and setting a state with an Assign.
 - **Advanced Transfer:** Allocate, Move, Halt and Activate; guided transporters, and units that start at different locations; Entity.CurrentStation and Entity.PlannedStation; one Station or Enter that stands for each station of a set; and Activity Areas. Travel covers a timed move between elements in the meantime.
 - **Module options:**
-  - Process: the Specific Member, Largest Remaining Capacity and Smallest Number Busy selection rules.
   - Separate: Percent Cost to Duplicates, and Take Specific Representative Values.
   - Record: Entity Statistics, and Record into Set.
   - ReadWrite: Write to File, Excel and Access files, the keyboard and the screen.

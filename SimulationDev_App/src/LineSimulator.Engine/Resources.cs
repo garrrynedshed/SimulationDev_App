@@ -305,7 +305,7 @@ internal sealed class ResourceScheduler
     }
 }
 
-/// Arena's rules for choosing a member of a resource set.
+/// Arena's rules for choosing a member of a resource set. Each chooses among the members with units free.
 public enum SetRule
 {
     /// The next member after the one used last, in the order listed.
@@ -313,16 +313,28 @@ public enum SetRule
     /// The first free member, in the order listed.
     Preferred,
     /// Any free member, at random.
-    Random
+    Random,
+    /// Arena's Largest Remaining Capacity: the member with the most units free. Ties go to the first in the order listed.
+    LargestRemainingCapacity,
+    /// Arena's Smallest Number Busy: the member with the fewest units busy. Ties go to the first in the order listed.
+    SmallestNumberBusy,
+    /// Arena's Specific Member: the member that ProcessOptions.Member gives, by its place in the order listed. The part
+    /// waits for it, even while others are free.
+    SpecificMember
 }
 
 /// <param name="Keep">Arena's Seize Delay: the part keeps the units when it leaves, until a Release gives them back.</param>
 /// <param name="LastInFirstOut">Among parts of equal priority, the one that came last goes first.</param>
 /// <param name="State">The state from its set that each resource the Process can take goes into while a part works on it,
 /// by its place in the set; 0, or null for all, for busy.</param>
+/// <param name="Member">For the specific member rule: the place in the set of the member a part asks for, counting from 1,
+/// worked out when the part arrives. Arena's Set Index.</param>
+/// <param name="Chosen">Called with the place in the set, counting from 1, of the member each part is given: Arena's Save
+/// Attribute.</param>
 public sealed record ProcessOptions(int Units = 1, IReadOnlyList<ResourceDemand>? Additional = null, Func<Part,double>? Priority = null,
     bool CanInterrupt = false, bool Interruptible = false, Action<Part>? FirstStart = null, bool Keep = false, bool LastInFirstOut = false,
-    SetRule Rule = SetRule.Cyclic, TimeAllocation Allocation = TimeAllocation.ValueAdded, Func<Resource, int>? State = null);
+    SetRule Rule = SetRule.Cyclic, TimeAllocation Allocation = TimeAllocation.ValueAdded, Func<Resource, int>? State = null,
+    Func<Part, double>? Member = null, Action<Part, int>? Chosen = null);
 
 /// A timed activity acquires its resource requirements together, and releases them on departure.
 public sealed class Process : Element
@@ -359,8 +371,10 @@ public sealed class Process : Element
         this.members = members.ToArray();
         var additional = options.Additional ?? [];
         if (members.Count == 0 || members.Distinct().Count() != members.Count ||
-            members.Any(r => r.Simulation != sim || options.Units < 1 || options.Units > r.Capacity || cyclic && r.Capacity != 1))
-            throw new ArgumentException("A resource request needs available capacity; cyclic sets need distinct single-unit resources.");
+            members.Any(r => r.Simulation != sim || options.Units < 1 || options.Units > r.Capacity))
+            throw new ArgumentException("A resource request needs available capacity; a set needs distinct resources.");
+        if (options.Rule == SetRule.SpecificMember && (!cyclic || options.Member == null))
+            throw new ArgumentException("The specific member rule needs a set, and the place of the member that each part asks for.");
         if (additional.Any(d => !d.ValidFor(sim) || members.Contains(d.Resource)) || additional.Select(d => d.Resource).Distinct().Count() != additional.Count)
             throw new ArgumentException("Additional resources must be distinct and have room for all requested units.");
         demands = this.members.Select(r => new[] { new ResourceDemand(r, options.Units, options.State?.Invoke(r) ?? 0) }.Concat(additional).ToArray()).ToArray();
@@ -388,13 +402,25 @@ public sealed class Process : Element
     public override long Inside => jobs.Count;
     protected internal override bool HasRoom => true;
 
-    /// The members to try, in order.
+    /// The members to try, in order. Sorting is stable, so ties keep the order listed.
     private IEnumerable<ResourceDemand[]> Options() => options.Rule switch
     {
         SetRule.Preferred => demands,
         SetRule.Random => Shuffled(),
+        SetRule.LargestRemainingCapacity => demands.OrderByDescending(d => d[0].Resource.Available),
+        SetRule.SmallestNumberBusy => demands.OrderBy(d => d[0].Resource.Busy),
         _ => InTurn()
     };
+
+    /// The member a part asks for by the specific member rule: only that one.
+    private Func<IEnumerable<ResourceDemand[]>> Specific(Part part)
+    {
+        double place = options.Member!(part);
+        if (place != Math.Floor(place) || place < 1 || place > members.Length)
+            throw new FormatException($"{Key}: part {part.Id} asks for member {place} of its set, which has members 1 to {members.Length}.");
+        ResourceDemand[][] only = [demands[(int)place - 1]];
+        return () => only;
+    }
     private IEnumerable<ResourceDemand[]> InTurn()
     {
         for (int i = 0; i < members.Length; i++) yield return demands[(cursor+i)%members.Length];
@@ -415,7 +441,8 @@ public sealed class Process : Element
         var job = new Job(part, Sim.Now);
         jobs.Add(part, job);
         Queue(1);
-        job.Request = new(part, options.Priority?.Invoke(part) ?? 0, Options, _ => Begin(job), options.CanInterrupt,
+        var choices = options.Rule == SetRule.SpecificMember ? Specific(part) : Options;
+        job.Request = new(part, options.Priority?.Invoke(part) ?? 0, choices, _ => Begin(job), options.CanInterrupt,
             _ => Suspend(job), options.LastInFirstOut, options.Interruptible);
         if (!Sim.ResourceRequests.Request(job.Request))
             Sim.MovementTrace?.Record(part, Sim.Now, AnimationMovementKind.Queued, Key);
@@ -426,8 +453,10 @@ public sealed class Process : Element
         var part = job.Part;
         Queue(-1);
         var member = job.Request.Allocation[0].Resource;
-        cursor = (Array.IndexOf(members, member)+1)%members.Length;
+        int place = Array.IndexOf(members, member);
+        cursor = (place+1)%members.Length;
         part.HeldResource = member;
+        options.Chosen?.Invoke(part, place + 1);
         part.Waiting += Sim.Now-job.QueuedAt;
         bool first = job.Remaining == null;
         if (first)

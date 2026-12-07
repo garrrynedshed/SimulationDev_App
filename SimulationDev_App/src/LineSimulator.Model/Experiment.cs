@@ -69,10 +69,14 @@ public static class Experiment
             ResourceDemand[] Additional() => [.. ResourceFields.AdditionalRequests(e).Select(r => new ResourceDemand(resources[r.Id], r.Units))];
             ProcessOptions ProcessUse() => new(e.Cyclic ? 1 : ResourceFields.Units(e), Additional(),
                 Priority(),e.Choice("preemption") == "interrupt",e.Choice("interruptible") == "yes",formulas.ServiceStart(e),
-                ProcessActions.Of(e) == ProcessActions.SeizeDelay, LastInFirstOut(), e.Choice(ProcessActions.SetRule) switch
+                ProcessActions.Of(e) == ProcessActions.SeizeDelay, LastInFirstOut(), !e.Cyclic ? SetRule.Cyclic : e.Choice(ProcessActions.SetRule) switch
                 {
-                    ProcessActions.Preferred => SetRule.Preferred, ProcessActions.Random => SetRule.Random, _ => SetRule.Cyclic
-                }, TimeAllocations.Of(e), StateSetBlock.Places(doc, e, resources));
+                    ProcessActions.Preferred => SetRule.Preferred, ProcessActions.Random => SetRule.Random,
+                    ProcessActions.MostFree => SetRule.LargestRemainingCapacity, ProcessActions.FewestBusy => SetRule.SmallestNumberBusy,
+                    ProcessActions.Specific => SetRule.SpecificMember, _ => SetRule.Cyclic
+                }, TimeAllocations.Of(e), StateSetBlock.Places(doc, e, resources),
+                ProcessActions.TakesSpecificMember(e) ? formulas.Numeric($"{e.DisplayName}, member's place", e.Choice(ProcessActions.SetIndex), key + "/member") : null,
+                e.Cyclic ? formulas.SaveMember(e) : null);
             // Arena's Enter and Leave are several engine elements in a row: parts come into the first, and the last leads on.
             Node Chain(params Node?[] steps)
             {

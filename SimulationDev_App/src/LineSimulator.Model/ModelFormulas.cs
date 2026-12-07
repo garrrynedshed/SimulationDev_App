@@ -733,9 +733,21 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
     {
         string name = element.Choice("startTimeAttribute").Trim();
         if (name == "") return null;
-        if (!names.TryGetValue(name, out var definition) || definition.Kind != NameKind.Attribute || definition.Text || definition.Indexes > 0)
-            throw new FormatException($"{element.DisplayName}: '{name}' must be a declared numeric attribute.");
-        string key = definition.Keys[0];
+        string key = NumericAttribute(element, name);
         return part => part.SetAttribute(key, sim.Seconds);
     }
+
+    /// Arena's Save Attribute: an attribute that keeps the place in the set, counting from 1, of the member each part is given.
+    public Action<Part, int>? SaveMember(Element element)
+    {
+        string name = element.Choice(ProcessActions.SaveAttribute).Trim();
+        if (name == "") return null;
+        string key = NumericAttribute(element, name);
+        return (part, place) => part.SetAttribute(key, (double)place);
+    }
+
+    /// The key of a declared numeric attribute, by its name.
+    private string NumericAttribute(Element element, string name) =>
+        names.TryGetValue(name, out var definition) && definition is { Kind: NameKind.Attribute, Text: false, Indexes: 0 } ? definition.Keys[0]
+            : throw new FormatException($"{element.DisplayName}: '{name}' must be a declared numeric attribute.");
 }

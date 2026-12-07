@@ -52,7 +52,8 @@ public sealed class ModuleTable
         && !AdvancedBlocks.OneLineFields.Contains(f.Key) && f.Key != StatisticBlock.Formula
         && !FailureBlock.FormulaFields.Contains(f.Key) && f.Key != ReadWriteBlock.File && !TransferBlocks.OneLineFields.Contains(f.Key)
         && !TransporterBlocks.OneLineFields.Contains(f.Key) && !ConveyorBlocks.OneLineFields.Contains(f.Key)
-        && !VariableBlocks.OneLineFields.Contains(f.Key) && !StateSetBlock.OneLineFields.Contains(f.Key);
+        && !VariableBlocks.OneLineFields.Contains(f.Key) && !StateSetBlock.OneLineFields.Contains(f.Key)
+        && !ProcessActions.OneLineFields.Contains(f.Key);
 
     /// The choices a list cell offers, as codes and labels. A reference can be left blank when the field allows it.
     public static IReadOnlyList<Option> Choices(ModelDoc doc, Field f) => f.Kind switch

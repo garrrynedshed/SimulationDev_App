@@ -130,11 +130,19 @@ public static class ElementTypes
                 new(ProcessActions.SetRule, "Which member of the set", FieldKind.Choice) { Options = [
                     new(ProcessActions.Cyclic, "Each in turn", "The next member after the one used last, in the order listed."),
                     new(ProcessActions.Preferred, "The first free one in the list"),
-                    new(ProcessActions.Random, "Any free one, at random")],
+                    new(ProcessActions.Random, "Any free one, at random"),
+                    new(ProcessActions.MostFree, "The one with the most units free", "For members with several units. Ties go to the first in the list."),
+                    new(ProcessActions.FewestBusy, "The one with the fewest units busy", "For members with several units. Ties go to the first in the list."),
+                    new(ProcessActions.Specific, "The one a formula gives",
+                        "Its place in the list, counting from 1, such as an attribute saved by an earlier Process. The part waits for that member, even while others are free.")],
                     MissingValue = Value.Choice(ProcessActions.Cyclic), OmitWhenDefault = true, Shown = e => e.Cyclic,
-                    Arena = "Selection Rule: Cyclical, Preferred Order or Random" },
+                    Arena = "Selection Rule: Cyclical, Random, Preferred Order, Specific Member, Largest Remaining Capacity or Smallest Number Busy" },
+                new(ProcessActions.SetIndex, "Member's place in the list (formula)", FieldKind.Script)
+                    { MissingValue = Value.Blank, OmitWhenDefault = true, Shown = ProcessActions.TakesSpecificMember, Arena = "Set Index" },
                 new("resource", "Done by", FieldKind.Reference) { ReferenceTo = Resource, Shown = e => !e.Cyclic && ProcessActions.UsesResource(e), Arena = "Resource Name" },
                 new("resourceMembers","Ordered Resource IDs (one per line)",FieldKind.Script) { Shown = e => e.Cyclic, Arena = "Members, in the Set data module" },
+                new(ProcessActions.SaveAttribute, "Save the member's place in attribute (blank: none)", FieldKind.Script)
+                    { MissingValue = Value.Blank, OmitWhenDefault = true, Shown = e => e.Cyclic, Arena = "Save Attribute" },
                 ResourceUnits(e => !e.Cyclic && ProcessActions.UsesResource(e)),
                 new("additionalResources", "Additional resources (one ID or ID:units per line)", FieldKind.Script)
                     { MissingValue = Value.Blank, Shown = ProcessActions.UsesResource, Arena = "More rows under Resources" },

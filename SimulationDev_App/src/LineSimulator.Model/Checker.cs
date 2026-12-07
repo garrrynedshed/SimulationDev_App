@@ -78,8 +78,8 @@ public static class Checker
                 if (members.Length == 0 || members.Distinct().Count() != members.Length)
                     faults.Add(new("resourceMembers","Choose at least one member and list each only once.",false));
                 foreach (string id in members)
-                    if (doc.Find(id) is not { Type: ElementTypes.Resource } || capacities.GetValueOrDefault(id) != 1)
-                        faults.Add(new("resourceMembers",$"Member '{id}' must reference a Resource with capacity 1.",false));
+                    if (doc.Find(id) is not { Type: ElementTypes.Resource })
+                        faults.Add(new("resourceMembers",$"Member '{id}' must reference a Resource.",false));
             }
             CheckResources(doc,e,capacities,faults);
             if (e.Type == CollectionBlock.Key) CollectionBlock.Check(e, formulas, csvDirectory, destinations, faults);
@@ -147,6 +147,17 @@ public static class Checker
                         for (int i = 0; i < lines.Length; i++) formulas?.Numeric($"Condition {i + 1}", lines[i], e.Id);
                     }
                     else if (f.Key == "startTimeAttribute") formulas?.ServiceStart(e);
+                    else if (f.Key == ProcessActions.SetIndex)
+                    {
+                        string index = e.Choice(f.Key).Trim();
+                        int count = e.MemberIds.Length;
+                        if (index == "") faults.Add(new(f.Key, "Enter the member's place in the list, such as 2, or a formula that gives it, such as an attribute.", true));
+                        else if (double.TryParse(index, NumberStyles.Float, CultureInfo.InvariantCulture, out double place)
+                            && (place != Math.Floor(place) || place < 1 || place > count) && count > 0)
+                            faults.Add(new(f.Key, count == 1 ? "The set has one member, so its place is 1." : $"The set has members 1 to {count}.", false));
+                        else formulas?.Numeric(e, e.Id, f.Key);
+                    }
+                    else if (f.Key == ProcessActions.SaveAttribute) formulas?.SaveMember(e);
                     else if (f.Kind == FieldKind.Time && e.Choice(f.Key+"Varies") == "formula")
                     {
                         if (e[f.Key].Show(CultureInfo.InvariantCulture).Trim() == "") faults.Add(new(f.Key, $"Enter the formula for \"{f.Label}\", such as TRIA(5, 8, 12).", true));
