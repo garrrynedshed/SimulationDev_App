@@ -154,7 +154,7 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
                 return new(true,_ => ((Station)Node()).State.ToString());
             if (path[1].Equals("Count",StringComparison.OrdinalIgnoreCase) && element.Type is "buffer" or "process" or "seize")
                 return new(false,_ => (double)(Node() switch { Process process => process.Queued, Seize seize => seize.Queued,
-                    PartBuffer buffer => buffer.Inside, _ => throw new FormatException($"'{name}' does not have a part count.") }));
+                    PartBuffer buffer => buffer.Inside, Delay => 0, _ => throw new FormatException($"'{name}' does not have a part count.") }));
             if (element.Type == ElementTypes.Resource)
             {
                 Resource? pool = null;

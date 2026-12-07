@@ -46,10 +46,21 @@ public static class Experiment
             double Seconds(string field) => e.Seconds(field) * Factor(field);
             Func<Part,long>? FormulaTime(string field) => e.Choice(field+"Varies") == "formula" ? formulas.Duration(e,key,field,change?.Field == field && change.ElementIds.Contains(e.Id) ? change.Factor : 1) : null;
             Duration Time(string field, string varies) => e.Choice(varies) == "formula" ? default : new(Seconds(field), e.Choice(varies) == T.Random);
-            Func<Part,double>? Priority() => e["priority"].IsBlank ? null : formulas.Numeric(e,key,"priority");
-            ProcessOptions ProcessUse() => new(e.Cyclic ? 1 : ResourceFields.Units(e),
-                [.. ResourceFields.AdditionalRequests(e).Select(r => new ResourceDemand(resources[r.Id], r.Units))],
-                Priority(),e.Choice("preemption") == "interrupt",e.Choice("interruptible") == "yes",formulas.ServiceStart(e));
+            Func<Part,double>? Priority()
+            {
+                if (e["priority"].IsBlank) return null;
+                var priority = formulas.Numeric(e,key,"priority");
+                // Arena's Highest Attribute Value first: the queue puts the lowest value first.
+                return ProcessActions.HighestFirst(e) ? part => -priority(part) : priority;
+            }
+            bool LastInFirstOut() => e.Choice(ProcessActions.Ranking) == ProcessActions.LastInFirstOut;
+            ResourceDemand[] Additional() => [.. ResourceFields.AdditionalRequests(e).Select(r => new ResourceDemand(resources[r.Id], r.Units))];
+            ProcessOptions ProcessUse() => new(e.Cyclic ? 1 : ResourceFields.Units(e), Additional(),
+                Priority(),e.Choice("preemption") == "interrupt",e.Choice("interruptible") == "yes",formulas.ServiceStart(e),
+                ProcessActions.Of(e) == ProcessActions.SeizeDelay, LastInFirstOut(), e.Choice(ProcessActions.SetRule) switch
+                {
+                    ProcessActions.Preferred => SetRule.Preferred, ProcessActions.Random => SetRule.Random, _ => SetRule.Cyclic
+                });
             CreateOptions CreateUse() => new(e.Choice(CreateArrivals.EntityType).Trim(),
                 e.Choice("arrivals") == T.Always ? null : formulas.PerArrival(e, key), formulas.MaxArrivals(e, key));
             nodes[e.Id] = e.Type switch
@@ -71,9 +82,12 @@ public static class Experiment
                     CreateArrivals.Gaps(sim, key, CreateArrivals.PerHourByMinute(e), clockStart, Factor("interval")), CreateUse()),
                 T.Create => new Create(sim, key, e.Choice("arrivals") == T.Always ? null : Duration.Random(Seconds("interval")), e.Choice("firstArrival") == "zero",
                     null, CreateUse()),
+                T.Process when ProcessActions.Of(e) == ProcessActions.Delay => new Delay(sim, key, Time("work", "workVaries"), FormulaTime("work")),
+                T.Process when ProcessActions.Of(e) == ProcessActions.DelayRelease => new Delay(sim, key, Time("work", "workVaries"), FormulaTime("work"),
+                    [new(resources[e["resource"].Text], ResourceFields.Units(e)), .. Additional()]),
                 T.Process when e.Cyclic => new Process(sim,key,e.MemberIds.Select(id => resources[id]).ToArray(),Time("work","workVaries"),FormulaTime("work"),ProcessUse()),
                 T.Process => new Process(sim, key, resources[e["resource"].Text], Time("work", "workVaries"),FormulaTime("work"),ProcessUse()),
-                T.Seize => new Seize(sim,key,new(resources[e.Choice("resource")],ResourceFields.Units(e)),Priority()),
+                T.Seize => new Seize(sim,key,new(resources[e.Choice("resource")],ResourceFields.Units(e)),Priority(),LastInFirstOut()),
                 T.TrySeize => new TrySeize(sim,key,new(resources[e.Choice("resource")],ResourceFields.Units(e))),
                 T.Release => new Release(sim,key,new(resources[e.Choice("resource")],ResourceFields.Units(e))),
                 T.Decide when e.Choice("decideMode") == "formula" => new FormulaDecide(sim, key, formulas.Numeric(e,key,"condition")),
@@ -241,7 +255,7 @@ public static class Experiment
             if (e.Cyclic) list.Add((LimitKind.Process,new(key,ChangeKind.ShorterTime,[e.Id],"work",Shorter)));
             if (e.Type != T.Resource) continue;
             // People shared by several processes are one limit: all the work they do counts.
-            var users = s.InOrder.Where(p => p.Type == T.Process && !p.Cyclic && p["resource"].Text == e.Id).ToList();
+            var users = s.InOrder.Where(p => p.Type == T.Process && !p.Cyclic && ProcessActions.UsesResource(p) && p["resource"].Text == e.Id).ToList();
             if (users.Count == 0) continue;
             list.Add((users.Count == 1 ? LimitKind.Process : LimitKind.Resource,
                 new(users.Count == 1 ? s.KeyOf(users[0].Id) : key, ChangeKind.ShorterTime, [.. users.Select(u => u.Id)], "work", Shorter)));

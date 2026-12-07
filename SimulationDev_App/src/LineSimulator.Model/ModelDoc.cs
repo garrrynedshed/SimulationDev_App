@@ -29,7 +29,8 @@ public sealed record Element(string Id, string Type, string Name, double X, doub
     public bool Breakdowns { get; init; }
     public bool Changeovers { get; init; }
 
-    public bool Cyclic => Type == ElementTypes.Process && Choice("resourceMode") == "cyclic";
+    /// Uses a set of resources. Only a Process that seizes, works and releases can.
+    public bool Cyclic => Type == ElementTypes.Process && Choice("resourceMode") == "cyclic" && ProcessActions.Of(this) == ProcessActions.SeizeDelayRelease;
     public string[] MemberIds => Choice("resourceMembers").Split('\n',StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
     public ElementType Kind => ElementTypes.Get(Type);
     /// One label per exit, "" for an unnamed one. Its length is the number of connections the element needs.

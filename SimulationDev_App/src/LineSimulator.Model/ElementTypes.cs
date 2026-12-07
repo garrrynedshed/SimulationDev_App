@@ -57,6 +57,15 @@ public static class ElementTypes
     private static Field ResourceUnits(Func<Element,bool>? shown = null) => new("units", "Units requested", FieldKind.Whole)
         { MissingValue = new Value(1), Shown = shown ?? (_ => true) };
     private static Field Priority() => new("priority", "Queue priority formula (lower goes first)", FieldKind.Script) { MissingValue = Value.Blank };
+    /// Arena's queue ranking. Parts waiting for one resource at several elements share its queue, in priority order.
+    private static Field Ranking() => new(ProcessActions.Ranking, "Queue order", FieldKind.Choice)
+    {
+        Options = [
+            new(ProcessActions.LowFirst, "First in, first out, or lowest priority first", "With a priority formula, the lowest value goes first. Equal values go in the order they came."),
+            new(ProcessActions.HighFirst, "Highest priority first", "Equal values go in the order they came."),
+            new(ProcessActions.LastInFirstOut, "Last in, first out", "After the priority formula, if there is one, the part that came last goes first.")],
+        MissingValue = Value.Choice(ProcessActions.LowFirst), OmitWhenDefault = true, Shown = ProcessActions.Seizes
+    };
     private static Field Distribution(string label) => new(SavedDistributions.Field, label, FieldKind.Distribution)
         { MissingValue = Value.Blank, Shown = SavedDistributions.IsActive };
 
@@ -90,18 +99,33 @@ public static class ElementTypes
         {
             Exits = [""],
             Fields = [
-                new("resourceMode", "Resource selection", FieldKind.Choice) { Options = [new("single","One resource"),new("cyclic","Cyclic ordered set")] },
-                new("resource", "Done by", FieldKind.Reference) { ReferenceTo = Resource, Shown = e => !e.Cyclic },
+                new(ProcessActions.Field, "Action", FieldKind.Choice) { Options = [
+                    new(ProcessActions.SeizeDelayRelease, "Take a resource, work, give it back"),
+                    new(ProcessActions.SeizeDelay, "Take a resource and work; a Release gives it back", "The part keeps the resource when it leaves, until it reaches a Release."),
+                    new(ProcessActions.DelayRelease, "Work, then give back a resource the part holds", "For a resource taken earlier by a Seize, or by a Process that keeps it."),
+                    new(ProcessActions.Delay, "Work only, without a resource", "Every part works at once, for its own time.")],
+                    MissingValue = Value.Choice(ProcessActions.SeizeDelayRelease), OmitWhenDefault = true },
+                new("resourceMode", "Resource selection", FieldKind.Choice) { Options = [new("single","One resource"),new("cyclic","A set of resources")],
+                    Shown = e => ProcessActions.Of(e) == ProcessActions.SeizeDelayRelease },
+                new(ProcessActions.SetRule, "Which member of the set", FieldKind.Choice) { Options = [
+                    new(ProcessActions.Cyclic, "Each in turn", "The next member after the one used last, in the order listed."),
+                    new(ProcessActions.Preferred, "The first free one in the list"),
+                    new(ProcessActions.Random, "Any free one, at random")],
+                    MissingValue = Value.Choice(ProcessActions.Cyclic), OmitWhenDefault = true, Shown = e => e.Cyclic },
+                new("resource", "Done by", FieldKind.Reference) { ReferenceTo = Resource, Shown = e => !e.Cyclic && ProcessActions.UsesResource(e) },
                 new("resourceMembers","Ordered Resource IDs (one per line)",FieldKind.Script) { Shown = e => e.Cyclic },
-                ResourceUnits(e => !e.Cyclic),
-                new("additionalResources", "Additional resources (one ID or ID:units per line)", FieldKind.Script) { MissingValue = Value.Blank },
-                Priority(),
+                ResourceUnits(e => !e.Cyclic && ProcessActions.UsesResource(e)),
+                new("additionalResources", "Additional resources (one ID or ID:units per line)", FieldKind.Script)
+                    { MissingValue = Value.Blank, Shown = ProcessActions.UsesResource },
+                Priority() with { Shown = ProcessActions.Seizes },
+                Ranking(),
                 new("preemption", "When this request is blocked", FieldKind.Choice)
                     { Options = [new("wait", "Wait for all needed resources"), new("interrupt", "Can interrupt lower-priority work")],
-                        MissingValue = Value.Choice("wait") },
+                        MissingValue = Value.Choice("wait"), Shown = ProcessActions.Seizes },
                 new("interruptible", "Can its work be interrupted?", FieldKind.Choice)
-                    { Options = [new("no","No"),new("yes","Yes, resume remaining work")], MissingValue = Value.Choice("no") },
-                new("startTimeAttribute", "Record first service start in attribute (seconds)", FieldKind.Script) { MissingValue = Value.Blank },
+                    { Options = [new("no","No"),new("yes","Yes, resume remaining work")], MissingValue = Value.Choice("no"), Shown = ProcessActions.Seizes },
+                new("startTimeAttribute", "Record first service start in attribute (seconds)", FieldKind.Script)
+                    { MissingValue = Value.Blank, Shown = ProcessActions.Seizes },
                 Time("work", "Work takes", "min", "per part", e => !SavedDistributions.IsActive(e)),
                 Varying("workVaries", "That time is", "The same for every part"),
                 Distribution("Service distribution")]
@@ -109,7 +133,7 @@ public static class ElementTypes
         new(Seize, "Seize", "Flow", "Reserves units of a resource until this part reaches its Release block.",
             "M3 10h6m4 0h4M7 6l4 4-4 4M12 6h4v8h-4")
         {
-            Exits = [""], Fields = [ResourceChoice("Reserve"), ResourceUnits(), Priority()]
+            Exits = [""], Fields = [ResourceChoice("Reserve"), ResourceUnits(), Priority(), Ranking()]
         },
         new(TrySeize, "Try Seize", "Flow", "If the resource is free, reserves it and takes Yes. If it is busy, takes No immediately.",
             "M3 10h6l7-5M8 10l7 5M12 4.5l3.5.3-.8 3.4M12 15.5l3.5-.3-.8-3.4")

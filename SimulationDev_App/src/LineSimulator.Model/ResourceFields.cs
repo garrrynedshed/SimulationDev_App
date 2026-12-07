@@ -48,8 +48,9 @@ internal static class ResourceFields
         return schedule;
     }
 
-    private static string[][] Additional(Element element) =>
-        element.Choice("additionalResources").Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+    // A Process that only works, without a resource, ignores resources entered for another action.
+    private static string[][] Additional(Element element) => !ProcessActions.UsesResource(element) ? []
+        : element.Choice("additionalResources").Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
             .Select(line => line.Split(':', 2, StringSplitOptions.TrimEntries)).ToArray();
 
     internal static IEnumerable<string> AdditionalIds(Element element) => Additional(element).Select(parts => parts[0]);

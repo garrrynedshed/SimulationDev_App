@@ -175,8 +175,18 @@ public sealed class PropertiesPanel : ScrollViewer
     private static void Section(Panel panel, UIElement title) => panel.Children.Add(new Border
         { BorderBrush = Ui.Line, BorderThickness = new(0, 1, 0, 0), Margin = new(0, 12, 0, 0), Padding = new(0, 8, 0, 0), Child = title });
 
+    // Labels that depend on other choices.
+    private static string LabelFor(Element? e, Field f) => (e, f.Key) switch
+    {
+        ({ Type: ElementTypes.Process } p, "resource") when ProcessActions.Of(p) == ProcessActions.DelayRelease => "Give back",
+        ({ Type: ElementTypes.Process } p, "units") when ProcessActions.Of(p) == ProcessActions.DelayRelease => "Units given back",
+        ({ } p, "priority") when ProcessActions.HighestFirst(p) => "Queue priority formula (higher goes first)",
+        _ => f.Label
+    };
+
     private void AddField(Panel panel, string id, Field f, Value value)
     {
+        f = f with { Label = LabelFor(workspace.Doc.Find(id), f) };
         var culture = CultureInfo.CurrentCulture;
         if (f.Kind == FieldKind.Distribution)
         {

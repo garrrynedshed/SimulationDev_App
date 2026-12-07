@@ -143,6 +143,8 @@ public static class Checker
             // A limit on arrivals keeps the supply of parts finite.
             if (faults.Count == 0 && e.Type == ElementTypes.Create && e.Choice("arrivals") == ElementTypes.Always && CreateArrivals.Unlimited(e) && NothingHoldsBack(doc, e))
                 faults.Add(new("arrivals", "No station limits how fast these parts enter. Put a Station first, or choose \"At random times\".", false));
+            if (ProcessActions.Seizes(e) && ProcessActions.HighestFirst(e) && e["priority"].IsBlank)
+                faults.Add(new("priority", "Enter the priority formula, so that the part with the highest value can go first.", true));
             if (faults.Count > 0) problems.Add(new(e.Id, e.DisplayName, faults));
         }
         if (doc.Elements.Count > 0)
@@ -159,7 +161,8 @@ public static class Checker
 
     private static void CheckResources(ModelDoc doc, Element element, IReadOnlyDictionary<string,int> capacities, List<Fault> faults)
     {
-        if (element.Type is not (ElementTypes.Process or ElementTypes.Seize or ElementTypes.TrySeize or ElementTypes.Release)) return;
+        if (element.Type is not (ElementTypes.Process or ElementTypes.Seize or ElementTypes.TrySeize or ElementTypes.Release)
+            || !ProcessActions.UsesResource(element)) return;
         string resource = element.Choice("resource");
         if (!element.Cyclic && doc.Find(resource) is { Type: ElementTypes.Resource } primary &&
             element["units"].Number is {} units && capacities.TryGetValue(resource,out int peak) && units > peak)

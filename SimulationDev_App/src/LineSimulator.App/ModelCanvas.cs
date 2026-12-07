@@ -383,7 +383,13 @@ public sealed class ModelCanvas : FrameworkElement
                 CreateArrivals.Formula => e["interval"].Show(CultureInfo.CurrentCulture) is { Length: > 0 and <= 16 } formula ? formula : "Formula",
                 _ => Show("interval", e["interval"].Unit)
             },
-            ElementTypes.Process => Show("work", e["work"].Unit + " per part"),
+            ElementTypes.Process => Show("work", e["work"].Unit + ProcessActions.Of(e) switch
+            {
+                ProcessActions.Delay => ", no resource",
+                ProcessActions.SeizeDelay => ", keeps resource",
+                ProcessActions.DelayRelease => ", gives back",
+                _ => " per part"
+            }),
             ElementTypes.Decide when e.Choice("decideMode") == "formula" => "Condition",
             ElementTypes.Decide when e.Choice("decideMode") == "ncondition" => $"{e.To.Length - 1} conditions",
             ElementTypes.Decide when e.Choice("decideMode") == "nchance" => $"{e.To.Length} ways",

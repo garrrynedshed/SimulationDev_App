@@ -17,6 +17,15 @@ internal static class BasicProcessTests
         BatchAndSeparate();
         Check.Title("Basic Process: Create options");
         CreateOptions();
+        Check.Title("Basic Process: Process actions, queue order and resource sets");
+        ProcessActionsAndQueues();
+    }
+
+    /// Notes which part starts work, in order, and with which resource.
+    private sealed class Starts : ISimulationListener
+    {
+        public readonly List<(long Part, string Resource)> Started = [];
+        public void WorkStarted(Part part, Process at, long microseconds) => Started.Add((part.Id, part.HeldResource?.Key ?? ""));
     }
 
     /// Notes each part as it is made.
@@ -495,5 +504,150 @@ internal static class BasicProcessTests
         b.Line(create, b.Add("process", "Pack", ("resource", pool, ""), ("work", 1, "min")), Output(b, "Packed"));
         var result = Experiment.Run(b.Doc(200, 0, 5));
         Check.That("Arrivals by schedule can limit output", result.IsClear && result.Limiting.Single() == Experiment.Arrivals, string.Join(", ", result.Limiting));
+    }
+
+    private static void ProcessActionsAndQueues()
+    {
+        // Delay: every part works at once, for its own time, without a resource.
+        var b = new ModelTests.Builder();
+        string create = b.Add("create", "In", ("arrivals", "distribution", ""), ("interval", 60, "s"));
+        string soak = b.Add("process", "Soak", (ProcessActions.Field, ProcessActions.Delay, ""), ("work", 10, "min"));
+        b.Line(create, soak, Output(b, "Out"));
+        var doc = b.Doc(2, 0, 1);
+        Ready(doc, "A Process that only works needs no resource");
+        Check.That("It hides the resource, queue and interruption fields", !doc.Find(soak)!.ShownFields.Any(f => f.Key is "resource" or "resourceMode"
+            or "units" or "additionalResources" or "priority" or ProcessActions.Ranking or "preemption" or "interruptible"));
+        var structure = new Structure(doc);
+        var sim = Experiment.Build(doc, 0);
+        sim.Run(0, 7200);
+        Check.That("Ten parts soak at once, each for ten minutes", sim.Disposed == 110 && ((Element)sim[structure.KeyOf(soak)]).Inside == 10,
+            $"{sim.Disposed} out, {((Element)sim[structure.KeyOf(soak)]).Inside} soaking");
+        var reopened = ModelFile.Read(ModelFile.Write(doc));
+        Check.That("The action survives saving and opening", ProcessActions.Of(reopened.Find(soak)!) == ProcessActions.Delay
+            && new Structure(reopened).Signature == structure.Signature);
+        var result = Experiment.Run(b.Doc(20, 0, 3));
+        Check.That("A model with a Process that only works runs with repeats", result.Output.Mean > 0 && !result.Limiting.Contains(structure.KeyOf(soak)));
+
+        // Seize Delay: the part keeps the crane after the work, while it is carried, until a Release gives it back.
+        b = new ModelTests.Builder();
+        create = b.Add("create", "In", ("arrivals", "distribution", ""), ("interval", 300, "s"));
+        string crane = b.Add("resource", "Crane", ("count", 1, ""));
+        string lift = b.Add("process", "Lift", (ProcessActions.Field, ProcessActions.SeizeDelay, ""), ("resource", crane, ""), ("work", 60, "s"));
+        string carry = b.Add("travel", "Carry", ("travelTime", 120, "s"));
+        string drop = b.Add("release", "Drop", ("resource", crane, ""));
+        string done = Output(b, "Done");
+        b.Line(create, lift, carry, drop, done);
+        doc = b.Doc(10, 0, 1);
+        Ready(doc, "Model that keeps the crane until a Release is ready");
+        sim = Experiment.Build(doc, 0);
+        sim.Run(0, 36000);
+        var inUse = sim.Resources.Single().InUse.Mean;
+        Check.That("The crane is busy for the lift and the carry: 3 of every 5 minutes", Math.Abs(inUse - 0.6) < 0.01, $"{inUse:0.000}");
+        b = new ModelTests.Builder();
+        crane = b.Add("resource", "Crane", ("count", 1, ""));
+        b.Line(b.Add("create", "In", ("arrivals", "random", ""), ("interval", 300, "s")),
+            b.Add("process", "Lift", (ProcessActions.Field, ProcessActions.SeizeDelay, ""), ("resource", crane, ""), ("work", 60, "s")), Output(b, "Done"));
+        var problem = Check.Throws<RunProblemException>(() => Experiment.Run(b.Doc(1, 0, 1)));
+        Check.That("A part that leaves still holding the crane stops the run", problem?.Message.Contains("still holding a resource") == true, problem?.Message ?? "no problem");
+
+        // Delay Release: a Seize takes the crane; the Process works, then gives it back.
+        b = new ModelTests.Builder();
+        create = b.Add("create", "In", ("arrivals", "distribution", ""), ("interval", 300, "s"));
+        crane = b.Add("resource", "Crane", ("count", 1, ""));
+        string hook = b.Add("seize", "Hook", ("resource", crane, ""));
+        string lower = b.Add("process", "Lower", (ProcessActions.Field, ProcessActions.DelayRelease, ""), ("resource", crane, ""), ("work", 120, "s"));
+        b.Line(create, hook, lower, Output(b, "Done"));
+        doc = b.Doc(10, 0, 1);
+        Ready(doc, "Model that gives back the crane after the work is ready");
+        sim = Experiment.Build(doc, 0);
+        sim.Run(0, 36000);
+        inUse = sim.Resources.Single().InUse.Mean;
+        Check.That("The crane is busy from the Seize to the end of the work: 2 of every 5 minutes", Math.Abs(inUse - 0.4) < 0.01, $"{inUse:0.000}");
+        b = new ModelTests.Builder();
+        crane = b.Add("resource", "Crane", ("count", 1, ""));
+        b.Line(b.Add("create", "In", ("arrivals", "random", ""), ("interval", 300, "s")),
+            b.Add("process", "Lower", (ProcessActions.Field, ProcessActions.DelayRelease, ""), ("resource", crane, ""), ("work", 120, "s")), Output(b, "Done"));
+        problem = Check.Throws<RunProblemException>(() => Experiment.Run(b.Doc(1, 0, 1)));
+        Check.That("Giving back a crane the part does not hold stops the run", problem?.Message.Contains("cannot give back") == true, problem?.Message ?? "no problem");
+
+        // A set of resources is for a Process that takes and gives back its resource in one go.
+        string press = b.Add("process", "Press", ("resourceMode", "cyclic", ""), (ProcessActions.Field, ProcessActions.SeizeDelay, ""));
+        Check.That("Keeping the resource needs one resource, not a set", !b.Editor.Doc.Find(press)!.Cyclic
+            && b.Editor.Doc.Find(press)!.ShownFields.Any(f => f.Key == "resource") && !b.Editor.Doc.Find(press)!.ShownFields.Any(f => f.Key == "resourceMode"));
+
+        // Queue order: five parts come a second apart; the first is served for 10 s while the rest wait.
+        long[] Order(string ranking, string priority)
+        {
+            var q = new ModelTests.Builder();
+            string arrivals = q.Add("create", "In", ("arrivals", CreateArrivals.Formula, ""));
+            q.Editor.SetValue(arrivals, "interval", new Value(null, "IF(TNOW < 5, 1, 1000)", "s"));
+            string server = q.Add("resource", "Server", ("count", 1, ""));
+            string serve = q.Add("process", "Serve", ("resource", server, ""), ("work", 10, "s"), (ProcessActions.Ranking, ranking, ""));
+            q.Editor.SetValue(serve, "priority", Value.Choice(priority));
+            q.Line(arrivals, serve, Output(q, "Out"));
+            var starts = new Starts();
+            var run = Experiment.Build(q.Doc(1, 0, 1), 0, starts);
+            run.Run(0, 3600);
+            return [.. starts.Started.Take(5).Select(s => s.Part)];
+        }
+        Check.Same("First in, first out", "1,2,3,4,5", string.Join(",", Order(ProcessActions.LowFirst, "")));
+        Check.Same("Last in, first out", "1,5,4,3,2", string.Join(",", Order(ProcessActions.LastInFirstOut, "")));
+        const string Odd = "MOD(Entity.SerialNumber, 2) * 10 + Entity.SerialNumber";
+        Check.Same("Lowest priority first (2, 13, 4, 15)", "1,2,4,3,5", string.Join(",", Order(ProcessActions.LowFirst, Odd)));
+        Check.Same("Highest priority first", "1,5,3,4,2", string.Join(",", Order(ProcessActions.HighFirst, Odd)));
+        b = new ModelTests.Builder();
+        string pool = b.Add("resource", "Server", ("count", 1, ""));
+        string serving = b.Add("process", "Serve", ("resource", pool, ""), ("work", 10, "s"), (ProcessActions.Ranking, ProcessActions.HighFirst, ""));
+        b.Line(b.Add("create", "In", ("arrivals", "random", ""), ("interval", 1, "min")), serving, Output(b, "Out"));
+        Check.That("Highest first asks for the priority formula", Checker.Check(b.Editor.Doc).Any(p => p.Faults.Any(f => f.Field == "priority" && f.Missing)));
+
+        // Last in, first out at a Seize.
+        b = new ModelTests.Builder();
+        create = b.Add("create", "In", ("arrivals", CreateArrivals.Formula, ""));
+        b.Editor.SetValue(create, "interval", new Value(null, "IF(TNOW < 5, 1, 1000)", "s"));
+        crane = b.Add("resource", "Crane", ("count", 1, ""));
+        hook = b.Add("seize", "Hook", ("resource", crane, ""), (ProcessActions.Ranking, ProcessActions.LastInFirstOut, ""));
+        lower = b.Add("process", "Lower", (ProcessActions.Field, ProcessActions.DelayRelease, ""), ("resource", crane, ""), ("work", 10, "s"));
+        b.Line(create, hook, lower, Output(b, "Done"));
+        doc = b.Doc(1, 0, 1);
+        Ready(doc, "Seize with last in, first out is ready");
+        structure = new Structure(doc);
+        sim = Experiment.Build(doc, 0);
+        var hooked = new List<long>();
+        sim[structure.KeyOf(hook)].InsertAfter(new Assign(sim, "Look", p => hooked.Add(p.Id)));
+        sim.Run(0, 3600);
+        Check.Same("The part that came last takes the crane first", "1,5,4,3,2", string.Join(",", hooked.Take(5)));
+
+        // Which member of a set: three single machines, parts far enough apart that all are free each time.
+        string[] Members(string rule, int parts)
+        {
+            var m = new ModelTests.Builder();
+            string arrivals = m.Add("create", "In", ("arrivals", "distribution", ""), ("interval", 100, "s"));
+            string[] ids = [m.Add("resource", "A", ("count", 1, "")), m.Add("resource", "B", ("count", 1, "")), m.Add("resource", "C", ("count", 1, ""))];
+            string work = m.Add("process", "Work", ("resourceMode", "cyclic", ""), ("resourceMembers", string.Join("\n", ids), ""), ("work", 10, "s"),
+                (ProcessActions.SetRule, rule, ""));
+            m.Line(arrivals, work, Output(m, "Out"));
+            var model = m.Doc(parts / 36.0, 0, 1);
+            var shape = new Structure(model);
+            var names = ids.ToDictionary(shape.KeyOf, id => model.Find(id)!.Name);
+            var starts = new Starts();
+            var run = Experiment.Build(model, 0, starts);
+            run.Run(0, parts * 100);
+            return [.. starts.Started.Select(s => names[s.Resource])];
+        }
+        Check.Same("Each in turn", "A,B,C,A,B,C", string.Join(",", Members(ProcessActions.Cyclic, 6)));
+        Check.Same("The first free one in the list", "A,A,A,A,A,A", string.Join(",", Members(ProcessActions.Preferred, 6)));
+        var random = Members(ProcessActions.Random, 3000);
+        var shares = random.CountBy(name => name).ToDictionary(c => c.Key, c => c.Value / (double)random.Length);
+        Check.That("Any free one, at random: each about a third", shares.Count == 3 && shares.Values.All(x => Math.Abs(x - 1 / 3.0) < 0.03)
+            && random.Zip(random.Skip(1)).Any(pair => pair.First == pair.Second), string.Join(", ", shares.OrderBy(x => x.Key).Select(x => $"{x.Key} {x.Value:0.000}")));
+
+        b = new ModelTests.Builder();
+        pool = b.Add("resource", "People", ("count", 1, ""));
+        b.Line(b.Add("create", "In", ("arrivals", "random", ""), ("interval", 1, "min")), b.Add("process", "Pack", ("resource", pool, ""), ("work", 30, "s")),
+            Output(b, "Out"));
+        string text = ModelFile.Write(b.Doc(1, 0, 1));
+        Check.That("A Process that does not use the new choices saves without them",
+            new[] { ProcessActions.Field, ProcessActions.Ranking, ProcessActions.SetRule }.All(key => !text.Contains($"\"{key}\"")));
     }
 }
