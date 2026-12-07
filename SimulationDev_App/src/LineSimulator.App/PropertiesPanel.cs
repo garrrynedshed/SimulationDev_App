@@ -105,7 +105,8 @@ public sealed class PropertiesPanel : ScrollViewer
         {
             int exit = i;
             Choice[] targets = [new("", "Not connected"), .. doc.Elements.Where(t => t.Id != e.Id && t.Kind.CanBeConnectedTo).Select(t => new Choice(t.Id, t.DisplayName))];
-            AddInput(panel, $"to{i}", e.Kind.Exits[i] == "" ? "Goes to" : $"{e.Kind.Exits[i]} goes to", Combo(targets, e.To[i] ?? "", c => workspace.Editor.Connect(e.Id, exit, c == "" ? null : c)));
+            string label = e.ExitLabels.ElementAtOrDefault(i) ?? "";
+            AddInput(panel, $"to{i}", label == "" ? "Goes to" : $"{label} goes to", Combo(targets, e.To[i] ?? "", c => workspace.Editor.Connect(e.Id, exit, c == "" ? null : c)));
         }
         if (e.Type != ElementTypes.Station) return;
         Attachment("Breakdowns", ElementTypes.Breakdown, e.Breakdowns, IsBreakdown);
@@ -174,8 +175,18 @@ public sealed class PropertiesPanel : ScrollViewer
     private static void Section(Panel panel, UIElement title) => panel.Children.Add(new Border
         { BorderBrush = Ui.Line, BorderThickness = new(0, 1, 0, 0), Margin = new(0, 12, 0, 0), Padding = new(0, 8, 0, 0), Child = title });
 
+    // Labels that depend on other choices.
+    private static string LabelFor(Element? e, Field f) => (e, f.Key) switch
+    {
+        ({ Type: ElementTypes.Process } p, "resource") when ProcessActions.Of(p) == ProcessActions.DelayRelease => "Give back",
+        ({ Type: ElementTypes.Process } p, "units") when ProcessActions.Of(p) == ProcessActions.DelayRelease => "Units given back",
+        ({ } p, "priority") when ProcessActions.HighestFirst(p) => "Queue priority formula (higher goes first)",
+        _ => f.Label
+    };
+
     private void AddField(Panel panel, string id, Field f, Value value)
     {
+        f = f with { Label = LabelFor(workspace.Doc.Find(id), f) };
         var culture = CultureInfo.CurrentCulture;
         if (f.Kind == FieldKind.Distribution)
         {
@@ -221,16 +232,30 @@ public sealed class PropertiesPanel : ScrollViewer
             return;
         }
         bool arrivalDistribution = f.Key == "interval" && workspace.Doc.Find(id)?.Choice("arrivals") == "distribution";
-        bool formula = arrivalDistribution || workspace.Doc.Find(id)?.Choice(f.Key+"Varies") == "formula";
+        bool arrivalFormula = f.Key == "interval" && workspace.Doc.Find(id)?.Choice("arrivals") == CreateArrivals.Formula;
+        bool formula = arrivalDistribution || arrivalFormula || workspace.Doc.Find(id)?.Choice(f.Key+"Varies") == "formula";
         if (f.Kind == FieldKind.Script || formula)
         {
             var script = TextField(f.Key, value.Show(CultureInfo.InvariantCulture), 218, 32000,
                 t => workspace.Editor.SetValue(id,f.Key,new(null,t,formula ? "s" : "")));
-            script.AcceptsReturn = !formula && f.Key is not ("csvFile" or "scheduleClockStart");
+            script.AcceptsReturn = !formula && f.Key is not ("csvFile" or "scheduleClockStart" or "statistic" or "value" or "expression" or "since"
+                or "copies" or "batchBy" or "batchEntityType" or CreateArrivals.PerArrival or CreateArrivals.Max or CreateArrivals.EntityType
+                or ElementTypes.StopWhen);
             script.MinHeight = script.AcceptsReturn ? 80 : 28;
             script.TextWrapping = TextWrapping.Wrap;
-            AddInput(panel,f.Key,arrivalDistribution ? "Interarrival distribution (s)" : formula ? f.Label+" formula (s)" : f.Label,script);
+            AddInput(panel,f.Key,arrivalDistribution ? "Interarrival distribution (s)" : arrivalFormula ? "Time between arrivals, formula (s)"
+                : formula ? f.Label+" formula (s)" : f.Label,script);
             if (arrivalDistribution) return;
+            if (f.Key == CreateArrivals.ScheduleField)
+            {
+                panel.Children.Add(Ui.Say("One period per line, for example 08:00-12:00 30 for 30 arrivals an hour, or 22:00-06:00 5. Periods that overlap add up, and there are no arrivals outside them. Every day is the same, starting from the clock time in Run settings.",12,Ui.Muted));
+                return;
+            }
+            if (f.Key is CreateArrivals.EntityType or "batchEntityType")
+            {
+                panel.Children.Add(Ui.Say("Plain text, such as Rush. Formulas read it as Entity.Type.",12,Ui.Muted));
+                return;
+            }
             if (f.Key == "staffingSchedule")
             {
                 panel.Children.Add(Ui.Say("One shift per line, for example 07:00-15:00 3 or 23:00-07:00 2. Overlaps add to always-available units. Work already underway keeps its units until it finishes.",12,Ui.Muted));
@@ -241,6 +266,10 @@ public sealed class PropertiesPanel : ScrollViewer
                 panel.Children.Add(Ui.Say("Leave blank for 00:00. The Shift Clock and resource staffing use this start time, including during warm-up.",12,Ui.Muted));
                 return;
             }
+            // The stop condition also gets the list of names below.
+            if (f.Key == ElementTypes.StopWhen)
+                panel.Children.Add(Ui.Say("A formula checked after every event, such as NC(Done) >= 100 or TNOW >= 8 * 3600. Leave blank to run the full time. "
+                    + "A repeat also ends when nothing is left to happen. Rates are then per hour of the time measured.",12,Ui.Muted));
             if (f.Key == "resourceMembers")
             {
                 var members = workspace.Doc.Elements.Where(e => e.Type == ElementTypes.Resource && e["count"].Number == 1);

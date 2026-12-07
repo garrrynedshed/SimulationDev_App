@@ -25,6 +25,8 @@ public static class Checker
         int clockStart = 0;
         try { clockStart = ResourceFields.ClockStart(doc); }
         catch (FormatException ex) { problems.Add(new(Editor.SettingsId,"Run settings",[new("scheduleClockStart",ex.Message,false)])); }
+        try { formulas?.StopWhen(); }
+        catch (FormatException ex) { problems.Add(new(Editor.SettingsId, "Run settings", [new(ElementTypes.StopWhen, ex.Message, false)])); }
         var capacities = new Dictionary<string,int>();
         var staffingFaults = new Dictionary<string,Fault>();
         foreach (var resource in doc.Elements.Where(e => e.Type == ElementTypes.Resource))
@@ -73,6 +75,7 @@ public static class Checker
             }
             CheckResources(doc,e,capacities,faults);
             if (e.Type == CollectionBlock.Key) CollectionBlock.Check(e, formulas, csvDirectory, destinations, faults);
+            if (e.Type == ElementTypes.Record) RecordBlock.Check(doc, e, formulas, faults);
             if (e.Name.Trim() == "") faults.Add(new("name", "Enter a name.", true));
             else if (names[e.Name.Trim().ToUpperInvariant()] > 1) faults.Add(new("name", "Another element has the same name. Give each its own.", false));
             foreach (var f in e.ShownFields)
@@ -80,14 +83,44 @@ public static class Checker
                 try
                 {
                     if (f.Key is "shiftSet" or "shiftMember") continue; // Catalog references are validated above.
+                    if (e.Type == ElementTypes.Record && f.Kind == FieldKind.Script) continue; // RecordBlock.Check above.
                     if (f.Kind == FieldKind.Distribution)
                     {
                         if (e[f.Key].IsBlank) faults.Add(new(f.Key, "Choose a saved distribution.", true));
                         else SavedDistributions.Resolve(doc, e);
                     }
                     else if (f.Key == "interval" && e.Choice("arrivals") == "distribution") TimeFit.ParseArrival(e["interval"],1);
+                    else if (f.Key == "interval" && e.Choice("arrivals") == CreateArrivals.Formula)
+                    {
+                        if (e[f.Key].IsBlank) faults.Add(new(f.Key, "Enter the time between arrivals, as a formula in seconds.", true));
+                        else formulas?.ArrivalGap(e, e.Id, 1);
+                    }
+                    else if (f.Key == CreateArrivals.ScheduleField)
+                    {
+                        if (e[f.Key].IsBlank) faults.Add(new(f.Key, "Enter the arrivals per hour for each period of the day, such as 08:00-17:00 20.", true));
+                        else CreateArrivals.PerHourByMinute(e);
+                    }
+                    else if (f.Key == CreateArrivals.PerArrival) formulas?.PerArrival(e, e.Id);
+                    else if (f.Key == CreateArrivals.Max) formulas?.MaxArrivals(e, e.Id);
+                    else if (f.Key is CreateArrivals.EntityType or "batchEntityType")
+                    {
+                        if (e.Choice(f.Key).Contains('"')) faults.Add(new(f.Key, "Enter the type as plain text, without quotes, such as Rush.", false));
+                    }
                     else if (f.Key == "lines") formulas?.Assign(e,e.Id);
                     else if (f.Key == "condition" || f.Key == "priority" && !e[f.Key].IsBlank) formulas?.Numeric(e, e.Id, f.Key);
+                    else if (f.Key == "chances") DecideBranches.Chances(e);
+                    else if (f.Key == "copies" && !e[f.Key].IsBlank) formulas?.Numeric(e, e.Id, f.Key);
+                    else if (f.Key == "batchBy")
+                    {
+                        if (e[f.Key].Text.Trim() == "") faults.Add(new(f.Key, "Enter the value that parts in one batch must share, such as Entity.Type.", true));
+                        else formulas?.Reader(e[f.Key].Text.Trim());
+                    }
+                    else if (f.Key == "conditions")
+                    {
+                        var lines = DecideBranches.Lines(e);
+                        if (lines.Length == 0) faults.Add(new(f.Key, "Enter the condition for at least one branch, one per line.", true));
+                        for (int i = 0; i < lines.Length; i++) formulas?.Numeric($"Condition {i + 1}", lines[i], e.Id);
+                    }
                     else if (f.Key == "startTimeAttribute") formulas?.ServiceStart(e);
                     else if (f.Key is "work" or "cycle" && e.Choice(f.Key+"Varies") == "formula")
                         formulas?.Duration(e,e.Id,f.Key,1);
@@ -102,14 +135,18 @@ public static class Checker
                 catch (FormatException ex) { faults.Add(new(f.Key,ex.Message,false)); }
             }
             for (int i = 0; i < e.To.Length; i++)
-                if (e.To[i] == null) faults.Add(new($"to{i}", e.Kind.Exits[i] == "" ? "Connect it to the next element." : $"Connect \"{e.Kind.Exits[i]}\" to the next element.", true));
+                if (e.To[i] == null && e.ExitLabels.ElementAtOrDefault(i) is var exit)
+                    faults.Add(new($"to{i}", string.IsNullOrEmpty(exit) ? "Connect it to the next element." : $"Connect \"{exit}\" to the next element.", true));
             if (e.Kind.CanBeConnectedTo)
             {
                 if (!entered.Contains(e.Id)) faults.Add(new("in", "Connect an element to it.", true));
                 else if (hasCreate && !reached.Contains(e.Id)) faults.Add(new("in", "No parts can reach it. Connect it to the rest of the model.", true));
             }
-            if (faults.Count == 0 && e.Type == ElementTypes.Create && e.Choice("arrivals") == ElementTypes.Always && NothingHoldsBack(doc, e))
+            // A limit on arrivals keeps the supply of parts finite.
+            if (faults.Count == 0 && e.Type == ElementTypes.Create && e.Choice("arrivals") == ElementTypes.Always && CreateArrivals.Unlimited(e) && NothingHoldsBack(doc, e))
                 faults.Add(new("arrivals", "No station limits how fast these parts enter. Put a Station first, or choose \"At random times\".", false));
+            if (ProcessActions.Seizes(e) && ProcessActions.HighestFirst(e) && e["priority"].IsBlank)
+                faults.Add(new("priority", "Enter the priority formula, so that the part with the highest value can go first.", true));
             if (faults.Count > 0) problems.Add(new(e.Id, e.DisplayName, faults));
         }
         if (doc.Elements.Count > 0)
@@ -126,7 +163,8 @@ public static class Checker
 
     private static void CheckResources(ModelDoc doc, Element element, IReadOnlyDictionary<string,int> capacities, List<Fault> faults)
     {
-        if (element.Type is not (ElementTypes.Process or ElementTypes.Seize or ElementTypes.TrySeize or ElementTypes.Release)) return;
+        if (element.Type is not (ElementTypes.Process or ElementTypes.Seize or ElementTypes.TrySeize or ElementTypes.Release)
+            || !ProcessActions.UsesResource(element)) return;
         string resource = element.Choice("resource");
         if (!element.Cyclic && doc.Find(resource) is { Type: ElementTypes.Resource } primary &&
             element["units"].Number is {} units && capacities.TryGetValue(resource,out int peak) && units > peak)
@@ -199,7 +237,8 @@ public static class Checker
             foreach (var next in e.To.Select(doc.Find).OfType<Element>().Where(n => seen.Add(n.Id)))
             {
                 if (next.Type == ElementTypes.Station) return false;
-                if (next.Type is ElementTypes.Buffer or ElementTypes.Decide or ElementTypes.Assign or CollectionBlock.Key) todo.Push(next);
+                if (next.Type is ElementTypes.Buffer or ElementTypes.Decide or ElementTypes.Assign or CollectionBlock.Key or ElementTypes.Record
+                    or ElementTypes.Batch or ElementTypes.Separate) todo.Push(next);
             }
         return true;
     }

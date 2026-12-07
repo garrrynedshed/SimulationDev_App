@@ -155,9 +155,25 @@ public sealed partial class Editor
     {
         if (id == SettingsId)
         {
-            if (Doc.Settings[field] != value) Set(Doc with { Settings = Doc.Settings.SetItem(field, value) }, $"{id} {field}");
+            if (Doc.Settings.GetValueOrDefault(field, Value.Blank) != value) Set(Doc with { Settings = Doc.Settings.SetItem(field, value) }, $"{id} {field}");
         }
-        else if (Get(id)[field] != value) Update(id, e => e with { Values = e.Values.SetItem(field, value) }, $"{id} {field}");
+        else if (Get(id)[field] != value) Update(id, e => Reconnect(e, e with { Values = e.Values.SetItem(field, value) }), $"{id} {field}");
+    }
+
+    /// Keeps the connections when a value changes the number of exits, as for an N-way Decide: the first exits keep
+    /// their places and the last one (No or Else) stays last.
+    private static Element Reconnect(Element before, Element after)
+    {
+        int n = before.To.Length, m = after.ExitLabels.Length;
+        if (n == m) return after;
+        var to = new string?[m];
+        if (n >= 2 && m >= 2)
+        {
+            for (int i = 0; i < Math.Min(n, m) - 1; i++) to[i] = before.To[i];
+            to[m - 1] = before.To[n - 1];
+        }
+        else if (n > 0 && m > 0) to[0] = before.To[0];
+        return after with { To = [.. to] };
     }
 
     /// Adds breakdowns or changeovers to a station.

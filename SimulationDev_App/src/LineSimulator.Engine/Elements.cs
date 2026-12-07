@@ -7,17 +7,44 @@ public sealed class Decide(Simulation sim, string key, double chanceYes) : PassT
     protected internal override int Choose(Part part) => rng.NextUnit() < chanceYes ? 0 : 1;
 }
 
+/// Arena's N-way Decide by chance: exit i with chance i, and the last exit (Else) with what is left.
+public sealed class ChanceDecide(Simulation sim, string key, IReadOnlyList<double> chances) : PassThrough(sim, key, chances.Count + 1)
+{
+    private readonly RandomStream rng = sim.Stream(key);
+    private readonly double[] chances = [.. chances];
+    protected internal override int Choose(Part part)
+    {
+        double u = rng.NextUnit(), below = 0;
+        for (int i = 0; i < chances.Length; i++) if (u < (below += chances[i])) return i;
+        return chances.Length;
+    }
+}
+
 /// Reads the part at entry so upstream Assigns have committed, then fixes the choice while blocked.
-public sealed class FormulaDecide(Simulation sim, string key, Func<Part, double> condition) : Element(sim, key, 2)
+public sealed class FormulaDecide : Element
 {
     private readonly Queue<(Part Part, int Exit)> ready = new();
+    private readonly Func<Part, int> choose;
     private long inside;
+
+    /// Exit 0 (Yes) if the condition is nonzero, exit 1 (No) if not.
+    public FormulaDecide(Simulation sim, string key, Func<Part, double> condition) : this(sim, key, 2, part => condition(part) != 0 ? 0 : 1) { }
+
+    /// Arena's N-way Decide by condition: the first nonzero condition chooses its exit; if none is, the last exit (Else).
+    public FormulaDecide(Simulation sim, string key, IReadOnlyList<Func<Part, double>> conditions) : this(sim, key, conditions.Count + 1, part =>
+    {
+        for (int i = 0; i < conditions.Count; i++) if (conditions[i](part) != 0) return i;
+        return conditions.Count;
+    }) { }
+
+    private FormulaDecide(Simulation sim, string key, int exits, Func<Part, int> choose) : base(sim, key, exits) => this.choose = choose;
+
     public override long Inside => inside;
     protected internal override bool HasRoom => true;
     protected override void Arrive(Part part)
     {
         inside++;
-        ready.Enqueue((part, condition(part) != 0 ? 0 : 1));
+        ready.Enqueue((part, choose(part)));
         Sim.Wake(this);
     }
     protected override void OfferNext()
@@ -45,23 +72,43 @@ public class PartBuffer(Simulation sim, string key, int places) : Element(sim, k
     }
 }
 
+/// Arena's Create options.
+/// <param name="EntityType">Entity.Type of the parts made here.</param>
+/// <param name="PerArrival">How many parts come at each arrival, worked out each time. Null for one.</param>
+/// <param name="MaxArrivals">No arrival comes once this many have, worked out before each one, so that a variable can end
+/// them. Null for no limit.</param>
+public sealed record CreateOptions(string EntityType = "", Func<int>? PerArrival = null, Func<long>? MaxArrivals = null);
+
 /// Parts enter the model here. Parts that cannot move on yet wait here, without limit.
 /// <param name="interval">Time between parts, or null if the next part is always available.</param>
-public sealed class Create(Simulation sim, string key, Duration? interval, bool firstAtZero = false, Func<long>? drawInterval = null) : PartBuffer(sim, key, int.MaxValue)
+public sealed class Create(Simulation sim, string key, Duration? interval, bool firstAtZero = false, Func<long>? drawInterval = null,
+    CreateOptions? options = null) : PartBuffer(sim, key, int.MaxValue)
 {
     private readonly RandomStream rng = sim.Stream(key);
+    private readonly CreateOptions options = options ?? new();
     private bool AlwaysAvailable => interval == null && drawInterval == null;
+    private bool MayArrive => options.MaxArrivals is not { } most || Arrivals < most();
+    /// Arrivals so far. Each brings PerArrival parts; for an always-available Create, each is one part.
+    public long Arrivals { get; private set; }
     protected internal override void Start()
     {
-        if (AlwaysAvailable || firstAtZero) MakePart();
+        if ((AlwaysAvailable || firstAtZero) && MayArrive) Arrival();
         if (!AlwaysAvailable) ScheduleNext();
     }
-    protected internal override void Timer(object? _) { MakePart(); ScheduleNext(); }
-    private void ScheduleNext() => Sim.Schedule(drawInterval?.Invoke() ?? rng.NextMicroseconds(interval!.Value), this, null);
+    protected internal override void Timer(object? _) { Arrival(); ScheduleNext(); }
+    private void ScheduleNext()
+    {
+        if (MayArrive) Sim.Schedule(drawInterval?.Invoke() ?? rng.NextMicroseconds(interval!.Value), this, null);
+    }
+    private void Arrival()
+    {
+        Arrivals++;
+        for (int parts = options.PerArrival?.Invoke() ?? 1; parts > 0; parts--) MakePart(options.EntityType);
+    }
     protected override void Departed(Part part)
     {
         base.Departed(part);
-        if (AlwaysAvailable) MakePart();
+        if (AlwaysAvailable && MayArrive) Arrival();
     }
 }
 
@@ -78,6 +125,9 @@ public sealed class Dispose(Simulation sim, string key) : Element(sim, key, 0)
             throw new FormatException($"{Key}: part {part.Id} left while still holding a resource. Add a Release on this route.");
         Sim.InLine--;
         Sim.Disposed++;
+        Sim.Entities.Left(part, disposed: true);
+        // A temporary batch that leaves the model takes the parts it holds with it.
+        if (part.Members != null) Sim.EndMembers(part);
         if (Sim.Measuring) Counted++;
     }
 }
@@ -86,8 +136,9 @@ public enum StationState { Waiting, Working, Down, Changeover, Blocked }
 
 /// <param name="MeanWorkingSecondsToBreakdown">0 means it never breaks down.</param>
 /// <param name="ChangeoverEveryParts">0 means no changeovers.</param>
+/// <param name="Allocation">Which of a part's times its cycle time adds to, as Arena's allocation.</param>
 public sealed record StationData(Duration Cycle, double MeanWorkingSecondsToBreakdown = 0, Duration Repair = default,
-    int ChangeoverEveryParts = 0, Duration Changeover = default);
+    int ChangeoverEveryParts = 0, Duration Changeover = default, TimeAllocation Allocation = TimeAllocation.ValueAdded);
 
 /// One machine, one part at a time. Breakdowns use up working time only, and the interrupted part continues after
 /// the repair. A changeover starts once the Nth part has left.
@@ -141,7 +192,7 @@ public sealed class Station(Simulation sim, string key, StationData data, Func<P
         {
             case StationState.Working:
                 long worked = Sim.Now - workStarted;
-                held!.Working += worked;
+                held!.AddTime(data.Allocation, worked);
                 workLeft -= worked;
                 if (workingTimeToBreakdown != long.MaxValue) workingTimeToBreakdown -= worked;
                 if (workLeft > 0)

@@ -29,9 +29,12 @@ public sealed record Element(string Id, string Type, string Name, double X, doub
     public bool Breakdowns { get; init; }
     public bool Changeovers { get; init; }
 
-    public bool Cyclic => Type == ElementTypes.Process && Choice("resourceMode") == "cyclic";
+    /// Uses a set of resources. Only a Process that seizes, works and releases can.
+    public bool Cyclic => Type == ElementTypes.Process && Choice("resourceMode") == "cyclic" && ProcessActions.Of(this) == ProcessActions.SeizeDelayRelease;
     public string[] MemberIds => Choice("resourceMembers").Split('\n',StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
     public ElementType Kind => ElementTypes.Get(Type);
+    /// One label per exit, "" for an unnamed one. Its length is the number of connections the element needs.
+    public string[] ExitLabels => ElementTypes.ExitsOf(this);
     public IEnumerable<Field> ShownFields => Kind.Fields.Where(f => f.Shown(this));
     public Value this[string key] => Values.GetValueOrDefault(key, Value.Blank);
     public string Choice(string key) => this[key].Text;
@@ -46,7 +49,7 @@ public sealed record ModelDoc
     public ImmutableList<ShiftSet> ShiftSets { get; init; } = [];
     public ImmutableArray<SavedDistribution> Distributions { get; init; } = [];
     public ImmutableDictionary<string, Value> Settings { get; init; } = ImmutableDictionary<string, Value>.Empty
-        .Add("declarations", Value.Blank).Add("scheduleClockStart", Value.Blank).Add("hours", new(80)).Add("warmup", new(8)).Add("repeats", new(20));
+        .Add("declarations", Value.Blank).Add("scheduleClockStart", Value.Blank).Add("hours", new(80)).Add("warmup", new(8)).Add("repeats", new(20)).Add(ElementTypes.StopWhen, Value.Blank);
     public int Seed { get; init; } = 1;
     /// Animation artwork and placement, stored separately from simulation inputs.
     public string? Animation { get; init; }

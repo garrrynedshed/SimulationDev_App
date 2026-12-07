@@ -53,18 +53,85 @@ public sealed class Part
     internal long EnteredAt, Mark, ReadyAt;
     public long LineEntry { get; internal set; }
     public long Waiting { get; internal set; }
+    /// Time worked on: value added and non-value added.
     public long Working { get; internal set; }
     public long BlockedTime { get; internal set; }
+    /// The part of Working allocated as non-value added, as Arena's NVA time.
+    public long NonValueAdded { get; internal set; }
+    /// Travel, and work allocated as transfer, as Arena's transfer time.
+    public long Transfer { get; internal set; }
+    /// Adds the time of a delay to the part's times, as Arena allocates it. Other adds to none of them.
+    internal void AddTime(TimeAllocation allocation, long microseconds)
+    {
+        switch (allocation)
+        {
+            case TimeAllocation.ValueAdded: Working += microseconds; break;
+            case TimeAllocation.NonValueAdded: Working += microseconds; NonValueAdded += microseconds; break;
+            case TimeAllocation.Transfer: Transfer += microseconds; break;
+            case TimeAllocation.Wait: Waiting += microseconds; break;
+        }
+    }
     private Dictionary<string, object>? attributes;
     public object? Attribute(string name) => attributes?.GetValueOrDefault(name);
     public void SetAttribute(string name, object value) => (attributes ??= new())[name] = value;
     public long Id { get; internal init; }
+    /// Arena's Entity.SerialNumber: the Id of the part it was copied from, for a copy made by a Separate.
+    public long SerialNumber { get; internal set; }
     public string CreateKey { get; internal init; } = "";
     public long CreatedAt { get; internal init; }
+    /// The parts a temporary batch holds, for a Separate to take out again.
+    internal List<Part>? Members { get; set; }
+
+    /// A new part with the same entity values, attributes and times. Reservations stay with this part.
+    internal Part Clone(long id) => new()
+    {
+        Id = id, SerialNumber = SerialNumber, CreateKey = CreateKey, CreatedAt = CreatedAt, EntityType = EntityType,
+        LineEntry = LineEntry, Waiting = Waiting, Working = Working, BlockedTime = BlockedTime, NonValueAdded = NonValueAdded, Transfer = Transfer,
+        attributes = attributes == null ? null : new(attributes)
+    };
+
+    /// Arena's Sum and Product save criteria: each numeric attribute becomes the sum or product over the parts that
+    /// have it. Text attributes keep this part's value.
+    internal void Combine(IReadOnlyList<Part> parts, bool sum)
+    {
+        foreach (string name in parts.SelectMany(p => p.attributes?.Keys ?? Enumerable.Empty<string>()).Distinct().ToList())
+        {
+            var numbers = parts.Select(p => p.Attribute(name)).OfType<double>().ToList();
+            if (numbers.Count > 0) SetAttribute(name, sum ? numbers.Sum() : numbers.Aggregate(1.0, (a, b) => a * b));
+        }
+    }
+
+    /// Arena's "Take All Representative Values": a part leaving a split batch takes the batch's values.
+    internal void TakeValuesOf(Part batch)
+    {
+        attributes = batch.attributes == null ? null : new(batch.attributes);
+        EntityType = batch.EntityType;
+    }
+
+    /// Parts held in this batch and, in turn, in the batches it holds.
+    internal long MemberCount => Members?.Sum(m => 1 + m.MemberCount) ?? 0;
+    private string entityType = "";
+    /// Arena's Entity.Type: set by the Create, changed by Assign, read by formulas and entity statistics.
+    public string EntityType
+    {
+        get => entityType;
+        set
+        {
+            if (value == entityType) return;
+            CountedBy?.Retyped(entityType, value);
+            entityType = value;
+        }
+    }
+    /// The statistics that count this part as work in process, under its entity type. Null while it is not a part of
+    /// the model: before it starts, while a temporary batch holds it, and after it ends.
+    internal EntityStatistics? CountedBy { get; set; }
     public Element At { get; internal set; } = null!;
     /// Set while the part is ready to leave but the next element has no room.
     public Element? WaitingFor { get; internal set; }
 }
+
+/// Arena's allocation of a delay: which of a part's times it adds to, for entity statistics.
+public enum TimeAllocation { ValueAdded, NonValueAdded, Transfer, Wait, Other }
 
 public sealed class Tally
 {
@@ -75,12 +142,149 @@ public sealed class Tally
     public void Add(double value) { Count++; Sum += value; }
 }
 
+/// Observations with their spread and extremes, as Arena reports a tally.
+public sealed class Observations
+{
+    public long Count { get; private set; }
+    public double Sum { get; private set; }
+    public double SumOfSquares { get; private set; }
+    public double Minimum { get; private set; } = double.PositiveInfinity;
+    public double Maximum { get; private set; } = double.NegativeInfinity;
+    /// Null if nothing was observed.
+    public double? Mean => Count == 0 ? null : Sum / Count;
+    public void Add(double value)
+    {
+        Count++;
+        Sum += value;
+        SumOfSquares += value * value;
+        Minimum = Math.Min(Minimum, value);
+        Maximum = Math.Max(Maximum, value);
+    }
+}
+
+/// Named counters and tallies that Record elements collect. Names ignore letter case. As in Arena, they count from
+/// the start and are cleared when the warm-up ends, so a formula can read them during the warm-up too.
+public sealed class UserStatistics(Simulation sim)
+{
+    private readonly Dictionary<string, double> counters = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, Observations> tallies = new(StringComparer.OrdinalIgnoreCase);
+    private bool cleared;
+    public IReadOnlyDictionary<string, double> Counters { get { ClearAfterWarmup(); return counters; } }
+    public IReadOnlyDictionary<string, Observations> Tallies { get { ClearAfterWarmup(); return tallies; } }
+    /// Makes the statistic exist from the start, so a run in which it never changes still reports it.
+    public void DefineCounter(string name) => counters.TryAdd(name, 0);
+    public void DefineTally(string name) => tallies.TryAdd(name, new());
+    public void Count(string name, double value)
+    {
+        ClearAfterWarmup();
+        counters[name] = counters.GetValueOrDefault(name) + value;
+    }
+    public void Observe(string name, double value)
+    {
+        ClearAfterWarmup();
+        if (!tallies.TryGetValue(name, out var tally)) tallies[name] = tally = new();
+        tally.Add(value);
+    }
+    public double CounterValue(string name) { ClearAfterWarmup(); return counters.GetValueOrDefault(name); }
+    public Observations? Tally(string name) { ClearAfterWarmup(); return tallies.GetValueOrDefault(name); }
+
+    /// Done on first use after the warm-up, which gives the same values as clearing at the moment it ends.
+    private void ClearAfterWarmup()
+    {
+        if (cleared || sim.Warmup == 0 || !sim.Measuring) return;
+        cleared = true;
+        foreach (string name in counters.Keys.ToList()) counters[name] = 0;
+        foreach (string name in tallies.Keys.ToList()) tallies[name] = new();
+    }
+}
+
+/// Arena's entity statistics for one entity type, or for all parts. Counts and observations are after the warm-up.
+public sealed class EntityTypeStatistics(Simulation sim)
+{
+    /// Parts that came into the model: made by a Create, or as a batch or a copy.
+    public long In { get; internal set; }
+    /// Parts that left the model at a Dispose.
+    public long Out { get; internal set; }
+    /// Parts in the model at any moment, on average over the measured time.
+    public TimeAverage WorkInProcess { get; } = new(sim);
+    /// For each part that left: seconds from when it was made, as Arena's total time.
+    public Observations TotalSeconds { get; } = new();
+    /// The part of that time spent working, as Arena's value-added time.
+    public Observations WorkingSeconds { get; } = new();
+    /// Spent waiting for a resource or in a buffer, as Arena's wait time.
+    public Observations WaitingSeconds { get; } = new();
+    /// Spent finished but unable to move on, because the next element had no room.
+    public Observations BlockedSeconds { get; } = new();
+    /// The part of the working time allocated as non-value added.
+    public Observations NonValueAddedSeconds { get; } = new();
+    /// Travel, and work allocated as transfer.
+    public Observations TransferSeconds { get; } = new();
+}
+
+/// Arena's entity statistics, for all parts and by entity type. A part counts under the type it has at that moment:
+/// work in process moves with it when Assign changes its type, and the times count under its type when it leaves.
+public sealed class EntityStatistics(Simulation sim)
+{
+    private readonly Dictionary<string, EntityTypeStatistics> types = new(StringComparer.Ordinal);
+    public EntityTypeStatistics All { get; } = new(sim);
+    /// "" for parts without an entity type.
+    public IReadOnlyDictionary<string, EntityTypeStatistics> Types => types;
+    private EntityTypeStatistics Of(string type) => types.TryGetValue(type, out var statistics) ? statistics : types[type] = new(sim);
+
+    /// <param name="isNew">False for a part that a split batch gives back, which came into the model before.</param>
+    internal void Entered(Part part, bool isNew)
+    {
+        part.CountedBy = this;
+        Count(All);
+        Count(Of(part.EntityType));
+        void Count(EntityTypeStatistics s)
+        {
+            s.WorkInProcess.Add(1);
+            if (isNew && sim.Recording) s.In++;
+        }
+    }
+
+    /// <param name="disposed">At a Dispose. Otherwise it ends in a batch, or a temporary batch holds it.</param>
+    internal void Left(Part part, bool disposed)
+    {
+        part.CountedBy = null;
+        Count(All);
+        Count(Of(part.EntityType));
+        void Count(EntityTypeStatistics s)
+        {
+            s.WorkInProcess.Add(-1);
+            if (!disposed || !sim.Recording) return;
+            s.Out++;
+            s.TotalSeconds.Add((sim.Now - part.CreatedAt) / 1e6);
+            s.WorkingSeconds.Add(part.Working / 1e6);
+            s.WaitingSeconds.Add(part.Waiting / 1e6);
+            s.BlockedSeconds.Add(part.BlockedTime / 1e6);
+            s.NonValueAddedSeconds.Add(part.NonValueAdded / 1e6);
+            s.TransferSeconds.Add(part.Transfer / 1e6);
+        }
+    }
+
+    internal void Retyped(string from, string to)
+    {
+        Of(from).WorkInProcess.Add(-1);
+        Of(to).WorkInProcess.Add(1);
+    }
+
+    internal void Finish()
+    {
+        All.WorkInProcess.Add(0);
+        foreach (var s in types.Values) s.WorkInProcess.Add(0);
+    }
+}
+
 /// Average of a level over the measured time, such as the number of parts waiting.
 public sealed class TimeAverage(Simulation sim)
 {
     private double area;
     private long level, since;
     public double Mean => area / (sim.Now - sim.Warmup);
+    /// The level now.
+    public long Level => level;
     public void Add(long change)
     {
         area += (double)level * Math.Max(0, sim.Now - Math.Max(since, sim.Warmup));
@@ -88,6 +292,10 @@ public sealed class TimeAverage(Simulation sim)
         since = sim.Now;
     }
 }
+
+/// How a run ended. As in Arena, a run ends at its full time, when its stop condition is true, or when nothing is left
+/// to happen: no event is due, so nothing in the model can change any more.
+public enum RunEnding { FullTime, StopCondition, NothingLeft }
 
 public sealed class Simulation(int seed, int replication, ISimulationListener? listener = null, CancellationToken stop = default)
 {
@@ -116,12 +324,27 @@ public sealed class Simulation(int seed, int replication, ISimulationListener? l
     public Node this[string key] => nodes[key];
     public long Created { get; internal set; }
     public Dictionary<string,object> Variables { get; } = new(StringComparer.OrdinalIgnoreCase);
+    private UserStatistics? statistics;
+    public UserStatistics Statistics => statistics ??= new(this);
+    private EntityStatistics? entities;
+    public EntityStatistics Entities => entities ??= new(this);
+    /// True once warm-up is over, or from the start when there is no warm-up. Statistics count only then.
+    public bool Recording => Measuring || Warmup == 0;
     public ClockReading? Clock { get; private set; }
     public int Repeat => replication + 1;
     public long InLine { get; internal set; }
     public long Disposed { get; internal set; }
+    /// Parts that ended without reaching a Dispose: those batched permanently, and batches that were split.
+    public long Consumed { get; internal set; }
+    /// Parts held in temporary batches, waiting for a Separate.
+    public long Stored { get; internal set; }
     public long Inside => inOrder.OfType<Element>().Sum(e => e.Inside);
     public long EventCount { get; private set; }
+    /// Arena's terminating condition: asked after each event, and true ends the run there.
+    public Func<bool>? StopWhen { get; set; }
+    public RunEnding Ending { get; private set; }
+    /// The run ended before its full time, and results are measured up to the moment it ended.
+    public bool EndedEarly => Ending != RunEnding.FullTime;
 
     public static long ToMicroseconds(double seconds) => (long)Math.Round(seconds * 1e6);
     public RandomStream Stream(string source) => new(seed, replication, source);
@@ -150,6 +373,15 @@ public sealed class Simulation(int seed, int replication, ISimulationListener? l
     }
 
     internal void Add(Node node) { nodes.Add(node.Key, node); inOrder.Add(node); }
+
+    /// A batch ended or left the model: the parts it held end with it.
+    internal void EndMembers(Part batch)
+    {
+        long members = batch.MemberCount;
+        Stored -= members;
+        Consumed += members;
+        batch.Members = null;
+    }
     internal void Add(Resource resource)
     {
         resources.Add(resource);
@@ -184,7 +416,8 @@ public sealed class Simulation(int seed, int replication, ISimulationListener? l
         foreach (var element in elements) element.Start();
         Settle();
         long lastFlowTime = Now;
-        while (events.TryPeek(out var next, out var key) && key.Time <= end)
+        bool stopped = StopWhen?.Invoke() == true;
+        while (!stopped && events.TryPeek(out var next, out var key) && key.Time <= end)
         {
             events.Dequeue();
             if (next.Kind != EventKind.ShiftClock && key.Time != lastFlowTime)
@@ -212,16 +445,22 @@ public sealed class Simulation(int seed, int replication, ISimulationListener? l
             }
             else ApplyStaffingChanges();
             Settle();
+            stopped = StopWhen?.Invoke() == true;
         }
         trace?.Capture(this, lastFlowTime);
         // Safety net: every deadlock should already have been reported when it happened.
         foreach (var element in elements) element.CheckWaiting();
-        Now = end;
+        Ending = Now >= end ? RunEnding.FullTime : stopped ? RunEnding.StopCondition : events.Count == 0 ? RunEnding.NothingLeft : RunEnding.FullTime;
+        if (Ending == RunEnding.FullTime) Now = end;
         foreach (var element in elements) element.Finish();
         foreach (var resource in resources) resource.Finish();
-        foreach (var e in elements.Where(e => e is not Dispose && e.Inside != e.Entered - e.Left))
-            throw new InvalidOperationException($"{e.Key} holds {e.Inside} parts, but {e.Entered} entered and {e.Left} left.");
-        if (Created != Disposed + Inside) throw new InvalidOperationException($"Parts lost: {Created} in, {Disposed} out, {Inside} inside.");
+        Entities.Finish();
+        foreach (var e in elements.Where(e => e is not Dispose && e.Inside != e.Entered + e.Produced - e.Left - e.Consumed))
+            throw new InvalidOperationException($"{e.Key} holds {e.Inside} parts, but {e.Entered} entered, {e.Produced} were made there, {e.Left} left and {e.Consumed} ended there.");
+        if (Created != Disposed + Consumed + Stored + Inside)
+            throw new InvalidOperationException($"Parts lost: {Created} in, {Disposed} out, {Consumed} ended in batches, {Stored} in batches, {Inside} inside.");
+        if (Entities.All.WorkInProcess.Level != Inside || Entities.Types.Values.Sum(t => t.WorkInProcess.Level) != Inside)
+            throw new InvalidOperationException($"Work in process counts {Entities.All.WorkInProcess.Level} parts, by type {Entities.Types.Values.Sum(t => t.WorkInProcess.Level)}, but {Inside} are inside.");
     }
 
     private void PublishClock()
@@ -343,6 +582,10 @@ public abstract class Element : Node
     public TimeAverage Content { get; }
     public long Entered { get; private set; }
     public long Left { get; private set; }
+    /// Parts made here other than by a Create: batches, copies, and parts taken out of a batch.
+    public long Produced { get; private set; }
+    /// Parts that ended here: those put into a batch, and batches that were split.
+    public long Consumed { get; private set; }
     /// Counted from what the element really stores, so that it can be compared with Entered and Left.
     public abstract long Inside { get; }
 
@@ -411,12 +654,69 @@ public abstract class Element : Node
     }
 
     /// For elements that bring new parts into the model.
-    protected void MakePart()
+    protected Part MakePart(string entityType = "")
     {
-        var part = new Part { Id = ++Sim.Created, CreateKey = Key, CreatedAt = Sim.Now };
+        long id = ++Sim.Created;
+        var part = new Part { Id = id, SerialNumber = id, CreateKey = Key, CreatedAt = Sim.Now, EntityType = entityType };
+        Sim.Entities.Entered(part, isNew: true);
         Sim.MovementTrace?.Record(part, Sim.Now, AnimationMovementKind.Created, Key);
         Sim.Listener?.PartCreated(part, this, Sim.Now);
         Receive(part);
+        return part;
+    }
+
+    /// For elements that combine parts. The part stops being one here. Into a batch, it waits there until a
+    /// Separate takes it out again; otherwise it ends.
+    protected void Absorb(Part part, Part? into)
+    {
+        if (into == null && part.Reservations is { Count: > 0 })
+            throw new FormatException($"{Key}: part {part.Id} would end here while still holding a resource. Add a Release before it.");
+        Consumed++;
+        Content.Add(-1);
+        Sim.InLine--;
+        Sim.Entities.Left(part, disposed: false);
+        if (into == null)
+        {
+            Sim.Consumed++;
+            Sim.EndMembers(part);
+        }
+        else
+        {
+            (into.Members ??= []).Add(part);
+            Sim.Stored++;
+        }
+        Sim.MovementTrace?.Record(part, Sim.Now, AnimationMovementKind.Disposed, Key);
+    }
+
+    /// For elements that combine or copy parts: a new part here, with the values of "like". A copy keeps its
+    /// Entity.SerialNumber, as in Arena; a batch is a new entity and gets its own.
+    /// <param name="entityType">The new part's Entity.Type, if not that of "like".</param>
+    protected Part Produce(Part like, bool copy, string? entityType = null)
+    {
+        var part = like.Clone(++Sim.Created);
+        if (!copy) part.SerialNumber = part.Id;
+        if (entityType != null) part.EntityType = entityType;
+        Begin(part, isNew: true);
+        Sim.Listener?.PartCreated(part, this, Sim.Now);
+        return part;
+    }
+
+    /// For elements that split batches: a part held in a batch is one again, here.
+    protected void Restore(Part member)
+    {
+        Sim.Stored--;
+        Begin(member, isNew: false);
+    }
+
+    private void Begin(Part part, bool isNew)
+    {
+        part.At = this;
+        part.EnteredAt = Sim.Now;
+        Produced++;
+        Sim.InLine++;
+        Content.Add(1);
+        Sim.Entities.Entered(part, isNew);
+        Sim.MovementTrace?.Record(part, Sim.Now, AnimationMovementKind.Created, Key);
     }
 
     internal void Settle()

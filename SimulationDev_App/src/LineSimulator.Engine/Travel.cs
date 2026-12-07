@@ -24,6 +24,8 @@ public sealed class Travel : Element
         if (DurationMicroseconds > long.MaxValue - Sim.Now)
             throw new InvalidOperationException($"{Key}: the trip ends beyond the simulation clock range.");
         occupants.Add(part);
+        // Arena counts travel as transfer time. Waiting at the end for room counts as blocked.
+        part.Transfer += DurationMicroseconds;
         Sim.Schedule(DurationMicroseconds,this,part);
     }
 

@@ -14,6 +14,9 @@ public sealed record Field(string Key, string Label, FieldKind Kind, string Suff
     public double Min { get; init; } = 1;
     public double Max { get; init; } = 1_000_000;
     public Func<Element, bool> Shown { get; init; } = _ => true;
+    /// Not written to the file while it holds MissingValue, so that models which do not use a newer option still open
+    /// in versions of the application that predate it.
+    public bool OmitWhenDefault { get; init; }
 }
 
 public sealed record ElementType(string Key, string Name, string Group, string Description, string Icon)
@@ -33,7 +36,8 @@ public static class ElementTypes
 {
     public const string Create = "create", Process = "process", Decide = "decide", Dispose = "dispose", Resource = "resource",
         Assign = "assign", Travel = "travel", Station = "station", Buffer = "buffer", Breakdown = "breakdown", Changeover = "changeover",
-        Seize = "seize", TrySeize = "trySeize", Release = "release", ShiftClock = "shiftClock";
+        Seize = "seize", TrySeize = "trySeize", Release = "release", ShiftClock = "shiftClock", Record = "record",
+        Batch = "batch", Separate = "separate";
     public const string Same = "same", Random = "random", Always = "always", Output = "output", Scrap = "scrap", Neither = "neither";
 
     public static readonly IReadOnlyDictionary<string, double> SecondsPerUnit =
@@ -53,6 +57,15 @@ public static class ElementTypes
     private static Field ResourceUnits(Func<Element,bool>? shown = null) => new("units", "Units requested", FieldKind.Whole)
         { MissingValue = new Value(1), Shown = shown ?? (_ => true) };
     private static Field Priority() => new("priority", "Queue priority formula (lower goes first)", FieldKind.Script) { MissingValue = Value.Blank };
+    /// Arena's queue ranking. Parts waiting for one resource at several elements share its queue, in priority order.
+    private static Field Ranking() => new(ProcessActions.Ranking, "Queue order", FieldKind.Choice)
+    {
+        Options = [
+            new(ProcessActions.LowFirst, "First in, first out, or lowest priority first", "With a priority formula, the lowest value goes first. Equal values go in the order they came."),
+            new(ProcessActions.HighFirst, "Highest priority first", "Equal values go in the order they came."),
+            new(ProcessActions.LastInFirstOut, "Last in, first out", "After the priority formula, if there is one, the part that came last goes first.")],
+        MissingValue = Value.Choice(ProcessActions.LowFirst), OmitWhenDefault = true, Shown = ProcessActions.Seizes
+    };
     private static Field Distribution(string label) => new(SavedDistributions.Field, label, FieldKind.Distribution)
         { MissingValue = Value.Blank, Shown = SavedDistributions.IsActive };
 
@@ -64,36 +77,64 @@ public static class ElementTypes
             Fields = [
                 new("arrivals", "Parts arrive", FieldKind.Choice) { Options = [new(Always, "Always available"),
                     new(Random, "At random times", "Many short gaps and a few long ones (exponential)."), new("distribution","Specified distribution","Enter a constant, EXPONENTIAL(mean), UNIFORM(min,max) or TRIANGULAR(min,mode,max), in seconds."),
-                    new(SavedDistributions.Mode,"Saved distribution")] },
-                new("firstArrival","First arrival",FieldKind.Choice) { Options = [new("interval","After the first interval"),new("zero","At time zero")], Shown = e => e.Choice("arrivals") != Always },
-                Time("interval", "One part every", "min", "on average", e => e.Choice("arrivals") != Always && !SavedDistributions.IsActive(e)),
-                Distribution("Interarrival distribution")]
+                    new(SavedDistributions.Mode,"Saved distribution"),
+                    new(CreateArrivals.Formula, "Formula (seconds)", "Worked out again before each arrival, such as NORM(60, 10) or 30 + EXPO(20)."),
+                    new(CreateArrivals.Schedule, "By schedule", "At random times, with a rate per hour that changes with the time of day.")] },
+                new("firstArrival","First arrival",FieldKind.Choice) { Options = [new("interval","After the first interval"),new("zero","At time zero")],
+                    Shown = e => e.Choice("arrivals") is not (Always or CreateArrivals.Schedule) },
+                Time("interval", "One part every", "min", "on average",
+                    e => e.Choice("arrivals") is not (Always or CreateArrivals.Schedule) && !SavedDistributions.IsActive(e)),
+                Distribution("Interarrival distribution"),
+                new(CreateArrivals.ScheduleField, "Arrivals per hour, by time of day (one period per line)", FieldKind.Script)
+                    { MissingValue = Value.Blank, OmitWhenDefault = true, Shown = e => e.Choice("arrivals") == CreateArrivals.Schedule },
+                new(CreateArrivals.PerArrival, "Parts per arrival (formula; blank: 1)", FieldKind.Script)
+                    { MissingValue = Value.Blank, OmitWhenDefault = true, Shown = e => e.Choice("arrivals") != Always },
+                new(CreateArrivals.Max, "Stop after this many arrivals (formula; blank: no limit)", FieldKind.Script)
+                    { MissingValue = Value.Blank, OmitWhenDefault = true },
+                new(CreateArrivals.EntityType, "Entity type of its parts (blank: none)", FieldKind.Script)
+                    { MissingValue = Value.Blank, OmitWhenDefault = true }]
         },
         new(Process, "Process", "Flow", "Work done by a shared resource. Parts wait in a queue until it is free. The resource stays with a finished part that cannot move on.",
             "M10 3a7 7 0 1 0 .01 0M10 6v4l3 2")
         {
             Exits = [""],
             Fields = [
-                new("resourceMode", "Resource selection", FieldKind.Choice) { Options = [new("single","One resource"),new("cyclic","Cyclic ordered set")] },
-                new("resource", "Done by", FieldKind.Reference) { ReferenceTo = Resource, Shown = e => !e.Cyclic },
+                new(ProcessActions.Field, "Action", FieldKind.Choice) { Options = [
+                    new(ProcessActions.SeizeDelayRelease, "Take a resource, work, give it back"),
+                    new(ProcessActions.SeizeDelay, "Take a resource and work; a Release gives it back", "The part keeps the resource when it leaves, until it reaches a Release."),
+                    new(ProcessActions.DelayRelease, "Work, then give back a resource the part holds", "For a resource taken earlier by a Seize, or by a Process that keeps it."),
+                    new(ProcessActions.Delay, "Work only, without a resource", "Every part works at once, for its own time.")],
+                    MissingValue = Value.Choice(ProcessActions.SeizeDelayRelease), OmitWhenDefault = true },
+                new("resourceMode", "Resource selection", FieldKind.Choice) { Options = [new("single","One resource"),new("cyclic","A set of resources")],
+                    Shown = e => ProcessActions.Of(e) == ProcessActions.SeizeDelayRelease },
+                new(ProcessActions.SetRule, "Which member of the set", FieldKind.Choice) { Options = [
+                    new(ProcessActions.Cyclic, "Each in turn", "The next member after the one used last, in the order listed."),
+                    new(ProcessActions.Preferred, "The first free one in the list"),
+                    new(ProcessActions.Random, "Any free one, at random")],
+                    MissingValue = Value.Choice(ProcessActions.Cyclic), OmitWhenDefault = true, Shown = e => e.Cyclic },
+                new("resource", "Done by", FieldKind.Reference) { ReferenceTo = Resource, Shown = e => !e.Cyclic && ProcessActions.UsesResource(e) },
                 new("resourceMembers","Ordered Resource IDs (one per line)",FieldKind.Script) { Shown = e => e.Cyclic },
-                ResourceUnits(e => !e.Cyclic),
-                new("additionalResources", "Additional resources (one ID or ID:units per line)", FieldKind.Script) { MissingValue = Value.Blank },
-                Priority(),
+                ResourceUnits(e => !e.Cyclic && ProcessActions.UsesResource(e)),
+                new("additionalResources", "Additional resources (one ID or ID:units per line)", FieldKind.Script)
+                    { MissingValue = Value.Blank, Shown = ProcessActions.UsesResource },
+                Priority() with { Shown = ProcessActions.Seizes },
+                Ranking(),
                 new("preemption", "When this request is blocked", FieldKind.Choice)
                     { Options = [new("wait", "Wait for all needed resources"), new("interrupt", "Can interrupt lower-priority work")],
-                        MissingValue = Value.Choice("wait") },
+                        MissingValue = Value.Choice("wait"), Shown = ProcessActions.Seizes },
                 new("interruptible", "Can its work be interrupted?", FieldKind.Choice)
-                    { Options = [new("no","No"),new("yes","Yes, resume remaining work")], MissingValue = Value.Choice("no") },
-                new("startTimeAttribute", "Record first service start in attribute (seconds)", FieldKind.Script) { MissingValue = Value.Blank },
+                    { Options = [new("no","No"),new("yes","Yes, resume remaining work")], MissingValue = Value.Choice("no"), Shown = ProcessActions.Seizes },
+                new("startTimeAttribute", "Record first service start in attribute (seconds)", FieldKind.Script)
+                    { MissingValue = Value.Blank, Shown = ProcessActions.Seizes },
                 Time("work", "Work takes", "min", "per part", e => !SavedDistributions.IsActive(e)),
                 Varying("workVaries", "That time is", "The same for every part"),
-                Distribution("Service distribution")]
+                Distribution("Service distribution"),
+                TimeAllocations.Definition()]
         },
         new(Seize, "Seize", "Flow", "Reserves units of a resource until this part reaches its Release block.",
             "M3 10h6m4 0h4M7 6l4 4-4 4M12 6h4v8h-4")
         {
-            Exits = [""], Fields = [ResourceChoice("Reserve"), ResourceUnits(), Priority()]
+            Exits = [""], Fields = [ResourceChoice("Reserve"), ResourceUnits(), Priority(), Ranking()]
         },
         new(TrySeize, "Try Seize", "Flow", "If the resource is free, reserves it and takes Yes. If it is busy, takes No immediately.",
             "M3 10h6l7-5M8 10l7 5M12 4.5l3.5.3-.8 3.4M12 15.5l3.5-.3-.8-3.4")
@@ -105,14 +146,20 @@ public static class ElementTypes
         {
             Exits = [""], Fields = [ResourceChoice("Return"), ResourceUnits()]
         },
-        new(Decide, "Decide", "Flow", "Sends each part one of two ways. If that way is full, the part waits. It does not switch.",
+        new(Decide, "Decide", "Flow", "Sends each part one of two or more ways. If that way is full, the part waits. It does not switch.",
             "M2 10h6l7-5M8 10l7 5M12 4.5l3.5.3-.8 3.4M12 15.5l3.5-.3-.8-3.4")
         {
             Exits = ["Yes", "No"],
             Fields = [
                 new("decideMode", "Branch by", FieldKind.Choice) { Options = [new("percent", "Percent"), new("formula", "Condition"),
-                    new("shift", "Current shift"), new("hour", "Clock hour range")],
+                    new("shift", "Current shift"), new("hour", "Clock hour range"),
+                    new(DecideBranches.Chance, "Percent, N ways", "One percent per branch. The parts left over take Else."),
+                    new(DecideBranches.Condition, "Conditions, N ways", "Checked in order. The first that is true wins; if none is, Else.")],
                     MissingValue = Value.Choice("percent") },
+                new("chances", "Percent for each branch (one per line)", FieldKind.Script)
+                    { Shown = e => e.Choice("decideMode") == DecideBranches.Chance, MissingValue = Value.Blank, OmitWhenDefault = true },
+                new("conditions", "Condition for each branch, checked in order (one per line)", FieldKind.Script)
+                    { Shown = e => e.Choice("decideMode") == DecideBranches.Condition, MissingValue = Value.Blank, OmitWhenDefault = true },
                 new("yes", "Parts that go to Yes", FieldKind.Percent, "%") { Min = 0, Max = 100,
                     Shown = e => e.Choice("decideMode") is "" or "percent", MissingValue = Value.Blank },
                 new("condition", "Yes if nonzero", FieldKind.Script) { Shown = e => e.Choice("decideMode") == "formula", MissingValue = Value.Blank },
@@ -129,6 +176,48 @@ public static class ElementTypes
         new(Assign, "Assign", "Flow", "Set values in order when a part moves on. Formula times are in seconds.", "M3 7h14M3 12h14")
         {
             Exits = [""], Fields = [new("lines", "Assignments (one per line)", FieldKind.Script)]
+        },
+        new(Record, "Record", "Flow", "Counts parts, or collects a statistic, as each part passes. Takes no time. The statistics are cleared when the warm-up ends.",
+            "M5 3h10v14H5zM8 7h4M8 10h4M8 13h2")
+        {
+            Exits = [""],
+            Fields = [
+                new("recordType", "Record", FieldKind.Choice) { Options = [
+                    new(RecordBlock.Count, "Count", "Adds the value to a counter."),
+                    new(RecordBlock.Interval, "Time interval", "Time since the time a value holds, such as Entity.CreateTime."),
+                    new(RecordBlock.Between, "Time between", "Time since the previous part passed here."),
+                    new(RecordBlock.Expression, "Expression", "The value of a formula.")] },
+                new("statistic", "Counter or tally name (blank: this element's name)", FieldKind.Script) { MissingValue = Value.Blank },
+                new("value", "Add (formula; blank: 1)", FieldKind.Script) { MissingValue = Value.Blank, Shown = e => e.Choice("recordType") == RecordBlock.Count },
+                new("expression", "Formula to record", FieldKind.Script) { MissingValue = Value.Blank, Shown = e => e.Choice("recordType") == RecordBlock.Expression },
+                new("since", "Start time, in seconds (such as Entity.CreateTime)", FieldKind.Script)
+                    { MissingValue = Value.Blank, Shown = e => e.Choice("recordType") == RecordBlock.Interval }]
+        },
+        new(Batch, "Batch", "Flow", "Collects parts until a batch is complete, then sends them on as one part. A Separate can split a temporary batch again.",
+            "M3 3.5h4v4H3zM3 12.5h4v4H3zM7 5.5l4 4.5-4 4.5M11 7h6v6h-6z")
+        {
+            Exits = [""],
+            Fields = [
+                new("batchType", "Batch type", FieldKind.Choice) { Options = [new("temporary", "Temporary", "A Separate can take the parts out again."),
+                    new("permanent", "Permanent", "The parts become one for good.")] },
+                new("batchSize", "Parts per batch", FieldKind.Whole, "parts"),
+                new("batchRule", "Which parts go together", FieldKind.Choice) { Options = [new("any", "Any, in the order they arrive"),
+                    new("attribute", "Only parts with the same value of")] },
+                new("batchBy", "Value that must match (such as Entity.Type)", FieldKind.Script) { MissingValue = Value.Blank, Shown = e => e.Choice("batchRule") == "attribute" },
+                new("saveCriterion", "The batch takes the attribute values of", FieldKind.Choice) { Options = [new("first", "The first part"),
+                    new("last", "The last part"), new("sum", "All parts, added up"), new("product", "All parts, multiplied")] },
+                new("batchEntityType", "Entity type of the batch (blank: unchanged)", FieldKind.Script) { MissingValue = Value.Blank }]
+        },
+        new(Separate, "Separate", "Flow", "Splits a temporary batch into its parts again, or sends copies of each part on.",
+            "M3 7h6v6H3zM9 10l4-4.5M9 10l4 4.5M13 2.5h4v4h-4zM13 13.5h4v4h-4z")
+        {
+            Exits = ["Original", "Duplicate"],
+            Fields = [
+                new("separateType", "Separate by", FieldKind.Choice) { Options = [new("duplicate", "Copying each part", "The part leaves by Original, its copies by Duplicate."),
+                    new("split", "Splitting a temporary batch", "Its parts come out again and leave together.")] },
+                new("copies", "Copies of each part (formula; blank: 1)", FieldKind.Script) { MissingValue = Value.Blank, Shown = e => e.Choice("separateType") == "duplicate" },
+                new("memberValues", "The parts' attribute values", FieldKind.Choice) { Options = [new("retain", "Keep their own"),
+                    new("take", "Take those of the batch")], Shown = e => e.Choice("separateType") == "split" }]
         },
         CollectionBlock.Type,
         new(Dispose, "Dispose", "Flow", "Where parts leave the model.", "M17 4v12M3 10h10M9 6l4 4-4 4")
@@ -151,6 +240,7 @@ public static class ElementTypes
                 Time("cycle", "Cycle time", "s", "per part", e => !SavedDistributions.IsActive(e)),
                 Varying("cycleVaries", "That time is", "The same for every part"),
                 Distribution("Cycle time distribution"),
+                TimeAllocations.Definition(),
                 Time("breakdownEvery", "Breaks down every", "min", "of running, average", e => e.Breakdowns),
                 Time("repair", "Repair takes", "min", "on average", e => e.Breakdowns),
                 new("changeoverEvery", "Changeover every", FieldKind.Whole, "parts") { Shown = e => e.Changeovers },
@@ -180,10 +270,16 @@ public static class ElementTypes
         new("hours", "Simulated time, each repeat", FieldKind.Number, "h of production") { Min = 0.001, Max = 100_000 },
         new("warmup", "Warm-up, not counted", FieldKind.Number, "h") { Min = 0, Max = 100_000 },
         new("repeats", "Repeats", FieldKind.Whole, "runs") { Min = 1, Max = 1000 },
+        new(StopWhen, "Stop each repeat early when", FieldKind.Script) { MissingValue = Value.Blank },
     ];
+    /// Run setting: Arena's terminating condition, a formula asked after every event. Blank runs the full time.
+    public const string StopWhen = "stopWhen";
 
     private static readonly Dictionary<string, ElementType> byKey = All.ToDictionary(t => t.Key);
     public static ElementType Get(string key) => byKey[key];
+    /// The exits an element has now. Most types have fixed exits; an N-way Decide has one per branch, then Else.
+    public static string[] ExitsOf(Element e) => DecideBranches.IsNWay(e) ? DecideBranches.Labels(e)
+        : e.Type == Separate && e.Choice("separateType") == "split" ? [""] : Get(e.Type).Exits;
     /// True for elements that stand on the canvas by themselves.
     public static bool Exists(string key) => byKey.TryGetValue(key, out var t) && !t.IsAttachment;
 }

@@ -9,9 +9,46 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
 {
     private sealed record Definition(bool Variable, bool Text, object? Initial);
     private readonly Dictionary<string, Definition> names = Declarations(doc);
+    /// A plain name is read directly. Anything else, including Arena's dotted comparisons such as Count.EQ.3, is a formula.
     public Func<Part, object?> Reader(string expression) =>
-        expression.All(c => char.IsLetterOrDigit(c) || c == '_' || c == '.') ? Resolve(expression).Read :
-            new Formula<Part>(expression, Resolve, null, Utilization).Parse().Read;
+        expression is [var first, ..] && (char.IsLetter(first) || first == '_') && expression.All(c => char.IsLetterOrDigit(c) || c == '_' || c == '.')
+            && !DottedOperator.IsMatch(expression) ? Resolve(expression).Read :
+            Parse(expression, null).Read;
+    private static readonly Regex DottedOperator = new(@"\.(?:EQ|NE|LT|GT|LE|GE|AND|OR)\.", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private Expr Parse(string source, Func<double>? draw) => new Formula<Part>(source, Resolve, draw, Utilization, Reference).Parse();
+
+    /// NQ, NR and MR read an element; NC, TAVG and TNUM read a statistic named by a Record element.
+    private Expr Reference(string function, string target)
+    {
+        string name = Regex.Replace(target.Trim(), @"\.Queue$", "", RegexOptions.IgnoreCase);
+        if (function is "NC" or "TAVG" or "TNUM")
+        {
+            bool counter = function == "NC";
+            if (!RecordBlock.Statistics(doc).Any(s => s.IsCounter == counter && s.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
+                throw new FormatException($"{function}({target}): no Record element collects a {(counter ? "counter" : "tally")} named '{name}'.");
+            return function switch
+            {
+                "NC" => new(false, _ => sim.Statistics.CounterValue(name)),
+                "TNUM" => new(false, _ => (double)(sim.Statistics.Tally(name)?.Count ?? 0)),
+                _ => new(false, _ => sim.Statistics.Tally(name)?.Mean ?? 0d)
+            };
+        }
+        var element = doc.Find(name) ?? doc.Elements.FirstOrDefault(e => e.Name.Trim().Equals(name, StringComparison.OrdinalIgnoreCase))
+            ?? throw new FormatException($"{function}({target}): there is no element named '{name}'.");
+        Node Node() => sim[structure.KeyOf(element.Id)];
+        Resource? pool = null;
+        Resource Pool() => pool ??= sim.Resources.First(r => r.Key == structure.KeyOf(element.Id));
+        switch (function)
+        {
+            case "NQ" when element.Type is ElementTypes.Process or ElementTypes.Seize or ElementTypes.Buffer or ElementTypes.Batch:
+                return new(false, _ => (double)(Node() switch { Process p => p.Queued, Seize s => s.Queued, Batch b => b.Waiting,
+                    PartBuffer b => b.Inside, _ => 0 }));
+            case "NQ": throw new FormatException($"NQ({target}): '{element.DisplayName}' has no queue. Use a Process, Seize, Buffer or Batch.");
+            case "NR" or "MR" when element.Type == ElementTypes.Resource:
+                return function == "NR" ? new(false, _ => (double)Pool().Busy) : new(false, _ => (double)Pool().StaffedCapacity);
+            default: throw new FormatException($"{function}({target}): '{element.DisplayName}' is not a Resource.");
+        }
+    }
 
     private Expr Utilization(string name, Expr? hour)
     {
@@ -36,8 +73,12 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
         return value.Text ? throw new FormatException($"'{name}' must be a numeric time in seconds.") : value.Read;
     }
     private static readonly Regex Declaration = new("""^(attribute|variable)\s+([a-z_][a-z0-9_]*)\s+(number|text)(?:\s*=\s*(.*))?$""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-    private static readonly string[] Builtins = ["TimeNow","PartNumber","LineEntry","ElapsedInLine","WaitingTime","WorkingTime","BlockedTime","Repeat","PartsInLine"];
-    public static IEnumerable<string> Names(ModelDoc doc) => Declarations(doc).Keys.Concat(Builtins)
+    private static readonly string[] Builtins = ["TimeNow","PartNumber","LineEntry","ElapsedInLine","WaitingTime","WorkingTime","BlockedTime","Repeat","PartsInLine",
+        "TNOW","NREP","MREP","TFIN"];
+    /// Arena's entity attributes. Entity.Type is text and can be assigned.
+    private static readonly string[] EntityNames = ["Entity.SerialNumber","Entity.CreateTime","Entity.WaitTime","Entity.Type"];
+    public static IEnumerable<string> Names(ModelDoc doc) => Declarations(doc).Keys.Concat(Builtins).Concat(EntityNames)
+        .Concat(RecordBlock.Statistics(doc).Select(s => (s.IsCounter ? "NC(" : "TAVG(") + s.Name + ")").Distinct())
         .Concat(ShiftSet.Active(doc) != null ? ["Clock.Hour", "Clock.Shift"] : Array.Empty<string>())
         .Concat(doc.Elements.SelectMany(e =>
         {
@@ -95,12 +136,16 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
         }
         Func<Part,double>? read = name.ToUpperInvariant() switch
         {
-            "TIMENOW" => _ => sim.Seconds, "PARTNUMBER" => p => p.Id, "LINEENTRY" => p => p.LineEntry/1e6,
-            "ELAPSEDINLINE" => p => (sim.Now-p.LineEntry)/1e6, "WAITINGTIME" => p => p.Waiting/1e6,
+            "TIMENOW" or "TNOW" => _ => sim.Seconds, "PARTNUMBER" => p => p.Id, "ENTITY.SERIALNUMBER" => p => p.SerialNumber, "LINEENTRY" => p => p.LineEntry/1e6,
+            "ELAPSEDINLINE" => p => (sim.Now-p.LineEntry)/1e6, "WAITINGTIME" or "ENTITY.WAITTIME" => p => p.Waiting/1e6,
             "WORKINGTIME" => p => p.Working/1e6, "BLOCKEDTIME" => p => p.BlockedTime/1e6,
-            "REPEAT" => _ => sim.Repeat, "PARTSINLINE" => _ => sim.InLine, _ => null
+            "REPEAT" or "NREP" => _ => sim.Repeat, "PARTSINLINE" => _ => sim.InLine,
+            "ENTITY.CREATETIME" => p => p.CreatedAt/1e6,
+            "MREP" => _ => doc.Setting("repeats"),
+            "TFIN" => _ => (doc.Setting("warmup") + doc.Setting("hours")) * 3600, _ => null
         };
         if (read != null) return new(false, p => read(p));
+        if (name.Equals("Entity.Type", StringComparison.OrdinalIgnoreCase)) return new(true, p => p.EntityType);
         var path = name.Split('.');
         if (path.Length == 2 && (doc.Find(path[0]) ?? doc.Elements.FirstOrDefault(e => e.Name.Equals(path[0],StringComparison.OrdinalIgnoreCase))) is {} element)
         {
@@ -109,7 +154,7 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
                 return new(true,_ => ((Station)Node()).State.ToString());
             if (path[1].Equals("Count",StringComparison.OrdinalIgnoreCase) && element.Type is "buffer" or "process" or "seize")
                 return new(false,_ => (double)(Node() switch { Process process => process.Queued, Seize seize => seize.Queued,
-                    PartBuffer buffer => buffer.Inside, _ => throw new FormatException($"'{name}' does not have a part count.") }));
+                    PartBuffer buffer => buffer.Inside, Delay => 0, _ => throw new FormatException($"'{name}' does not have a part count.") }));
             if (element.Type == ElementTypes.Resource)
             {
                 Resource? pool = null;
@@ -135,8 +180,19 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
                 int equals = raw.IndexOf('=');
                 if (equals < 1) throw new FormatException("Expected name = formula.");
                 string target = raw[..equals].Trim().ToUpperInvariant();
+                if (target == "ENTITY.TYPE")
+                {
+                    // Arena's Assign of type Entity Type.
+                    var type = Parse(raw[(equals+1)..], rng.NextUnit);
+                    if (!type.Text) throw new FormatException("Entity.Type takes text, such as \"Rework\".");
+                    actions.Add(p => {
+                        try { p.EntityType = type.String(p); }
+                        catch (FormatException ex) { throw new FormatException($"{detail}: {ex.Message}"); }
+                    });
+                    continue;
+                }
                 if (!names.TryGetValue(target,out var d)) throw new FormatException($"Unknown target '{target}'.");
-                var expression = new Formula<Part>(raw[(equals+1)..],Resolve,rng.NextUnit,Utilization).Parse();
+                var expression = Parse(raw[(equals+1)..],rng.NextUnit);
                 if (d.Text != expression.Text) throw new FormatException("Target and value types differ.");
                 actions.Add(p => {
                     try
@@ -156,7 +212,7 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
     public Func<Part,long> Duration(Element element,string key,string field,double factor)
     {
         var rng = sim.Stream(key+"/formula");
-        var expression = new Formula<Part>(element[field].Show(CultureInfo.InvariantCulture),Resolve,rng.NextUnit,Utilization).Parse();
+        var expression = Parse(element[field].Show(CultureInfo.InvariantCulture),rng.NextUnit);
         if (expression.Text) throw new FormatException($"{element.DisplayName}: work time must be numeric (seconds).");
         return p => {
             try
@@ -169,13 +225,16 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
         };
     }
 
-    public Func<Part, double> Numeric(Element element, string key, string field)
+    public Func<Part, double> Numeric(Element element, string key, string field) =>
+        Numeric($"{element.DisplayName}, {field}", element[field].Show(CultureInfo.InvariantCulture), key + "/" + field);
+
+    /// A numeric formula with its own random stream. Detail names it in error messages.
+    public Func<Part, double> Numeric(string detail, string formula, string stream)
     {
-        string detail = $"{element.DisplayName}, {field}";
         try
         {
-            var rng = sim.Stream(key + "/" + field);
-            var expression = new Formula<Part>(element[field].Show(CultureInfo.InvariantCulture), Resolve, rng.NextUnit,Utilization).Parse();
+            var rng = sim.Stream(stream);
+            var expression = Parse(formula, rng.NextUnit);
             if (expression.Text) throw new FormatException("Expected a numeric formula.");
             return part =>
             {
@@ -184,6 +243,117 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
             };
         }
         catch (FormatException ex) { throw new FormatException($"{detail}: {ex.Message}"); }
+    }
+
+    /// Arena's Record: what happens as a part passes. The statistics are cleared when the warm-up ends.
+    public Action<Part> Record(Element element, string key)
+    {
+        string name = RecordBlock.NameOf(element);
+        var statistics = sim.Statistics;
+        switch (element.Choice("recordType"))
+        {
+            case RecordBlock.Count:
+            {
+                var value = element["value"].IsBlank ? null : Numeric(element, key, "value");
+                statistics.DefineCounter(name);
+                return part => statistics.Count(name, value?.Invoke(part) ?? 1);
+            }
+            case RecordBlock.Expression or RecordBlock.Interval:
+            {
+                bool interval = element.Choice("recordType") == RecordBlock.Interval;
+                var value = Numeric(element, key, interval ? "since" : "expression");
+                statistics.DefineTally(name);
+                return part => statistics.Observe(name, interval ? sim.Seconds - value(part) : value(part));
+            }
+            default:
+            {
+                statistics.DefineTally(name);
+                double? last = null;
+                return _ =>
+                {
+                    if (last is double previous) statistics.Observe(name, sim.Seconds - previous);
+                    last = sim.Seconds;
+                };
+            }
+        }
+    }
+
+    /// Arena's "# of Duplicates", worked out for each part. A fraction is cut off, as in Arena.
+    public Func<Part, int> Copies(Element element, string key)
+    {
+        if (element["copies"].IsBlank) return _ => 1;
+        var copies = Numeric(element, key, "copies");
+        return part =>
+        {
+            double n = Math.Truncate(copies(part));
+            return n is >= 0 and <= 1_000_000 ? (int)n
+                : throw new FormatException($"{element.DisplayName}: the number of copies must be from 0 to 1,000,000, not {n}.");
+        };
+    }
+
+    /// Arena's Create by expression: the time to the next arrival, in seconds, worked out again before each arrival.
+    public Func<long> ArrivalGap(Element create, string key, double factor)
+    {
+        var interval = create["interval"];
+        if (interval.Unit is not ("s" or "")) throw new FormatException("Enter the time between arrivals as a formula in seconds.");
+        var gap = Numeric($"{create.DisplayName}, time between arrivals", interval.Show(CultureInfo.InvariantCulture), key);
+        var none = new Part();
+        int zeros = 0;
+        return () =>
+        {
+            double seconds = gap(none) * factor;
+            if (!(seconds >= 0)) throw new FormatException($"{create.DisplayName}: the time between arrivals came out as {seconds} s. It must be 0 s or more.");
+            if (seconds >= (long.MaxValue - sim.Now) / 1e6) throw new FormatException($"{create.DisplayName}: the time between arrivals, {seconds} s, is beyond the simulation clock.");
+            long delay = Simulation.ToMicroseconds(seconds);
+            // Parts would otherwise keep arriving without time passing.
+            if (delay > 0) zeros = 0;
+            else if (++zeros == ZeroGapsInARow)
+                throw new FormatException($"{create.DisplayName}: the time between arrivals came out as 0 s {ZeroGapsInARow:N0} times in a row, so time would never pass.");
+            return delay;
+        };
+    }
+    private const int ZeroGapsInARow = 10_000;
+
+    /// Arena's "Entities per Arrival", worked out at each arrival. A fraction is cut off. Null for one part each time.
+    public Func<int>? PerArrival(Element create, string key)
+    {
+        if (create[CreateArrivals.PerArrival].IsBlank) return null;
+        var count = Numeric($"{create.DisplayName}, parts per arrival", create[CreateArrivals.PerArrival].Show(CultureInfo.InvariantCulture),
+            key + "/" + CreateArrivals.PerArrival);
+        var none = new Part();
+        return () =>
+        {
+            double n = Math.Truncate(count(none));
+            return n is >= 0 and <= 1_000_000 ? (int)n
+                : throw new FormatException($"{create.DisplayName}: the number of parts per arrival must be from 0 to 1,000,000, not {n}.");
+        };
+    }
+
+    /// Arena's "Max Arrivals", worked out before each arrival, so that a variable can end the arrivals. A fraction is cut
+    /// off. Null for no limit.
+    public Func<long>? MaxArrivals(Element create, string key)
+    {
+        if (CreateArrivals.Unlimited(create)) return null;
+        var most = Numeric($"{create.DisplayName}, most arrivals", create[CreateArrivals.Max].Show(CultureInfo.InvariantCulture),
+            key + "/" + CreateArrivals.Max);
+        var none = new Part();
+        return () =>
+        {
+            double n = Math.Truncate(most(none));
+            return n >= long.MaxValue ? long.MaxValue : n >= 0 ? (long)n
+                : throw new FormatException($"{create.DisplayName}: the most arrivals must be 0 or more, not {n}.");
+        };
+    }
+
+    /// Arena's terminating condition: asked after every event, and a value other than 0 ends the repeat there. Null when
+    /// the run setting is blank.
+    public Func<bool>? StopWhen()
+    {
+        var condition = doc.Settings.GetValueOrDefault(ElementTypes.StopWhen, Value.Blank);
+        if (condition.IsBlank) return null;
+        var value = Numeric("Run settings, stop condition", condition.Show(CultureInfo.InvariantCulture), "stop");
+        var none = new Part();
+        return () => value(none) != 0;
     }
 
     public Action<Part>? ServiceStart(Element element)

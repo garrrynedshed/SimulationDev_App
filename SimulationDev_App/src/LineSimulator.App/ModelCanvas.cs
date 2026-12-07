@@ -85,7 +85,9 @@ public sealed class ModelCanvas : FrameworkElement
     public static Point PortOf(Element e, int exit)
     {
         var box = BoxOf(e);
-        return new(box.Right, box.Top + box.Height * (e.Kind.Exits.Length < 2 ? .5 : exit == 0 ? .4 : .775));
+        int exits = e.To.Length;
+        // One or two exits keep their familiar places. More, as on an N-way Decide, are spread evenly.
+        return new(box.Right, box.Top + box.Height * (exits < 2 ? .5 : exits == 2 ? exit == 0 ? .4 : .775 : (exit + 1.0) / (exits + 1)));
     }
     private static Rect Handle(Element e)
     {
@@ -374,15 +376,32 @@ public sealed class ModelCanvas : FrameworkElement
         string Show(string key, string after) => e[key].Number is { } n ? $"{Value.ShowNumber(n, CultureInfo.CurrentCulture)} {after}" : "";
         return e.Type switch
         {
-            ElementTypes.Create => e.Choice("arrivals") == ElementTypes.Always ? "Unlimited" : Show("interval", e["interval"].Unit),
-            ElementTypes.Process => Show("work", e["work"].Unit + " per part"),
+            ElementTypes.Create => e.Choice("arrivals") switch
+            {
+                ElementTypes.Always => CreateArrivals.Unlimited(e) ? "Unlimited" : $"{e.Choice(CreateArrivals.Max).Trim()} parts",
+                CreateArrivals.Schedule => "By schedule",
+                CreateArrivals.Formula => e["interval"].Show(CultureInfo.CurrentCulture) is { Length: > 0 and <= 16 } formula ? formula : "Formula",
+                _ => Show("interval", e["interval"].Unit)
+            },
+            ElementTypes.Process => Show("work", e["work"].Unit + ProcessActions.Of(e) switch
+            {
+                ProcessActions.Delay => ", no resource",
+                ProcessActions.SeizeDelay => ", keeps resource",
+                ProcessActions.DelayRelease => ", gives back",
+                _ => " per part"
+            }),
             ElementTypes.Decide when e.Choice("decideMode") == "formula" => "Condition",
+            ElementTypes.Decide when e.Choice("decideMode") == "ncondition" => $"{e.To.Length - 1} conditions",
+            ElementTypes.Decide when e.Choice("decideMode") == "nchance" => $"{e.To.Length} ways",
             ElementTypes.Decide => Show("yes", "% Yes").Replace(" %", "%"),
             ElementTypes.Seize or ElementTypes.TrySeize or ElementTypes.Release => Show("units", "units"),
             ElementTypes.Dispose => e.Choice("countAs") switch { ElementTypes.Output => "Output", ElementTypes.Scrap => "Scrap", _ => "Not counted" },
             ElementTypes.Resource when !e["staffingSchedule"].IsBlank => "Daily shifts",
             ElementTypes.Resource => Show("count", "shared"),
             ElementTypes.Station => Show("cycle", e["cycle"].Unit + " per part"),
+            ElementTypes.Batch => Show("batchSize", e.Choice("batchType") == "permanent" ? "per batch, permanent" : "per batch"),
+            ElementTypes.Separate => e.Choice("separateType") == "split" ? "Split batches" : e["copies"].IsBlank ? "1 copy" : "Copies",
+            ElementTypes.Record => e.Choice("recordType") switch { "count" => "Count", "interval" => "Time interval", "between" => "Time between", _ => "Expression" },
             _ => Show("holds", "parts")
         };
     }
@@ -425,7 +444,8 @@ public sealed class ModelCanvas : FrameworkElement
         {
             var p = PortOf(e, i);
             d.DrawEllipse(e.To[i] != null ? Ui.Wire : Ui.White, WirePen, p, 5, 5);
-            if (e.Kind.Exits[i] != "") d.DrawText(Text(e.Kind.Exits[i], 12, Ui.Ink, Ui.Text), new(p.X + 8, i == 0 ? p.Y - 20 : p.Y + 4));
+            string label = e.ExitLabels.ElementAtOrDefault(i) ?? "";
+            if (label != "") d.DrawText(Text(label, 12, Ui.Ink, Ui.Text), new(p.X + 8, e.To.Length > 2 ? p.Y - 8 : i == 0 ? p.Y - 20 : p.Y + 4));
         }
 
         string? flag = stuck ? "! Stuck" : unfinished ? "! To finish" : limiting ? words!.Result.IsClear ? "Limits output" : "May limit output" : null;

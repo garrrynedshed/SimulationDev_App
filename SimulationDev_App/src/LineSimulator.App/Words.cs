@@ -130,11 +130,59 @@ public sealed class Words
             MeasureKind.ResourceSeizures => ($"{name}: seizures per repeat", m.Value.Mean.ToString("0.###", Culture), Both(Show)),
             MeasureKind.ResourceInUse => ($"{name}: mean use (% of peak capacity)", Percent(m.Value.Mean), Both(Percent)),
             MeasureKind.ScheduledCapacity => ($"{name}: staffed units on average", Show(m.Value.Mean), Both(Show)),
+            MeasureKind.PartsWaiting => ($"{name}: parts waiting in its queue, at any moment", Show(m.Value.Mean), Both(Show)),
+            MeasureKind.ResourceBusy => ($"{name}: units busy, at any moment", Show(m.Value.Mean), Both(Show)),
             _ => ($"{name}: wait before work starts, min", Show(m.Value.Mean / 60), Both(x => Show(x / 60)))
         };
     }
 
-    public string HowSure => !Result.Output.HasInterval ? "One repeat. A confidence interval requires at least two independent repeats." : $"The model was simulated {doc.Setting("repeats").ToString(Culture)} times, {doc.Setting("hours").ToString(Culture)} h of production each, after a "
+    // Arena's entity statistics, in two tables as Arena reports them: how many, and where the time went.
+    public static readonly string[] EntityCountHeaders = ["Parts", "In\nper repeat", "Out\nper repeat", "In the model\nat any moment",
+        "Time in the model\nmin", "Shortest\nmin", "Longest\nmin"];
+    public static readonly string[] EntityTimeHeaders = ["Parts", "Value added\nmin", "Non-value added\nmin", "Waiting\nmin", "Transfer\nmin",
+        "Blocked\nmin", "Other\nmin", "Total\nmin"];
+    public const string EntityDefinition = "After the warm-up, by entity type. Time in the model runs from when a part was made to when it left at a Dispose. "
+        + "Work counts as value added unless its Process or Station allocates it otherwise; travel counts as transfer; waiting is for a resource or in a buffer; "
+        + "blocked is finished, with no room ahead; other is the rest. A part counts under the entity type it has at that moment. "
+        + "Figures are averages over the repeats, with the half width of their 95% confidence interval after ±.";
+    private static string EntityName(EntityStatistic e) => e.Type == null ? "All parts" : e.Type == "" ? "No entity type" : e.Type;
+    private static string Amount(double? value, int places = 2) => value is double v ? Rounded(v, Math.Abs(v) >= 100 ? 1 : places) : "-";
+    /// The average, and with several repeats the half width of its confidence interval, as Arena reports them.
+    private static string Amount(Estimate? e, double scale = 1, int places = 2) => e is not { } x ? "-"
+        : x.HasInterval ? $"{Amount(x.Mean / scale, places)} ± {Amount((x.High - x.Low) / 2 / scale, places)}" : Amount(x.Mean / scale, places);
+
+    public static string[] DescribeCounts(EntityStatistic e) => [EntityName(e), Amount(e.In, places: 1), Amount(e.Out, places: 1), Amount(e.WorkInProcess),
+        Amount(e.TotalSeconds, 60), Amount(e.MinimumSeconds / 60), Amount(e.MaximumSeconds / 60)];
+
+    public static string[] DescribeTimes(EntityStatistic e) => [EntityName(e), Amount(e.ValueAddedSeconds, 60), Amount(e.NonValueAddedSeconds, 60),
+        Amount(e.WaitingSeconds, 60), Amount(e.TransferSeconds, 60), Amount(e.BlockedSeconds, 60), Amount(e.OtherSeconds, 60), Amount(e.TotalSeconds, 60)];
+
+    public string[] Describe(RecordedStatistic s)
+    {
+        string Show(double? x) => x is double v ? (Math.Round(v, Math.Abs(v) >= 100 ? 1 : 3) + 0.0).ToString(Math.Abs(v) >= 100 ? "0.#" : "0.###", Culture) : "-";
+        string range = s.Value is not { } e ? "nothing recorded" : !e.HasInterval ? "unavailable (one repeat)" : $"{Show(e.Low)} to {Show(e.High)}";
+        return [s.Name + (s.IsCounter ? " (counter)" : " (tally)"), Show(s.Value?.Mean), range, Show(s.Minimum), Show(s.Maximum),
+            s.IsCounter ? "" : s.Observations.ToString("N0", Culture)];
+    }
+
+    public string HowSure => (!Result.Output.HasInterval ? "One repeat. A confidence interval requires at least two independent repeats." : $"The model was simulated {doc.Setting("repeats").ToString(Culture)} times, {(Result.EndedEarly > 0 ? "up to " : "")}{doc.Setting("hours").ToString(Culture)} h of production each, after a "
         + $"{doc.Setting("warmup").ToString(Culture)} h warm-up. \"Likely\" ranges are 95% confidence ranges for the average. A single run can differ more: these runs gave between "
-        + $"{Figure(Result.LowestRun)} and {Figure(Result.HighestRun)} good parts/h. An element is named as the limit only when it beats every other with 99% confidence.";
+        + $"{Figure(Result.LowestRun)} and {Figure(Result.HighestRun)} good parts/h. An element is named as the limit only when it beats every other with 99% confidence.")
+        + (EarlyEnds is { Length: > 0 } early ? " " + early : "");
+
+    /// Repeats that ended before their full time, as Arena ends a replication by its terminating condition or when
+    /// nothing is left to happen. Empty if every repeat ran its full time.
+    public string EarlyEnds
+    {
+        get
+        {
+            if (Result.EndedEarly == 0 || Result.MeasuredHours is not { } measured) return "";
+            int repeats = (int)doc.Setting("repeats");
+            string which = Result.EndedEarly < repeats ? $"{Result.EndedEarly} of {repeats} repeats" : repeats == 1 ? "The repeat" : "Every repeat";
+            string why = doc.Settings.GetValueOrDefault(ElementTypes.StopWhen, Value.Blank).IsBlank
+                ? "because nothing was left to happen" : "by the stop condition, or because nothing was left to happen";
+            return $"{which} ended early, {why}. {(repeats == 1 ? "It" : "They")} measured {measured.Mean.ToString("0.##", Culture)} h on average, "
+                + "and rates such as good parts/h are per hour of the time measured.";
+        }
+    }
 }

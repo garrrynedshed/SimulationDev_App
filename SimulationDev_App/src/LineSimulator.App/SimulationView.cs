@@ -277,7 +277,9 @@ public sealed partial class SimulationView : UserControl
         state.Text = running ? "Running" : workspace.Doc.Elements.Count == 0 ? "Empty model" : workspace.State == RunState.Failed ? $"! {workspace.Failure!.Title}"
             : workspace.Problems.Count > 0 ? $"! {Count(workspace.Problems.Count, "item")} to finish" : workspace.ResultIsCurrent ? "Results match the model" : workspace.Finished != null ? "Results out of date" : "Ready to run";
         string repeatLabel = workspace.Doc.Settings["repeats"].Number == 1 ? "repeat" : "repeats";
-        setup.Text = $"Run settings: {Setting("repeats")} {repeatLabel}, {Setting("hours")} h each, after {Setting("warmup")} h warm-up";
+        string stop = workspace.Doc.Settings.GetValueOrDefault(ElementTypes.StopWhen, Model.Value.Blank).Text.Trim();
+        setup.Text = $"Run settings: {Setting("repeats")} {repeatLabel}, {Setting("hours")} h each, after {Setting("warmup")} h warm-up"
+            + (stop == "" ? "" : $", or until {(stop.Length <= 40 ? stop : stop[..40] + "...")}");
     }
     private static string Count(int n, string what) => $"{n} {what}{(n == 1 ? "" : "s")}";
 
@@ -442,6 +444,17 @@ public sealed partial class SimulationView : UserControl
         {
             Section("Other results", "");
             page.Children.Add(Table(["Measure", "Average", "Likely average"], r.Measures.Select(m => { var d = w.Describe(m); return (false, new[] { d.What, d.Average, d.Range }); })));
+        }
+        if (r.Statistics.Count > 0)
+        {
+            Section("Recorded statistics", "What the Record elements collected after the warm-up. A counter shows its count per repeat; a tally, the average of the values recorded in each repeat.");
+            page.Children.Add(Table(["Counter or tally", "Average", "Likely average", "Minimum", "Maximum", "Observations"], r.Statistics.Select(s => (false, w.Describe(s)))));
+        }
+        if (r.Entities.Count > 0)
+        {
+            Section("Parts in the model", Words.EntityDefinition);
+            page.Children.Add(Table(Words.EntityCountHeaders, r.Entities.Select(e => (false, Words.DescribeCounts(e)))));
+            page.Children.Add(Table(Words.EntityTimeHeaders, r.Entities.Select(e => (false, Words.DescribeTimes(e)))).With(new(0, 8, 0, 0)));
         }
         Section("How sure is this?", w.HowSure, false);
     }

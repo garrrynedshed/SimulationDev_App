@@ -33,9 +33,29 @@ public sealed partial class SimulationView
             }
         }, "MainButton");
         export.IsEnabled = workspace.Doc.Elements.Count > 0 && workspace.State != RunState.Running && comparisonStop == null;
-        export.HorizontalAlignment = HorizontalAlignment.Left;
+        var workbook = Ui.Button("Export Excel workbook…", () =>
+        {
+            var invalid = Path.GetInvalidFileNameChars();
+            var stem = new string(workspace.Title.Select(c => invalid.Contains(c) ? '_' : c).ToArray()).TrimEnd('.', ' ');
+            var chooser = new SaveFileDialog { Filter = "Excel workbook (*.xlsx)|*.xlsx", DefaultExt = ".xlsx",
+                AddExtension = true, FileName = stem + " results.xlsx", Title = "Export results workbook" };
+            if (chooser.ShowDialog(Window.GetWindow(this)) != true) return;
+            try
+            {
+                ExportWorkbook(chooser.FileName);
+                Say("Excel workbook saved to " + chooser.FileName);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException)
+            {
+                MessageBox.Show(Window.GetWindow(this), ex.Message, "Could not export workbook", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        });
+        workbook.IsEnabled = workspace.ResultIsCurrent && workspace.State != RunState.Running && comparisonStop == null;
+        workbook.ToolTip = "The results of the current run, one sheet per kind of result, for calculating with.";
         page.Children.Add(Ui.Heading(workspace.Title, 20));
-        page.Children.Add(export.With(new(0, 8, 0, 12)));
+        var exports = Ui.Row(export, workbook.With(new(8, 0, 0, 0)));
+        exports.HorizontalAlignment = HorizontalAlignment.Left;
+        page.Children.Add(exports.With(new(0, 8, 0, 12)));
         page.Children.Add(Ui.Heading("Report contents", 15));
         string results = workspace.ResultIsCurrent ? "Run results and graphs from Result details." :
             "Run the current model to include results and graphs.";
@@ -59,6 +79,17 @@ public sealed partial class SimulationView
         WordSimulationReport.Save(path, workspace.Title, workspace.Doc, workspace.ReportActivity, current,
             comparison, comparisonName, figures);
         workspace.RecordActivity("Exported a Microsoft Word report.");
+        RefreshReport();
+    }
+
+    /// The current run's results, as an Excel workbook.
+    public void ExportWorkbook(string path)
+    {
+        if (workspace.State == RunState.Running || comparisonStop != null)
+            throw new InvalidOperationException("Wait for the simulation to finish before exporting.");
+        if (!workspace.ResultIsCurrent) throw new InvalidOperationException("Run the current model to export its results.");
+        ResultsWorkbook.Save(path, workspace.Doc, workspace.Finished!.Result);
+        workspace.RecordActivity("Exported the results as an Excel workbook.");
         RefreshReport();
     }
 }

@@ -19,8 +19,40 @@ public sealed record StationTime(string Key, double Working, double Down, double
     public double Busy => Working + Down + Changeover;
 }
 
-public enum MeasureKind { ScrapPerHour, NotCountedPerHour, PartsInBuffer, WaitSeconds, ResourceInUse, PartsWaitingToEnter, ResourceSeizures, ScheduledCapacity }
+/// New kinds go at the end: results travel as JSON, with each kind as its number.
+public enum MeasureKind { ScrapPerHour, NotCountedPerHour, PartsInBuffer, WaitSeconds, ResourceInUse, PartsWaitingToEnter, ResourceSeizures, ScheduledCapacity,
+    /// Arena's number waiting: parts in the queue of a Process or Seize, at any moment.
+    PartsWaiting,
+    /// Arena's number busy: units of a resource in use, at any moment.
+    ResourceBusy }
 public sealed record Measure(MeasureKind Kind, string Key, Estimate Value);
+/// What Record elements collected, as Arena reports counters and tallies.
+/// <param name="Value">A counter's count per repeat, or a tally's average observation per repeat. Null if nothing was observed.</param>
+/// <param name="Minimum">The smallest count, or the smallest single observation in any repeat.</param>
+/// <param name="Observations">Tallies: observations over all repeats. Counters: the number of repeats.</param>
+/// <param name="Repeats">Repeats in Value: for a tally, those that observed anything.</param>
+public sealed record RecordedStatistic(string Name, bool IsCounter, Estimate? Value, double? Minimum, double? Maximum, long Observations, int Repeats);
+/// Arena's entity statistics, over the unchanged model's repeats. Counts and times are after the warm-up.
+/// <param name="Type">The entity type, "" for parts without one, or null for all parts.</param>
+/// <param name="In">Parts per repeat that came into the model: made by a Create, or as a batch or a copy.</param>
+/// <param name="Out">Parts per repeat that left at a Dispose.</param>
+/// <param name="WorkInProcess">Parts in the model at any moment, on average.</param>
+/// <param name="TotalSeconds">Average time in the model of the parts that left, from when they were made, in each repeat in which
+/// any left. Null if none left. Working, waiting and blocked are parts of it; the rest is travel and other delays.</param>
+/// <param name="WorkingSeconds">Value added and non-value added, as Arena allocates the time of each Process and Station.</param>
+/// <param name="MinimumSeconds">The shortest time in the model of any part that left, in any repeat.</param>
+public sealed record EntityStatistic(string? Type, Estimate In, Estimate Out, Estimate WorkInProcess, Estimate? TotalSeconds,
+    Estimate? WorkingSeconds, Estimate? WaitingSeconds, Estimate? BlockedSeconds, double? MinimumSeconds, double? MaximumSeconds)
+{
+    /// The working time allocated as value added, Arena's VA time.
+    public Estimate? ValueAddedSeconds { get; init; }
+    /// The working time allocated as non-value added, Arena's NVA time.
+    public Estimate? NonValueAddedSeconds { get; init; }
+    /// Travel, and time allocated as transfer.
+    public Estimate? TransferSeconds { get; init; }
+    /// The rest of the time in the model: allocated as other, and delays such as waiting to enter at a Create or in a batch.
+    public Estimate? OtherSeconds { get; init; }
+}
 public sealed record HourlyResource(string Key, int Hour, double ObservedHours, double BusyUnitHours, double StaffedUnitHours);
 public sealed record HourlyWait(string Key, int Hour, long Count, double TotalWaitSeconds);
 public sealed record CompletedVisits(string Key, long Count, double WaitSeconds, double StaySeconds,
@@ -35,10 +67,20 @@ public sealed record RunResult
     public Dictionary<string,string> CsvErrors { get; init; } = [];
     /// Actual measured acquisitions, in baseline replication order, keyed by resource.
     public Dictionary<string,long[]> ResourceSeizures { get; init; } = [];
+    /// Counters and tallies of Record elements, counters first, each group by name.
+    public IReadOnlyList<RecordedStatistic> Statistics { get; init; } = [];
+    /// All parts first, then each entity type by name if any part had one.
+    public IReadOnlyList<EntityStatistic> Entities { get; init; } = [];
     public required string Signature { get; init; }
     public required Estimate Output { get; init; }
     public required double LowestRun { get; init; }
     public required double HighestRun { get; init; }
+    /// Hours measured in each repeat of the unchanged model, after the warm-up. Output and other rates are per hour of
+    /// this time. A repeat that ended early, by its stop condition or because nothing was left to happen, measured less
+    /// than the run setting. Null in results from versions without early ends.
+    public Estimate? MeasuredHours { get; init; }
+    /// Repeats of the unchanged model that ended before their full time.
+    public int EndedEarly { get; init; }
     /// True if one candidate clearly gains more than every other.
     public required bool IsClear { get; init; }
     /// One key if clear. Otherwise those too close to tell apart, or none.
@@ -48,10 +90,15 @@ public sealed record RunResult
     public required IReadOnlyList<Improvement> Improvements { get; init; }
     public required IReadOnlyList<StationTime> Stations { get; init; }
     public required IReadOnlyList<Measure> Measures { get; init; }
-    /// Totals over the unchanged model's repeats, including warm-up.
+    /// Totals over the unchanged model's repeats, including warm-up. PartsIn counts every part made, batches and
+    /// copies included, so PartsIn = PartsOut + PartsInside + PartsEnded + PartsInBatches.
     public required long PartsIn { get; init; }
     public required long PartsOut { get; init; }
     public required long PartsInside { get; init; }
+    /// Parts that ended without reaching a Dispose: those batched permanently, and temporary batches that were split.
+    public long PartsEnded { get; init; }
+    /// Parts held in temporary batches at the end.
+    public long PartsInBatches { get; init; }
 }
 
 /// A run that could not give a result. The texts are for the user.

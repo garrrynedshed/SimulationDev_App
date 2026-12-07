@@ -58,10 +58,21 @@ internal static class WordSimulationReport
                     Metric("Warm-up (h)", r => r.Doc.Setting("warmup").ToString("G"));
                     Metric("Repeats", r => r.Doc.Setting("repeats").ToString("G"));
                     Metric("Random seed", r => r.Doc.Seed.ToString());
+                    if (current.Result.EndedEarly + (comparison?.Result.EndedEarly ?? 0) > 0 || HasStopCondition(current) || comparison != null && HasStopCondition(comparison))
+                    {
+                        Metric("Stop condition", r => r.Doc.Settings.GetValueOrDefault(ElementTypes.StopWhen, Value.Blank).Text is { Length: > 0 } stop ? stop : "None");
+                        Metric("Repeats that ended early", r => r.Result.EndedEarly.ToString("N0"));
+                        Metric("Measured time per repeat, average (h)", r => r.Result.MeasuredHours?.Mean.ToString("0.###") ?? "-");
+                    }
                     Metric("Output (completed units/h)", r => r.Result.Output.Mean.ToString("0.###"));
                     Metric("Parts entered", r => r.Result.PartsIn.ToString("N0"));
                     Metric("Parts exited", r => r.Result.PartsOut.ToString("N0"));
                     Metric("Parts remaining", r => r.Result.PartsInside.ToString("N0"));
+                    if (current.Result.PartsEnded + current.Result.PartsInBatches + (comparison?.Result.PartsEnded ?? 0) + (comparison?.Result.PartsInBatches ?? 0) > 0)
+                    {
+                        Metric("Parts ended in batches", r => r.Result.PartsEnded.ToString("N0"));
+                        Metric("Parts held in batches at the end", r => r.Result.PartsInBatches.ToString("N0"));
+                    }
                     body.Add(Table(metrics, comparison == null ? [5100, 4260] : [3000, 3180, 3180]));
                     void AddVisits(FinishedRun scenario, string scenarioName)
                     {
@@ -78,6 +89,21 @@ internal static class WordSimulationReport
                     }
                     AddVisits(current, name);
                     if (comparison != null) AddVisits(comparison, comparisonName);
+                    if (current.Result.Entities.Count > 0 || comparison?.Result.Entities.Count > 0)
+                    {
+                        body.Add(Paragraph("Parts in the model", "Heading1"));
+                        body.Add(Paragraph(Words.EntityDefinition));
+                        foreach (var (scenario, scenarioName) in comparison == null ? [(current, name)] : new[] { (current, name), (comparison, comparisonName) })
+                        {
+                            if (scenario.Result.Entities.Count == 0) continue;
+                            if (comparison != null) body.Add(Paragraph(scenarioName, "Heading2"));
+                            body.Add(Table(scenario.Result.Entities.Select(Words.DescribeCounts).Prepend([.. Words.EntityCountHeaders.Select(h => h.Replace('\n', ' '))]),
+                                [2160, 1200, 1200, 1200, 1200, 1200, 1200]));
+                            body.Add(Paragraph(""));
+                            body.Add(Table(scenario.Result.Entities.Select(Words.DescribeTimes).Prepend([.. Words.EntityTimeHeaders.Select(h => h.Replace('\n', ' '))]),
+                                [1660, 1100, 1100, 1100, 1100, 1100, 1100, 1100]));
+                        }
+                    }
                     if (figures.Count > 0)
                     {
                         bool hourly = current.Result.HourlyResources.Length + current.Result.HourlyWaits.Length > 0;
@@ -127,6 +153,8 @@ internal static class WordSimulationReport
         }
         finally { if (File.Exists(temp)) File.Delete(temp); }
     }
+
+    private static bool HasStopCondition(FinishedRun run) => !run.Doc.Settings.GetValueOrDefault(ElementTypes.StopWhen, Value.Blank).IsBlank;
 
     private static void AddResourceUtilization(XElement body, FinishedRun run, string scenario)
     {
@@ -192,11 +220,11 @@ internal static class WordSimulationReport
                     node = next;
                 }
                 var destinations = new List<string>();
-                for (int i = 0; i < node.Kind.Exits.Length; i++)
+                for (int i = 0; i < node.To.Length; i++)
                 {
                     string? dest = node.To.ElementAtOrDefault(i);
                     var next = dest == null ? null : byId.GetValueOrDefault(dest);
-                    string branch = node.Kind.Exits[i];
+                    string branch = node.ExitLabels.ElementAtOrDefault(i) ?? "";
                     destinations.Add((branch.Length > 0 ? branch + " → " : "") + (next?.DisplayName ?? "Unconnected exit"));
                     if (next != null && !seen.Contains(next.Id)) queued.Enqueue(next);
                 }

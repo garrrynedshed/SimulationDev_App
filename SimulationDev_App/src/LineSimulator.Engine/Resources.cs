@@ -92,9 +92,10 @@ public sealed record ResourceDemand(Resource Resource, int Units = 1)
     internal bool ValidFor(Simulation sim) => Resource.Simulation == sim && Units > 0 && Units <= Resource.Capacity;
 }
 
+/// <param name="lastInFirstOut">Among requests of equal priority, this one goes ahead of those made before it.</param>
 internal sealed class ResourceRequest(
     Part part, double priority, Func<IEnumerable<ResourceDemand[]>> choices,
-    Action<ResourceRequest> granted, bool canInterrupt = false, Action<ResourceRequest>? suspended = null)
+    Action<ResourceRequest> granted, bool canInterrupt = false, Action<ResourceRequest>? suspended = null, bool lastInFirstOut = false)
 {
     internal Part Part { get; } = part;
     internal double Priority { get; } = priority;
@@ -102,6 +103,7 @@ internal sealed class ResourceRequest(
     internal bool CanInterrupt { get; } = canInterrupt;
     internal Action<ResourceRequest> Granted { get; } = granted;
     internal Action<ResourceRequest>? Suspended { get; } = suspended;
+    internal bool LastInFirstOut { get; } = lastInFirstOut;
     internal long Sequence { get; set; }
     internal ResourceDemand[] Allocation { get; set; } = [];
 }
@@ -119,7 +121,9 @@ internal sealed class ResourceScheduler
 
     internal bool Request(ResourceRequest request)
     {
-        request.Sequence = sequence++;
+        // Last in, first out: a later request sorts ahead of earlier ones, and of first-in-first-out requests, of equal priority.
+        long next = sequence++;
+        request.Sequence = request.LastInFirstOut ? -next - 1 : next;
         if (!TryGrant(request, out bool interrupted)) { pending.Add(request); return false; }
         if (interrupted) Dispatch();
         return true;
@@ -139,6 +143,14 @@ internal sealed class ResourceScheduler
     {
         resource.Release(units);
         Dispatch([new(resource, units)]);
+    }
+
+    /// The part keeps the units it was granted, as reservations, for a Release to give back later.
+    internal void Keep(ResourceRequest request)
+    {
+        interruptible.Remove(request);
+        foreach (var demand in request.Allocation) request.Part.Reserve(demand);
+        request.Allocation = [];
     }
 
     private void Dispatch(ResourceDemand[]? freed = null)
@@ -222,8 +234,22 @@ internal sealed class ResourceScheduler
     }
 }
 
+/// Arena's rules for choosing a member of a resource set.
+public enum SetRule
+{
+    /// The next member after the one used last, in the order listed.
+    Cyclic,
+    /// The first free member, in the order listed.
+    Preferred,
+    /// Any free member, at random.
+    Random
+}
+
+/// <param name="Keep">Arena's Seize Delay: the part keeps the units when it leaves, until a Release gives them back.</param>
+/// <param name="LastInFirstOut">Among parts of equal priority, the one that came last goes first.</param>
 public sealed record ProcessOptions(int Units = 1, IReadOnlyList<ResourceDemand>? Additional = null, Func<Part,double>? Priority = null,
-    bool CanInterrupt = false, bool Interruptible = false, Action<Part>? FirstStart = null);
+    bool CanInterrupt = false, bool Interruptible = false, Action<Part>? FirstStart = null, bool Keep = false, bool LastInFirstOut = false,
+    SetRule Rule = SetRule.Cyclic, TimeAllocation Allocation = TimeAllocation.ValueAdded);
 
 /// A timed activity acquires its resource requirements together, and releases them on departure.
 public sealed class Process : Element
@@ -266,25 +292,57 @@ public sealed class Process : Element
             throw new ArgumentException("Additional resources must be distinct and have room for all requested units.");
         demands = this.members.Select(r => new[] { new ResourceDemand(r, options.Units) }.Concat(additional).ToArray()).ToArray();
         (this.time, this.formulaTime, this.options, rng) = (time, formulaTime, options, sim.Stream(key));
+        if (options.Rule == SetRule.Random) setRng = sim.Stream(key + "/set");
     }
 
+    private readonly RandomStream? setRng;
     public Tally WaitSeconds { get; } = new();
     public long Queued { get; private set; }
+    private TimeAverage? partsWaiting;
+    /// Arena's number waiting in the queue, on average over the measured time.
+    public TimeAverage PartsWaiting => partsWaiting ??= new(Sim);
+    private void Queue(int change)
+    {
+        Queued += change;
+        PartsWaiting.Add(change);
+    }
+    protected internal override void Finish()
+    {
+        PartsWaiting.Add(0);
+        base.Finish();
+    }
     public override long Inside => jobs.Count;
     protected internal override bool HasRoom => true;
 
-    private IEnumerable<ResourceDemand[]> Options()
+    /// The members to try, in order.
+    private IEnumerable<ResourceDemand[]> Options() => options.Rule switch
+    {
+        SetRule.Preferred => demands,
+        SetRule.Random => Shuffled(),
+        _ => InTurn()
+    };
+    private IEnumerable<ResourceDemand[]> InTurn()
     {
         for (int i = 0; i < members.Length; i++) yield return demands[(cursor+i)%members.Length];
+    }
+    private ResourceDemand[][] Shuffled()
+    {
+        var order = (ResourceDemand[][])demands.Clone();
+        for (int i = order.Length - 1; i > 0; i--)
+        {
+            int j = (int)(setRng!.NextUnit() * (i + 1));
+            (order[i], order[j]) = (order[j], order[i]);
+        }
+        return order;
     }
 
     protected override void Arrive(Part part)
     {
         var job = new Job(part, Sim.Now);
         jobs.Add(part, job);
-        Queued++;
+        Queue(1);
         job.Request = new(part, options.Priority?.Invoke(part) ?? 0, Options, _ => Begin(job), options.CanInterrupt,
-            options.Interruptible ? _ => Suspend(job) : null);
+            options.Interruptible ? _ => Suspend(job) : null, options.LastInFirstOut);
         if (!Sim.ResourceRequests.Request(job.Request))
             Sim.MovementTrace?.Record(part, Sim.Now, AnimationMovementKind.Queued, Key);
     }
@@ -292,7 +350,7 @@ public sealed class Process : Element
     private void Begin(Job job)
     {
         var part = job.Part;
-        Queued--;
+        Queue(-1);
         var member = job.Request.Allocation[0].Resource;
         cursor = (Array.IndexOf(members, member)+1)%members.Length;
         part.HeldResource = member;
@@ -306,7 +364,7 @@ public sealed class Process : Element
         Sim.Listener?.WorkStarted(part, this, Sim.Now);
         Sim.MovementTrace?.Record(part, Sim.Now, AnimationMovementKind.WorkStarted, Key, member.Key);
         long delay = job.Remaining ?? formulaTime?.Invoke(part) ?? rng.NextMicroseconds(time);
-        part.Working += delay;
+        part.AddTime(options.Allocation, delay);
         job.Due = Sim.Now+delay;
         job.Ticket = new(job);
         Sim.Schedule(delay, this, job.Ticket);
@@ -315,11 +373,11 @@ public sealed class Process : Element
     private void Suspend(Job job)
     {
         job.Remaining = job.Due-Sim.Now;
-        job.Part.Working -= job.Remaining.Value;
+        job.Part.AddTime(options.Allocation, -job.Remaining.Value);
         job.Part.HeldResource = null;
         job.Ticket = null;
         job.QueuedAt = Sim.Now;
-        Queued++;
+        Queue(1);
         Sim.MovementTrace?.Record(job.Part, Sim.Now, AnimationMovementKind.Queued, Key);
     }
 
@@ -338,7 +396,60 @@ public sealed class Process : Element
     {
         jobs.Remove(part, out var job);
         part.HeldResource = null;
-        Sim.ResourceRequests.Release(job!.Request);
+        if (options.Keep) Sim.ResourceRequests.Keep(job!.Request);
+        else Sim.ResourceRequests.Release(job!.Request);
+    }
+}
+
+/// Arena's Process with the action Delay or Delay Release: each part works for its own time at once, without waiting
+/// for a resource. With Delay Release it then gives back units it holds, as it leaves.
+public sealed class Delay : Element
+{
+    private readonly HashSet<Part> working = [];
+    private readonly RandomStream rng;
+    private readonly Duration time;
+    private readonly Func<Part, long>? formulaTime;
+    private readonly ResourceDemand[] giveBack;
+    private readonly TimeAllocation allocation;
+    public override long Inside => working.Count;
+    protected internal override bool HasRoom => true;
+
+    /// <param name="giveBack">Units that each part holds and gives back when it leaves. Empty for Delay alone.</param>
+    public Delay(Simulation sim, string key, Duration time, Func<Part, long>? formulaTime = null, IReadOnlyList<ResourceDemand>? giveBack = null,
+        TimeAllocation allocation = TimeAllocation.ValueAdded)
+        : base(sim, key)
+    {
+        this.allocation = allocation;
+        this.giveBack = [.. giveBack ?? []];
+        if (this.giveBack.Any(d => !d.ValidFor(sim)) || this.giveBack.Select(d => d.Resource).Distinct().Count() != this.giveBack.Length)
+            throw new ArgumentException("Each resource given back must be named once and have the units requested.");
+        (this.time, this.formulaTime, rng) = (time, formulaTime, sim.Stream(key));
+    }
+
+    protected override void Arrive(Part part)
+    {
+        foreach (var demand in giveBack)
+            if (part.Reservations?.GetValueOrDefault(demand.Resource) is not int units || units < demand.Units)
+                throw new FormatException($"{Key}: part {part.Id} cannot give back {demand.Units} units of {demand.Resource.Key}; it does not hold them.");
+        working.Add(part);
+        long delay = formulaTime?.Invoke(part) ?? rng.NextMicroseconds(time);
+        part.AddTime(allocation, delay);
+        Sim.Schedule(delay, this, part);
+    }
+
+    protected internal override void Timer(object? subject) => Offer((Part)subject!);
+
+    protected override void Departed(Part part)
+    {
+        working.Remove(part);
+        foreach (var demand in giveBack)
+        {
+            var held = part.Reservations!;
+            int units = held[demand.Resource];
+            if (units == demand.Units) held.Remove(demand.Resource);
+            else held[demand.Resource] = units - demand.Units;
+            Sim.ResourceRequests.Release(demand.Resource, demand.Units);
+        }
     }
 }
 
@@ -347,26 +458,41 @@ public sealed class Seize : Element
 {
     private readonly ResourceDemand[][] options;
     private readonly Func<Part,double>? priority;
+    private readonly bool lastInFirstOut;
     private readonly Queue<Part> ready = new();
     private long inside;
     public long Queued { get; private set; }
     public Tally WaitSeconds { get; } = new();
+    private TimeAverage? partsWaiting;
+    /// Arena's number waiting in the queue, on average over the measured time.
+    public TimeAverage PartsWaiting => partsWaiting ??= new(Sim);
+    private void Queue(int change)
+    {
+        Queued += change;
+        PartsWaiting.Add(change);
+    }
+    protected internal override void Finish()
+    {
+        PartsWaiting.Add(0);
+        base.Finish();
+    }
     public override long Inside => inside;
     protected internal override bool HasRoom => true;
 
-    public Seize(Simulation sim, string key, ResourceDemand demand, Func<Part,double>? priority = null) : base(sim,key)
+    /// <param name="lastInFirstOut">Among parts of equal priority, the one that came last goes first.</param>
+    public Seize(Simulation sim, string key, ResourceDemand demand, Func<Part,double>? priority = null, bool lastInFirstOut = false) : base(sim,key)
     {
         if (!demand.ValidFor(sim)) throw new ArgumentException("The resource does not have the requested capacity.");
-        (options, this.priority) = ([[demand]], priority);
+        (options, this.priority, this.lastInFirstOut) = ([[demand]], priority, lastInFirstOut);
     }
 
     protected override void Arrive(Part part)
     {
         inside++;
-        Queued++;
+        Queue(1);
         var request = new ResourceRequest(part, priority?.Invoke(part) ?? 0, () => options, taken =>
         {
-            Queued--;
+            Queue(-1);
             long waiting = Sim.Now-part.EnteredAt;
             part.Waiting += waiting;
             if (Sim.Measuring || Sim.Warmup == 0) WaitSeconds.Add(waiting/1e6);
@@ -374,7 +500,7 @@ public sealed class Seize : Element
             part.Reserve(demand);
             ready.Enqueue(part);
             Sim.Wake(this);
-        });
+        }, lastInFirstOut: lastInFirstOut);
         if (!Sim.ResourceRequests.Request(request)) Sim.MovementTrace?.Record(part, Sim.Now, AnimationMovementKind.Queued, Key);
     }
 
