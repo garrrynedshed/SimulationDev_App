@@ -93,6 +93,7 @@ public sealed class Structure
         {
             string formula = e.Type == ElementTypes.Assign ? e.Choice("lines")
                 : e.Type == ElementTypes.Decide && e.Choice("decideMode") == "formula" ? e.Choice("condition")
+                : e.Type == ElementTypes.Decide && e.Choice("decideMode") == DecideBranches.Condition ? e.Choice("conditions")
                 : e.Choice("cycleVaries") == "formula" ? e.Choice("cycle")
                 : e.Choice("workVaries") == "formula" ? e.Choice("work") : "";
             formula += "\n" + e.Choice("priority");

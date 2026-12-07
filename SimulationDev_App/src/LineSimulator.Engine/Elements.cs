@@ -7,17 +7,44 @@ public sealed class Decide(Simulation sim, string key, double chanceYes) : PassT
     protected internal override int Choose(Part part) => rng.NextUnit() < chanceYes ? 0 : 1;
 }
 
+/// Arena's N-way Decide by chance: exit i with chance i, and the last exit (Else) with what is left.
+public sealed class ChanceDecide(Simulation sim, string key, IReadOnlyList<double> chances) : PassThrough(sim, key, chances.Count + 1)
+{
+    private readonly RandomStream rng = sim.Stream(key);
+    private readonly double[] chances = [.. chances];
+    protected internal override int Choose(Part part)
+    {
+        double u = rng.NextUnit(), below = 0;
+        for (int i = 0; i < chances.Length; i++) if (u < (below += chances[i])) return i;
+        return chances.Length;
+    }
+}
+
 /// Reads the part at entry so upstream Assigns have committed, then fixes the choice while blocked.
-public sealed class FormulaDecide(Simulation sim, string key, Func<Part, double> condition) : Element(sim, key, 2)
+public sealed class FormulaDecide : Element
 {
     private readonly Queue<(Part Part, int Exit)> ready = new();
+    private readonly Func<Part, int> choose;
     private long inside;
+
+    /// Exit 0 (Yes) if the condition is nonzero, exit 1 (No) if not.
+    public FormulaDecide(Simulation sim, string key, Func<Part, double> condition) : this(sim, key, 2, part => condition(part) != 0 ? 0 : 1) { }
+
+    /// Arena's N-way Decide by condition: the first nonzero condition chooses its exit; if none is, the last exit (Else).
+    public FormulaDecide(Simulation sim, string key, IReadOnlyList<Func<Part, double>> conditions) : this(sim, key, conditions.Count + 1, part =>
+    {
+        for (int i = 0; i < conditions.Count; i++) if (conditions[i](part) != 0) return i;
+        return conditions.Count;
+    }) { }
+
+    private FormulaDecide(Simulation sim, string key, int exits, Func<Part, int> choose) : base(sim, key, exits) => this.choose = choose;
+
     public override long Inside => inside;
     protected internal override bool HasRoom => true;
     protected override void Arrive(Part part)
     {
         inside++;
-        ready.Enqueue((part, condition(part) != 0 ? 0 : 1));
+        ready.Enqueue((part, choose(part)));
         Sim.Wake(this);
     }
     protected override void OfferNext()

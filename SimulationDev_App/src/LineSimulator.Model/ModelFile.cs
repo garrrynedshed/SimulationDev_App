@@ -46,7 +46,8 @@ public static class ModelFile
         var o = new JsonObject { ["id"] = e.Id, ["type"] = e.Type, ["name"] = e.Name, ["x"] = e.X, ["y"] = e.Y };
         if (e.Type == ElementTypes.Station) { o["breakdowns"] = e.Breakdowns; o["changeovers"] = e.Changeovers; }
         o["values"] = new JsonObject(e.Kind.Fields.Where(f =>
-            f.Key is not ("staffingSchedule" or "shiftSet" or "shiftMember" or "hourStart" or "hourEnd" or SavedDistributions.Field) || !e[f.Key].IsBlank)
+            (f.Key is not ("staffingSchedule" or "shiftSet" or "shiftMember" or "hourStart" or "hourEnd" or SavedDistributions.Field) || !e[f.Key].IsBlank)
+            && !(f.OmitWhenDefault && e[f.Key] == f.MissingValue))
             .Select(f => KeyValuePair.Create(f.Key, WriteValue(f, e[f.Key]))));
         o["to"] = new JsonArray([.. e.To.Select(t => (JsonNode?)t)]);
         return o;
@@ -126,9 +127,8 @@ public static class ModelFile
         var values = o["values"]!.AsObject();
         Only(values, [.. kind.Fields.Select(f => f.Key)]);
         var to = o["to"]!.AsArray();
-        if (to.Count != kind.Exits.Length) throw Damaged("connections");
         bool station = type == ElementTypes.Station;
-        return new(id, type, o["name"]!.GetValue<string>(), (double)o["x"]!, (double)o["y"]!)
+        var element = new Element(id, type, o["name"]!.GetValue<string>(), (double)o["x"]!, (double)o["y"]!)
         {
             Breakdowns = station && (bool)o["breakdowns"]!,
             Changeovers = station && (bool)o["changeovers"]!,
@@ -140,6 +140,8 @@ public static class ModelFile
             })),
             To = [.. to.Select(t => (string?)t)]
         };
+        if (element.To.Length != element.ExitLabels.Length) throw Damaged("connections");
+        return element;
     }
 
     private static Value ReadValue(Field f, JsonNode? n)

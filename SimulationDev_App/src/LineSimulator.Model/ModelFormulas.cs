@@ -214,13 +214,16 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
         };
     }
 
-    public Func<Part, double> Numeric(Element element, string key, string field)
+    public Func<Part, double> Numeric(Element element, string key, string field) =>
+        Numeric($"{element.DisplayName}, {field}", element[field].Show(CultureInfo.InvariantCulture), key + "/" + field);
+
+    /// A numeric formula with its own random stream. Detail names it in error messages.
+    public Func<Part, double> Numeric(string detail, string formula, string stream)
     {
-        string detail = $"{element.DisplayName}, {field}";
         try
         {
-            var rng = sim.Stream(key + "/" + field);
-            var expression = Parse(element[field].Show(CultureInfo.InvariantCulture), rng.NextUnit);
+            var rng = sim.Stream(stream);
+            var expression = Parse(formula, rng.NextUnit);
             if (expression.Text) throw new FormatException("Expected a numeric formula.");
             return part =>
             {

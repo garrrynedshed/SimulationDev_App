@@ -105,7 +105,8 @@ public sealed class PropertiesPanel : ScrollViewer
         {
             int exit = i;
             Choice[] targets = [new("", "Not connected"), .. doc.Elements.Where(t => t.Id != e.Id && t.Kind.CanBeConnectedTo).Select(t => new Choice(t.Id, t.DisplayName))];
-            AddInput(panel, $"to{i}", e.Kind.Exits[i] == "" ? "Goes to" : $"{e.Kind.Exits[i]} goes to", Combo(targets, e.To[i] ?? "", c => workspace.Editor.Connect(e.Id, exit, c == "" ? null : c)));
+            string label = e.ExitLabels.ElementAtOrDefault(i) ?? "";
+            AddInput(panel, $"to{i}", label == "" ? "Goes to" : $"{label} goes to", Combo(targets, e.To[i] ?? "", c => workspace.Editor.Connect(e.Id, exit, c == "" ? null : c)));
         }
         if (e.Type != ElementTypes.Station) return;
         Attachment("Breakdowns", ElementTypes.Breakdown, e.Breakdowns, IsBreakdown);

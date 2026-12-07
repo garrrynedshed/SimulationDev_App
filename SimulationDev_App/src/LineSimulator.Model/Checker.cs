@@ -88,6 +88,13 @@ public static class Checker
                     else if (f.Key == "interval" && e.Choice("arrivals") == "distribution") TimeFit.ParseArrival(e["interval"],1);
                     else if (f.Key == "lines") formulas?.Assign(e,e.Id);
                     else if (f.Key == "condition" || f.Key == "priority" && !e[f.Key].IsBlank) formulas?.Numeric(e, e.Id, f.Key);
+                    else if (f.Key == "chances") DecideBranches.Chances(e);
+                    else if (f.Key == "conditions")
+                    {
+                        var lines = DecideBranches.Lines(e);
+                        if (lines.Length == 0) faults.Add(new(f.Key, "Enter the condition for at least one branch, one per line.", true));
+                        for (int i = 0; i < lines.Length; i++) formulas?.Numeric($"Condition {i + 1}", lines[i], e.Id);
+                    }
                     else if (f.Key == "startTimeAttribute") formulas?.ServiceStart(e);
                     else if (f.Key is "work" or "cycle" && e.Choice(f.Key+"Varies") == "formula")
                         formulas?.Duration(e,e.Id,f.Key,1);
@@ -102,7 +109,8 @@ public static class Checker
                 catch (FormatException ex) { faults.Add(new(f.Key,ex.Message,false)); }
             }
             for (int i = 0; i < e.To.Length; i++)
-                if (e.To[i] == null) faults.Add(new($"to{i}", e.Kind.Exits[i] == "" ? "Connect it to the next element." : $"Connect \"{e.Kind.Exits[i]}\" to the next element.", true));
+                if (e.To[i] == null && e.ExitLabels.ElementAtOrDefault(i) is var exit)
+                    faults.Add(new($"to{i}", string.IsNullOrEmpty(exit) ? "Connect it to the next element." : $"Connect \"{exit}\" to the next element.", true));
             if (e.Kind.CanBeConnectedTo)
             {
                 if (!entered.Contains(e.Id)) faults.Add(new("in", "Connect an element to it.", true));

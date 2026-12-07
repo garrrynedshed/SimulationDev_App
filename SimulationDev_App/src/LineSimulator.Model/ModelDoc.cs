@@ -32,6 +32,8 @@ public sealed record Element(string Id, string Type, string Name, double X, doub
     public bool Cyclic => Type == ElementTypes.Process && Choice("resourceMode") == "cyclic";
     public string[] MemberIds => Choice("resourceMembers").Split('\n',StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
     public ElementType Kind => ElementTypes.Get(Type);
+    /// One label per exit, "" for an unnamed one. Its length is the number of connections the element needs.
+    public string[] ExitLabels => ElementTypes.ExitsOf(this);
     public IEnumerable<Field> ShownFields => Kind.Fields.Where(f => f.Shown(this));
     public Value this[string key] => Values.GetValueOrDefault(key, Value.Blank);
     public string Choice(string key) => this[key].Text;

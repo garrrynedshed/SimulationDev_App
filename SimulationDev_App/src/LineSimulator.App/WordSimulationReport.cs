@@ -192,11 +192,11 @@ internal static class WordSimulationReport
                     node = next;
                 }
                 var destinations = new List<string>();
-                for (int i = 0; i < node.Kind.Exits.Length; i++)
+                for (int i = 0; i < node.To.Length; i++)
                 {
                     string? dest = node.To.ElementAtOrDefault(i);
                     var next = dest == null ? null : byId.GetValueOrDefault(dest);
-                    string branch = node.Kind.Exits[i];
+                    string branch = node.ExitLabels.ElementAtOrDefault(i) ?? "";
                     destinations.Add((branch.Length > 0 ? branch + " → " : "") + (next?.DisplayName ?? "Unconnected exit"));
                     if (next != null && !seen.Contains(next.Id)) queued.Enqueue(next);
                 }

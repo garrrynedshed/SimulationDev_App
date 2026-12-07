@@ -14,6 +14,9 @@ public sealed record Field(string Key, string Label, FieldKind Kind, string Suff
     public double Min { get; init; } = 1;
     public double Max { get; init; } = 1_000_000;
     public Func<Element, bool> Shown { get; init; } = _ => true;
+    /// Not written to the file while it holds MissingValue, so that models which do not use a newer option still open
+    /// in versions of the application that predate it.
+    public bool OmitWhenDefault { get; init; }
 }
 
 public sealed record ElementType(string Key, string Name, string Group, string Description, string Icon)
@@ -105,14 +108,20 @@ public static class ElementTypes
         {
             Exits = [""], Fields = [ResourceChoice("Return"), ResourceUnits()]
         },
-        new(Decide, "Decide", "Flow", "Sends each part one of two ways. If that way is full, the part waits. It does not switch.",
+        new(Decide, "Decide", "Flow", "Sends each part one of two or more ways. If that way is full, the part waits. It does not switch.",
             "M2 10h6l7-5M8 10l7 5M12 4.5l3.5.3-.8 3.4M12 15.5l3.5-.3-.8-3.4")
         {
             Exits = ["Yes", "No"],
             Fields = [
                 new("decideMode", "Branch by", FieldKind.Choice) { Options = [new("percent", "Percent"), new("formula", "Condition"),
-                    new("shift", "Current shift"), new("hour", "Clock hour range")],
+                    new("shift", "Current shift"), new("hour", "Clock hour range"),
+                    new(DecideBranches.Chance, "Percent, N ways", "One percent per branch. The parts left over take Else."),
+                    new(DecideBranches.Condition, "Conditions, N ways", "Checked in order. The first that is true wins; if none is, Else.")],
                     MissingValue = Value.Choice("percent") },
+                new("chances", "Percent for each branch (one per line)", FieldKind.Script)
+                    { Shown = e => e.Choice("decideMode") == DecideBranches.Chance, MissingValue = Value.Blank, OmitWhenDefault = true },
+                new("conditions", "Condition for each branch, checked in order (one per line)", FieldKind.Script)
+                    { Shown = e => e.Choice("decideMode") == DecideBranches.Condition, MissingValue = Value.Blank, OmitWhenDefault = true },
                 new("yes", "Parts that go to Yes", FieldKind.Percent, "%") { Min = 0, Max = 100,
                     Shown = e => e.Choice("decideMode") is "" or "percent", MissingValue = Value.Blank },
                 new("condition", "Yes if nonzero", FieldKind.Script) { Shown = e => e.Choice("decideMode") == "formula", MissingValue = Value.Blank },
@@ -184,6 +193,8 @@ public static class ElementTypes
 
     private static readonly Dictionary<string, ElementType> byKey = All.ToDictionary(t => t.Key);
     public static ElementType Get(string key) => byKey[key];
+    /// The exits an element has now. Most types have fixed exits; an N-way Decide has one per branch, then Else.
+    public static string[] ExitsOf(Element e) => DecideBranches.IsNWay(e) ? DecideBranches.Labels(e) : Get(e.Type).Exits;
     /// True for elements that stand on the canvas by themselves.
     public static bool Exists(string key) => byKey.TryGetValue(key, out var t) && !t.IsAttachment;
 }
