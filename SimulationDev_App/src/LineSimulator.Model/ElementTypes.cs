@@ -268,7 +268,10 @@ public static class ElementTypes
         new("hours", "Simulated time, each repeat", FieldKind.Number, "h of production") { Min = 0.001, Max = 100_000 },
         new("warmup", "Warm-up, not counted", FieldKind.Number, "h") { Min = 0, Max = 100_000 },
         new("repeats", "Repeats", FieldKind.Whole, "runs") { Min = 1, Max = 1000 },
+        new(StopWhen, "Stop each repeat early when", FieldKind.Script) { MissingValue = Value.Blank },
     ];
+    /// Run setting: Arena's terminating condition, a formula asked after every event. Blank runs the full time.
+    public const string StopWhen = "stopWhen";
 
     private static readonly Dictionary<string, ElementType> byKey = All.ToDictionary(t => t.Key);
     public static ElementType Get(string key) => byKey[key];

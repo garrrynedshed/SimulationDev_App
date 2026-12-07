@@ -155,7 +155,7 @@ public sealed partial class Editor
     {
         if (id == SettingsId)
         {
-            if (Doc.Settings[field] != value) Set(Doc with { Settings = Doc.Settings.SetItem(field, value) }, $"{id} {field}");
+            if (Doc.Settings.GetValueOrDefault(field, Value.Blank) != value) Set(Doc with { Settings = Doc.Settings.SetItem(field, value) }, $"{id} {field}");
         }
         else if (Get(id)[field] != value) Update(id, e => Reconnect(e, e with { Values = e.Values.SetItem(field, value) }), $"{id} {field}");
     }

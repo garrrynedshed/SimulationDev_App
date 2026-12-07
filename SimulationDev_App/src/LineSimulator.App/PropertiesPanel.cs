@@ -239,7 +239,8 @@ public sealed class PropertiesPanel : ScrollViewer
             var script = TextField(f.Key, value.Show(CultureInfo.InvariantCulture), 218, 32000,
                 t => workspace.Editor.SetValue(id,f.Key,new(null,t,formula ? "s" : "")));
             script.AcceptsReturn = !formula && f.Key is not ("csvFile" or "scheduleClockStart" or "statistic" or "value" or "expression" or "since"
-                or "copies" or "batchBy" or "batchEntityType" or CreateArrivals.PerArrival or CreateArrivals.Max or CreateArrivals.EntityType);
+                or "copies" or "batchBy" or "batchEntityType" or CreateArrivals.PerArrival or CreateArrivals.Max or CreateArrivals.EntityType
+                or ElementTypes.StopWhen);
             script.MinHeight = script.AcceptsReturn ? 80 : 28;
             script.TextWrapping = TextWrapping.Wrap;
             AddInput(panel,f.Key,arrivalDistribution ? "Interarrival distribution (s)" : arrivalFormula ? "Time between arrivals, formula (s)"
@@ -265,6 +266,10 @@ public sealed class PropertiesPanel : ScrollViewer
                 panel.Children.Add(Ui.Say("Leave blank for 00:00. The Shift Clock and resource staffing use this start time, including during warm-up.",12,Ui.Muted));
                 return;
             }
+            // The stop condition also gets the list of names below.
+            if (f.Key == ElementTypes.StopWhen)
+                panel.Children.Add(Ui.Say("A formula checked after every event, such as NC(Done) >= 100 or TNOW >= 8 * 3600. Leave blank to run the full time. "
+                    + "A repeat also ends when nothing is left to happen. Rates are then per hour of the time measured.",12,Ui.Muted));
             if (f.Key == "resourceMembers")
             {
                 var members = workspace.Doc.Elements.Where(e => e.Type == ElementTypes.Resource && e["count"].Number == 1);

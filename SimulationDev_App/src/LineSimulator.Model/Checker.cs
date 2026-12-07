@@ -25,6 +25,8 @@ public static class Checker
         int clockStart = 0;
         try { clockStart = ResourceFields.ClockStart(doc); }
         catch (FormatException ex) { problems.Add(new(Editor.SettingsId,"Run settings",[new("scheduleClockStart",ex.Message,false)])); }
+        try { formulas?.StopWhen(); }
+        catch (FormatException ex) { problems.Add(new(Editor.SettingsId, "Run settings", [new(ElementTypes.StopWhen, ex.Message, false)])); }
         var capacities = new Dictionary<string,int>();
         var staffingFaults = new Dictionary<string,Fault>();
         foreach (var resource in doc.Elements.Where(e => e.Type == ElementTypes.Resource))

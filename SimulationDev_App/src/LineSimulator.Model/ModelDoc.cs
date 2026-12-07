@@ -49,7 +49,7 @@ public sealed record ModelDoc
     public ImmutableList<ShiftSet> ShiftSets { get; init; } = [];
     public ImmutableArray<SavedDistribution> Distributions { get; init; } = [];
     public ImmutableDictionary<string, Value> Settings { get; init; } = ImmutableDictionary<string, Value>.Empty
-        .Add("declarations", Value.Blank).Add("scheduleClockStart", Value.Blank).Add("hours", new(80)).Add("warmup", new(8)).Add("repeats", new(20));
+        .Add("declarations", Value.Blank).Add("scheduleClockStart", Value.Blank).Add("hours", new(80)).Add("warmup", new(8)).Add("repeats", new(20)).Add(ElementTypes.StopWhen, Value.Blank);
     public int Seed { get; init; } = 1;
     /// Animation artwork and placement, stored separately from simulation inputs.
     public string? Animation { get; init; }

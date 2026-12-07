@@ -180,6 +180,10 @@ public sealed class TimeAverage(Simulation sim)
     }
 }
 
+/// How a run ended. As in Arena, a run ends at its full time, when its stop condition is true, or when nothing is left
+/// to happen: no event is due, so nothing in the model can change any more.
+public enum RunEnding { FullTime, StopCondition, NothingLeft }
+
 public sealed class Simulation(int seed, int replication, ISimulationListener? listener = null, CancellationToken stop = default)
 {
     private const int MaxStepsAtOneTime = 1_000_000;
@@ -221,6 +225,11 @@ public sealed class Simulation(int seed, int replication, ISimulationListener? l
     public long Stored { get; internal set; }
     public long Inside => inOrder.OfType<Element>().Sum(e => e.Inside);
     public long EventCount { get; private set; }
+    /// Arena's terminating condition: asked after each event, and true ends the run there.
+    public Func<bool>? StopWhen { get; set; }
+    public RunEnding Ending { get; private set; }
+    /// The run ended before its full time, and results are measured up to the moment it ended.
+    public bool EndedEarly => Ending != RunEnding.FullTime;
 
     public static long ToMicroseconds(double seconds) => (long)Math.Round(seconds * 1e6);
     public RandomStream Stream(string source) => new(seed, replication, source);
@@ -292,7 +301,8 @@ public sealed class Simulation(int seed, int replication, ISimulationListener? l
         foreach (var element in elements) element.Start();
         Settle();
         long lastFlowTime = Now;
-        while (events.TryPeek(out var next, out var key) && key.Time <= end)
+        bool stopped = StopWhen?.Invoke() == true;
+        while (!stopped && events.TryPeek(out var next, out var key) && key.Time <= end)
         {
             events.Dequeue();
             if (next.Kind != EventKind.ShiftClock && key.Time != lastFlowTime)
@@ -320,11 +330,13 @@ public sealed class Simulation(int seed, int replication, ISimulationListener? l
             }
             else ApplyStaffingChanges();
             Settle();
+            stopped = StopWhen?.Invoke() == true;
         }
         trace?.Capture(this, lastFlowTime);
         // Safety net: every deadlock should already have been reported when it happened.
         foreach (var element in elements) element.CheckWaiting();
-        Now = end;
+        Ending = Now >= end ? RunEnding.FullTime : stopped ? RunEnding.StopCondition : events.Count == 0 ? RunEnding.NothingLeft : RunEnding.FullTime;
+        if (Ending == RunEnding.FullTime) Now = end;
         foreach (var element in elements) element.Finish();
         foreach (var resource in resources) resource.Finish();
         foreach (var e in elements.Where(e => e is not Dispose && e.Inside != e.Entered + e.Produced - e.Left - e.Consumed))

@@ -142,7 +142,24 @@ public sealed class Words
             s.IsCounter ? "" : s.Observations.ToString("N0", Culture)];
     }
 
-    public string HowSure => !Result.Output.HasInterval ? "One repeat. A confidence interval requires at least two independent repeats." : $"The model was simulated {doc.Setting("repeats").ToString(Culture)} times, {doc.Setting("hours").ToString(Culture)} h of production each, after a "
+    public string HowSure => (!Result.Output.HasInterval ? "One repeat. A confidence interval requires at least two independent repeats." : $"The model was simulated {doc.Setting("repeats").ToString(Culture)} times, {(Result.EndedEarly > 0 ? "up to " : "")}{doc.Setting("hours").ToString(Culture)} h of production each, after a "
         + $"{doc.Setting("warmup").ToString(Culture)} h warm-up. \"Likely\" ranges are 95% confidence ranges for the average. A single run can differ more: these runs gave between "
-        + $"{Figure(Result.LowestRun)} and {Figure(Result.HighestRun)} good parts/h. An element is named as the limit only when it beats every other with 99% confidence.";
+        + $"{Figure(Result.LowestRun)} and {Figure(Result.HighestRun)} good parts/h. An element is named as the limit only when it beats every other with 99% confidence.")
+        + (EarlyEnds is { Length: > 0 } early ? " " + early : "");
+
+    /// Repeats that ended before their full time, as Arena ends a replication by its terminating condition or when
+    /// nothing is left to happen. Empty if every repeat ran its full time.
+    public string EarlyEnds
+    {
+        get
+        {
+            if (Result.EndedEarly == 0 || Result.MeasuredHours is not { } measured) return "";
+            int repeats = (int)doc.Setting("repeats");
+            string which = Result.EndedEarly < repeats ? $"{Result.EndedEarly} of {repeats} repeats" : repeats == 1 ? "The repeat" : "Every repeat";
+            string why = doc.Settings.GetValueOrDefault(ElementTypes.StopWhen, Value.Blank).IsBlank
+                ? "because nothing was left to happen" : "by the stop condition, or because nothing was left to happen";
+            return $"{which} ended early, {why}. {(repeats == 1 ? "It" : "They")} measured {measured.Mean.ToString("0.##", Culture)} h on average, "
+                + "and rates such as good parts/h are per hour of the time measured.";
+        }
+    }
 }

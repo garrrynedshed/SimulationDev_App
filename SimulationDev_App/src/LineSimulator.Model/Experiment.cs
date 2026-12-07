@@ -110,6 +110,7 @@ public static class Experiment
         }
         foreach (var e in structure.InOrder)
             for (int i = 0; i < e.To.Length; i++) nodes[e.Id].To(nodes[e.To[i]!], i);
+        sim.StopWhen = formulas.StopWhen();
         return sim;
     }
 
@@ -138,8 +139,9 @@ public static class Experiment
         var output = Estimate.Of(baseline);
         var tested = candidates.Select((c, i) => (c.Kind, c.Change, cases[i + 1].Output, Gain: Estimate.Of(Gains(cases[i + 1].Output)))).ToList();
 
-        // A run can start or end just before or after a part, so one part per run proves nothing.
-        double onePart = 1 / hours, smallest = Math.Max(onePart, SmallestGain * output.Mean);
+        // A run can start or end just before or after a part, so one part per run proves nothing. A run that ended early
+        // measured less time, so one part counts for more there.
+        double onePart = 1 / baseRuns.Min(r => r.MeasuredHours), smallest = Math.Max(onePart, SmallestGain * output.Mean);
         var limiting = new List<(LimitKind Kind, Change Change, double[] Output, Estimate Gain)>();
         bool clear = false;
         if (tested.Count > 0 && output.Mean > 0)
@@ -175,6 +177,7 @@ public static class Experiment
             ResourceSeizures = baseRuns[0].Seizures.Keys.ToDictionary(key => key, key => baseRuns.Select(run => run.Seizures[key]).ToArray()),
             Statistics = RecordedStatistics(baseRuns),
             Output = output, LowestRun = baseline.Min(), HighestRun = baseline.Max(),
+            MeasuredHours = Estimate.Of([.. baseRuns.Select(r => r.MeasuredHours)]), EndedEarly = baseRuns.Count(r => r.EndedEarly),
             IsClear = clear, Limiting = [.. limiting.OrderByDescending(l => l.Gain.Mean).Select(l => l.Change.Key)],
             Candidates = [.. tested.Select(t => new Candidate(t.Change.Key, t.Kind, t.Gain))],
             Improvements = [.. improvements.Select(x => new Improvement(x.Case.Change!.Key, x.Case.Change.Kind, x.Gain, Estimate.Of(x.Case.Output),
@@ -213,12 +216,16 @@ public static class Experiment
                         animationTrace = sim.RunWithAnimationTrace(warmup * 3600, hours * 3600);
                     else
                         sim.Run(warmup * 3600, hours * 3600);
-                    var detail = new Detail(sim, structure, hours);
+                    var detail = new Detail(sim, structure);
                     results[k] = detail.Good;
                     if (changes[c] == null) baseRuns[r] = detail;
                 }
                 // Break still finishes every earlier run, so the problem reported does not depend on timing.
-                catch (Exception e) when (e is DeadlockException or EndlessLoopException or FormatException) { failed[k] = e; loop.Break(); }
+                catch (Exception e) when (e is DeadlockException or EndlessLoopException or FormatException or NothingMeasuredException)
+                {
+                    failed[k] = e;
+                    loop.Break();
+                }
                 lock (reporting) progress?.Invoke(new(step, ++done, total));
             });
             int bad = Array.FindIndex(failed, e => e != null);
@@ -281,9 +288,15 @@ public static class Experiment
         public readonly List<(MeasureKind Kind, string Key, double? Value)> Measures = [];
         public readonly Dictionary<string, double> Counters;
         public readonly Dictionary<string, Observations> Tallies;
+        /// After the warm-up, up to the end of the run: less than the run setting if it ended early.
+        public readonly double MeasuredHours;
+        public readonly bool EndedEarly;
 
-        public Detail(Simulation sim, Structure structure, double hours)
+        public Detail(Simulation sim, Structure structure)
         {
+            if (sim.Now <= sim.Warmup) throw new NothingMeasuredException(sim.Seconds, sim.Ending == RunEnding.StopCondition, sim.Warmup / 1e6);
+            double hours = MeasuredHours = (sim.Now - sim.Warmup) / 3.6e9;
+            EndedEarly = sim.EndedEarly;
             (In, Out, Inside, Ended, InBatches) = (sim.Created, sim.Disposed, sim.Inside, sim.Consumed, sim.Stored);
             Counters = sim.Statistics.Counters.ToDictionary(StringComparer.OrdinalIgnoreCase);
             Tallies = sim.Statistics.Tallies.ToDictionary(StringComparer.OrdinalIgnoreCase);
@@ -328,13 +341,33 @@ public static class Experiment
     }
 
     // ---------------------------------------------------------------- problems
+    /// A repeat ended before any time was measured: at the start, or during the warm-up.
+    private sealed class NothingMeasuredException(double seconds, bool stopped, double warmupSeconds) : Exception("Nothing was measured.")
+    {
+        public double Seconds => seconds;
+        /// By the stop condition. Otherwise nothing was left to happen.
+        public bool Stopped => stopped;
+        public double WarmupSeconds => warmupSeconds;
+    }
+
     private static RunProblem Explain(Exception problem, Structure s, Change? change, int replication)
     {
         string Name(string key) => s.ByKey(key)!.DisplayName;
-        string When(double seconds) => $"after {(seconds < 120 ? $"{seconds:0.#} s" : seconds < 7200 ? $"{seconds / 60:0.#} min" : $"{seconds / 3600:0.#} h")} of simulated time, in repeat {replication + 1}"
-            + (change == null ? "" : $", while testing a change at {(change.Key == Arrivals ? "the arrivals" : Name(change.Key))}");
+        static string Show(double seconds) => seconds < 120 ? $"{seconds:0.#} s" : seconds < 7200 ? $"{seconds / 60:0.#} min" : $"{seconds / 3600:0.#} h";
+        string Testing() => change == null ? "" : $", while testing a change at {(change.Key == Arrivals ? "the arrivals" : Name(change.Key))}";
+        string When(double seconds) => $"after {Show(seconds)} of simulated time, in repeat {replication + 1}" + Testing();
 
         if (problem is FormatException) return new("Formula error", $"{problem.Message} (repeat {replication+1})", []);
+        if (problem is NothingMeasuredException nothing)
+        {
+            string when = (nothing.Seconds == 0 ? $"at the start of repeat {replication + 1}{Testing()}" : When(nothing.Seconds))
+                + (nothing.WarmupSeconds > 0 ? $", before the warm-up of {Show(nothing.WarmupSeconds)} was over" : "");
+            string warmup = nothing.WarmupSeconds > 0 ? ", or shorten the warm-up" : "";
+            return new("Nothing was measured", nothing.Stopped
+                ? $"The stop condition was true {when}, so the repeat ended without measuring anything. Change the stop condition{warmup}."
+                : $"Nothing was left to happen {when}, so the repeat ended without measuring anything. Make sure parts keep arriving, "
+                    + $"for example that no Create stops after 0 arrivals{warmup}.", []);
+        }
         if (problem is EndlessLoopException loop)
             return new("Parts go round without end", $"Parts keep moving through {Name(loop.Element)} without any time passing, {When(loop.Seconds)}. Make sure the loop has a Station or Process in it and a way out.", [loop.Element]);
 

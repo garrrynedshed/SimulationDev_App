@@ -345,6 +345,17 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
         };
     }
 
+    /// Arena's terminating condition: asked after every event, and a value other than 0 ends the repeat there. Null when
+    /// the run setting is blank.
+    public Func<bool>? StopWhen()
+    {
+        var condition = doc.Settings.GetValueOrDefault(ElementTypes.StopWhen, Value.Blank);
+        if (condition.IsBlank) return null;
+        var value = Numeric("Run settings, stop condition", condition.Show(CultureInfo.InvariantCulture), "stop");
+        var none = new Part();
+        return () => value(none) != 0;
+    }
+
     public Action<Part>? ServiceStart(Element element)
     {
         string name = element.Choice("startTimeAttribute").Trim();

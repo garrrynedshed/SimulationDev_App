@@ -277,7 +277,9 @@ public sealed partial class SimulationView : UserControl
         state.Text = running ? "Running" : workspace.Doc.Elements.Count == 0 ? "Empty model" : workspace.State == RunState.Failed ? $"! {workspace.Failure!.Title}"
             : workspace.Problems.Count > 0 ? $"! {Count(workspace.Problems.Count, "item")} to finish" : workspace.ResultIsCurrent ? "Results match the model" : workspace.Finished != null ? "Results out of date" : "Ready to run";
         string repeatLabel = workspace.Doc.Settings["repeats"].Number == 1 ? "repeat" : "repeats";
-        setup.Text = $"Run settings: {Setting("repeats")} {repeatLabel}, {Setting("hours")} h each, after {Setting("warmup")} h warm-up";
+        string stop = workspace.Doc.Settings.GetValueOrDefault(ElementTypes.StopWhen, Model.Value.Blank).Text.Trim();
+        setup.Text = $"Run settings: {Setting("repeats")} {repeatLabel}, {Setting("hours")} h each, after {Setting("warmup")} h warm-up"
+            + (stop == "" ? "" : $", or until {(stop.Length <= 40 ? stop : stop[..40] + "...")}");
     }
     private static string Count(int n, string what) => $"{n} {what}{(n == 1 ? "" : "s")}";
 

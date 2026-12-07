@@ -47,6 +47,12 @@ public sealed record RunResult
     public required Estimate Output { get; init; }
     public required double LowestRun { get; init; }
     public required double HighestRun { get; init; }
+    /// Hours measured in each repeat of the unchanged model, after the warm-up. Output and other rates are per hour of
+    /// this time. A repeat that ended early, by its stop condition or because nothing was left to happen, measured less
+    /// than the run setting. Null in results from versions without early ends.
+    public Estimate? MeasuredHours { get; init; }
+    /// Repeats of the unchanged model that ended before their full time.
+    public int EndedEarly { get; init; }
     /// True if one candidate clearly gains more than every other.
     public required bool IsClear { get; init; }
     /// One key if clear. Otherwise those too close to tell apart, or none.

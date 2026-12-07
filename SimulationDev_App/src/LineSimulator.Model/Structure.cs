@@ -100,13 +100,27 @@ public sealed class Structure
             formula += "\n" + e.Choice("priority");
             foreach (string field in new[] { "value", "expression", "since", "copies", "batchBy", CreateArrivals.PerArrival, CreateArrivals.Max })
                 formula += "\n" + e.Choice(field);
+            SignElementReferences(formula);
+            if (e.Type == CollectionBlock.Key) formula += "\n" + e.Choice("columns");
+            SignUtilizationReferences(formula);
+        }
+        // The stop condition can name elements too.
+        if (doc.Settings.GetValueOrDefault(ElementTypes.StopWhen, Value.Blank) is { IsBlank: false } stop)
+        {
+            SignElementReferences(stop.Text);
+            SignUtilizationReferences(stop.Text);
+        }
+        void SignElementReferences(string formula)
+        {
             foreach (System.Text.RegularExpressions.Match reference in System.Text.RegularExpressions.Regex.Matches(formula, @"\b([a-zA-Z_][a-zA-Z0-9_]*)\.(?:state|count|busy|capacity)\b",System.Text.RegularExpressions.RegexOptions.IgnoreCase))
             {
                 string name = reference.Groups[1].Value;
                 var target = doc.Find(name) ?? doc.Elements.FirstOrDefault(item => item.Name.Equals(name,StringComparison.OrdinalIgnoreCase));
                 signature.Append('|').Append(target == null ? -1 : order.IndexOf(target));
             }
-            if (e.Type == CollectionBlock.Key) formula += "\n" + e.Choice("columns");
+        }
+        void SignUtilizationReferences(string formula)
+        {
             foreach (System.Text.RegularExpressions.Match reference in ResourceUtilization.Reference.Matches(formula))
             {
                 var target = ResourceUtilization.Find(doc, reference.Groups[1].Value.Replace("\"\"", "\""));

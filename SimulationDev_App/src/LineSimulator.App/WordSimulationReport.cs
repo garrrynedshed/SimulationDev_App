@@ -58,6 +58,12 @@ internal static class WordSimulationReport
                     Metric("Warm-up (h)", r => r.Doc.Setting("warmup").ToString("G"));
                     Metric("Repeats", r => r.Doc.Setting("repeats").ToString("G"));
                     Metric("Random seed", r => r.Doc.Seed.ToString());
+                    if (current.Result.EndedEarly + (comparison?.Result.EndedEarly ?? 0) > 0 || HasStopCondition(current) || comparison != null && HasStopCondition(comparison))
+                    {
+                        Metric("Stop condition", r => r.Doc.Settings.GetValueOrDefault(ElementTypes.StopWhen, Value.Blank).Text is { Length: > 0 } stop ? stop : "None");
+                        Metric("Repeats that ended early", r => r.Result.EndedEarly.ToString("N0"));
+                        Metric("Measured time per repeat, average (h)", r => r.Result.MeasuredHours?.Mean.ToString("0.###") ?? "-");
+                    }
                     Metric("Output (completed units/h)", r => r.Result.Output.Mean.ToString("0.###"));
                     Metric("Parts entered", r => r.Result.PartsIn.ToString("N0"));
                     Metric("Parts exited", r => r.Result.PartsOut.ToString("N0"));
@@ -132,6 +138,8 @@ internal static class WordSimulationReport
         }
         finally { if (File.Exists(temp)) File.Delete(temp); }
     }
+
+    private static bool HasStopCondition(FinishedRun run) => !run.Doc.Settings.GetValueOrDefault(ElementTypes.StopWhen, Value.Blank).IsBlank;
 
     private static void AddResourceUtilization(XElement body, FinishedRun run, string scenario)
     {
