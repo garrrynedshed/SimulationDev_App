@@ -22,10 +22,13 @@ public static class Experiment
     private sealed record Case(double[] Output, Change? Change);
 
     // ---------------------------------------------------------------- building
-    public static Simulation Build(ModelDoc doc, int replication, ISimulationListener? listener = null, CancellationToken stop = default) =>
-        Build(doc, new Structure(doc), null, replication, listener, stop);
+    private static readonly Part NoPart = new();
+    /// <param name="fileDirectory">Where relative files that the model reads are found: the model's folder. Null: the current folder.</param>
+    public static Simulation Build(ModelDoc doc, int replication, ISimulationListener? listener = null, CancellationToken stop = default, string? fileDirectory = null) =>
+        Build(doc, new Structure(doc), null, replication, listener, stop, fileDirectory: fileDirectory);
 
-    private static Simulation Build(ModelDoc doc, Structure structure, Change? change, int replication, ISimulationListener? listener, CancellationToken stop, CollectionRepeat? recording = null, HourlyObservations? hourly = null)
+    private static Simulation Build(ModelDoc doc, Structure structure, Change? change, int replication, ISimulationListener? listener, CancellationToken stop,
+        CollectionRepeat? recording = null, HourlyObservations? hourly = null, string? fileDirectory = null)
     {
         var sim = new Simulation(doc.Seed, replication, listener, stop);
         var formulas = new ModelFormulas(doc,sim,structure);
@@ -35,10 +38,16 @@ public static class Experiment
             e["staffingSchedule"].IsBlank || ResourceFields.Staffing(e,clockStart) is not {} schedule
                 ? new Resource(sim,structure.KeyOf(e.Id),(int)e.Number("count")) : new Resource(sim,structure.KeyOf(e.Id),schedule));
         var nodes = new Dictionary<string, Node>();
+        // The last engine element of a model element built as several in a row, which its connections leave from.
+        var exits = new Dictionary<string, Node>();
+        var sequences = structure.InOrder.Any(e => e.Type == T.Sequence) ? new TransferBlocks.SequenceSet(doc, structure, sim, formulas) : null;
+        var transporters = TransporterBlocks.Build(sim, doc, structure);
+        var conveyors = ConveyorBlocks.Build(sim, doc, structure);
         if (hourly != null)
             foreach (var resource in resources.Values)
                 hourly.Resources.Add(resource.Key, resource.MeasureByClockHour(clockStart));
-        foreach (var element in structure.InOrder.Where(e => e.Type != T.Resource))
+        foreach (var element in structure.InOrder.Where(e => e.Type is not (T.Resource or T.Statistic or T.Failure or T.Sequence or T.Transporter or T.Conveyor
+                     or T.StateSet or T.Set)))
         {
             var e = SavedDistributions.EffectiveElement(doc, element);
             string key = structure.KeyOf(e.Id);
@@ -46,6 +55,9 @@ public static class Experiment
             double Seconds(string field) => e.Seconds(field) * Factor(field);
             Func<Part,long>? FormulaTime(string field) => e.Choice(field+"Varies") == "formula" ? formulas.Duration(e,key,field,change?.Field == field && change.ElementIds.Contains(e.Id) ? change.Factor : 1) : null;
             Duration Time(string field, string varies) => e.Choice(varies) == "formula" ? default : new(Seconds(field), e.Choice(varies) == T.Random);
+            bool IsFormula(string field) => e.Choice(field + "Varies") == "formula";
+            // Breakdowns and repairs happen to the station, not to a part.
+            Func<long>? WithoutPart(Func<Part, long>? time) => time == null ? null : () => time(NoPart);
             Func<Part,double>? Priority()
             {
                 if (e["priority"].IsBlank) return null;
@@ -57,10 +69,26 @@ public static class Experiment
             ResourceDemand[] Additional() => [.. ResourceFields.AdditionalRequests(e).Select(r => new ResourceDemand(resources[r.Id], r.Units))];
             ProcessOptions ProcessUse() => new(e.Cyclic ? 1 : ResourceFields.Units(e), Additional(),
                 Priority(),e.Choice("preemption") == "interrupt",e.Choice("interruptible") == "yes",formulas.ServiceStart(e),
-                ProcessActions.Of(e) == ProcessActions.SeizeDelay, LastInFirstOut(), e.Choice(ProcessActions.SetRule) switch
+                ProcessActions.Of(e) == ProcessActions.SeizeDelay, LastInFirstOut(), !e.Cyclic ? SetRule.Cyclic : e.Choice(ProcessActions.SetRule) switch
                 {
-                    ProcessActions.Preferred => SetRule.Preferred, ProcessActions.Random => SetRule.Random, _ => SetRule.Cyclic
-                }, TimeAllocations.Of(e));
+                    ProcessActions.Preferred => SetRule.Preferred, ProcessActions.Random => SetRule.Random,
+                    ProcessActions.MostFree => SetRule.LargestRemainingCapacity, ProcessActions.FewestBusy => SetRule.SmallestNumberBusy,
+                    ProcessActions.Specific => SetRule.SpecificMember, _ => SetRule.Cyclic
+                }, TimeAllocations.Of(e), StateSetBlock.Places(doc, e, resources),
+                ProcessActions.TakesSpecificMember(e) ? formulas.Numeric($"{e.DisplayName}, member's place", e.Choice(ProcessActions.SetIndex), key + "/member") : null,
+                e.Cyclic ? formulas.SaveMember(e) : null);
+            // Arena's Enter and Leave are several engine elements in a row: parts come into the first, and the last leads on.
+            Node Chain(params Node?[] steps)
+            {
+                Node[] built = [.. steps.OfType<Node>()];
+                for (int i = 1; i < built.Length; i++) built[i - 1].To(built[i]);
+                exits[e.Id] = built[^1];
+                return built[0];
+            }
+            // A load or unload time, if it can be other than 0.
+            Delay? Pause(string field, string name) => e.Choice(field + "Varies") == "formula" || Seconds(field) > 0
+                ? new Delay(sim, $"{key}/{name}", Time(field, field + "Varies"), FormulaTime(field), allocation: TimeAllocations.Of(e)) : null;
+            Func<Part, Location> WhereTo() => TransferBlocks.WhereTo(sim, e, key + "/move", doc, structure, formulas, sequences);
             CreateOptions CreateUse() => new(e.Choice(CreateArrivals.EntityType).Trim(),
                 e.Choice("arrivals") == T.Always ? null : formulas.PerArrival(e, key), formulas.MaxArrivals(e, key));
             nodes[e.Id] = e.Type switch
@@ -88,7 +116,8 @@ public static class Experiment
                     [new(resources[e["resource"].Text], ResourceFields.Units(e)), .. Additional()], TimeAllocations.Of(e)),
                 T.Process when e.Cyclic => new Process(sim,key,e.MemberIds.Select(id => resources[id]).ToArray(),Time("work","workVaries"),FormulaTime("work"),ProcessUse()),
                 T.Process => new Process(sim, key, resources[e["resource"].Text], Time("work", "workVaries"),FormulaTime("work"),ProcessUse()),
-                T.Seize => new Seize(sim,key,new(resources[e.Choice("resource")],ResourceFields.Units(e)),Priority(),LastInFirstOut()),
+                T.Seize => new Seize(sim,key,new(resources[e.Choice("resource")],ResourceFields.Units(e),StateSetBlock.Place(doc,e,e.Choice("resource"))),
+                    Priority(),LastInFirstOut()),
                 T.TrySeize => new TrySeize(sim,key,new(resources[e.Choice("resource")],ResourceFields.Units(e))),
                 T.Release => new Release(sim,key,new(resources[e.Choice("resource")],ResourceFields.Units(e))),
                 T.Decide when e.Choice("decideMode") == "formula" => new FormulaDecide(sim, key, formulas.Numeric(e,key,"condition")),
@@ -100,18 +129,78 @@ public static class Experiment
                 T.Decide when e.Choice("decideMode") == "hour" => new FormulaDecide(sim, key,
                     _ => ShiftSet.InHourRange(sim.Clock!.Value.Hour, (int)e.Number("hourStart"), (int)e.Number("hourEnd")) ? 1 : 0),
                 T.Decide => new Decide(sim, key, e.Number("yes") / 100),
+                T.Hold => new Hold(sim, key, AdvancedBlocks.Rule(e, key, formulas)),
+                T.Signal => AdvancedBlocks.Signal(sim, e, key, formulas),
+                T.Search => AdvancedBlocks.Search(sim, e, key, formulas, structure),
+                T.Remove => AdvancedBlocks.Remove(sim, e, key, formulas, structure),
+                T.Match => AdvancedBlocks.Match(sim, e, key, formulas),
+                T.Pickup => AdvancedBlocks.Pickup(sim, e, key, formulas, structure),
+                T.Dropoff => AdvancedBlocks.Dropoff(sim, e, key, formulas),
+                T.ReadWrite => ReadWriteBlock.Build(sim, e, key, formulas, fileDirectory ?? Environment.CurrentDirectory),
+                T.Store => VariableBlocks.BuildStore(sim, e, key),
+                T.Unstore => VariableBlocks.BuildUnstore(sim, e, key),
+                T.AdjustVariable => VariableBlocks.BuildAdjust(sim, e, key, formulas),
                 T.Dispose => new Dispose(sim, key),
-                T.Travel => new Travel(sim, key, e.Seconds("travelTime")),
+                T.Travel => new Travel(sim, key, Time("travelTime", "travelTimeVaries"), FormulaTime("travelTime")),
+                T.Location => new Location(sim, key, e.To[0] == null ? 0 : 1),
+                // A place for transporter units only, or on a conveyor's path only, where no part arrives.
+                T.Enter when e.To[0] == null => new Location(sim, key, 0),
+                // As Arena's Enter: the station, the unload time, then what brought the part is given back.
+                T.Enter => Chain(new Location(sim, key), Pause(EnterLeaveBlocks.Unload, "unload"), e.Choice(EnterLeaveBlocks.TransferIn) switch
+                {
+                    T.Free => new Free(sim, key + "/free", transporters[e.Choice(TransporterBlocks.Carrier)]),
+                    T.Exit => new Exit(sim, key + "/exit", conveyors[e.Choice(ConveyorBlocks.Belt)]),
+                    T.Release => new Release(sim, key + "/release", new(resources[e.Choice(EnterLeaveBlocks.Resource)])),
+                    _ => (Node?)null
+                }),
+                // As Arena's Leave: what will carry the part, the load time, then the move.
+                T.Leave => Chain(e.Choice(EnterLeaveBlocks.TransferOut) switch
+                {
+                    T.Seize => new Seize(sim, key, new(resources[e.Choice(EnterLeaveBlocks.Resource)]), Priority()),
+                    T.Request => TransporterBlocks.BuildRequest(sim, e, key, transporters[e.Choice(TransporterBlocks.Carrier)], formulas),
+                    T.Access => ConveyorBlocks.BuildAccess(sim, e, key, conveyors[e.Choice(ConveyorBlocks.Belt)], formulas),
+                    _ => (Node)new Assign(sim, key, _ => { })
+                }, Pause(EnterLeaveBlocks.Load, "load"), !EnterLeaveBlocks.Moves(e) ? null : e.Choice(EnterLeaveBlocks.ConnectType) switch
+                {
+                    T.Transport => new Transport(sim, key + "/move", transporters[e.Choice(TransporterBlocks.Carrier)], WhereTo()),
+                    T.Convey => new Convey(sim, key + "/move", conveyors[e.Choice(ConveyorBlocks.Belt)], WhereTo()),
+                    _ => (Node)TransferBlocks.Build(sim, e, key + "/move", doc, structure, formulas, sequences,
+                        Time(TransferBlocks.RouteTime, TransferBlocks.RouteTimeVaries), FormulaTime(TransferBlocks.RouteTime))
+                }),
+                T.Request => TransporterBlocks.BuildRequest(sim, e, key, transporters[e.Choice(TransporterBlocks.Carrier)], formulas),
+                T.Transport => new Transport(sim, key, transporters[e.Choice(TransporterBlocks.Carrier)],
+                    TransferBlocks.WhereTo(sim, e, key, doc, structure, formulas, sequences)),
+                T.Free => new Free(sim, key, transporters[e.Choice(TransporterBlocks.Carrier)]),
+                T.Access => ConveyorBlocks.BuildAccess(sim, e, key, conveyors[e.Choice(ConveyorBlocks.Belt)], formulas),
+                T.Convey => new Convey(sim, key, conveyors[e.Choice(ConveyorBlocks.Belt)],
+                    TransferBlocks.WhereTo(sim, e, key, doc, structure, formulas, sequences)),
+                T.Exit => new Exit(sim, key, conveyors[e.Choice(ConveyorBlocks.Belt)]),
+                T.StartConveyor or T.StopConveyor => new ConveyorSwitch(sim, key, conveyors[e.Choice(ConveyorBlocks.Belt)], e.Type == T.StartConveyor),
+                T.Route or T.PickStation => TransferBlocks.Build(sim, e, key, doc, structure, formulas, sequences,
+                    Time(TransferBlocks.RouteTime, TransferBlocks.RouteTimeVaries), FormulaTime(TransferBlocks.RouteTime)),
                 T.Buffer => new PartBuffer(sim, key, (int)e.Number("holds")),
                 T.Station => new Station(sim, key, new(Time("cycle", "cycleVaries"),
-                    e.Breakdowns ? Seconds("breakdownEvery") : 0, e.Breakdowns ? Duration.Random(Seconds("repair")) : default,
+                    e.Breakdowns && !IsFormula("breakdownEvery") ? Seconds("breakdownEvery") : 0,
+                    e.Breakdowns && !IsFormula("repair") ? new(Seconds("repair"), e.Choice("repairVaries") != T.Same) : default,
                     e.Changeovers ? (int)e.Number("changeoverEvery") : 0, e.Changeovers ? Time("changeover", "changeoverVaries") : default,
-                    TimeAllocations.Of(e)),FormulaTime("cycle")),
+                    TimeAllocations.Of(e))
+                {
+                    // Old models have no choice for breakdowns, which were always random.
+                    RegularBreakdowns = e.Choice("breakdownEveryVaries") == T.Same,
+                    TimeToBreakdown = e.Breakdowns ? WithoutPart(FormulaTime("breakdownEvery")) : null,
+                    RepairTime = e.Breakdowns ? WithoutPart(FormulaTime("repair")) : null,
+                    ChangeoverTime = e.Changeovers ? FormulaTime("changeover") : null
+                }, FormulaTime("cycle")),
                 _ => throw new InvalidOperationException($"No engine element for {e.Type}.")
             };
         }
+        // Every exit is connected, except that of a place for transporter units only.
         foreach (var e in structure.InOrder)
-            for (int i = 0; i < e.To.Length; i++) nodes[e.Id].To(nodes[e.To[i]!], i);
+            for (int i = 0; i < e.To.Length; i++)
+                if (e.To[i] is { } to) exits.GetValueOrDefault(e.Id, nodes[e.Id]).To(nodes[to], i);
+        foreach (var e in structure.InOrder.Where(e => e.Type == T.Statistic)) StatisticBlock.Build(sim, e, structure.KeyOf(e.Id), formulas);
+        foreach (var e in structure.InOrder.Where(e => e.Type == T.Failure))
+            FailureBlock.Build(e, structure.KeyOf(e.Id), resources[e.Choice(FailureBlock.Resource)], formulas);
         sim.StopWhen = formulas.StopWhen();
         return sim;
     }
@@ -123,7 +212,10 @@ public static class Experiment
         if (doc.Elements.Count == 0) throw new RunProblemException(new("The model is empty", "Add elements before running it.", []));
     }
 
-    public static RunResult Run(ModelDoc doc, Action<RunProgress>? progress = null, CancellationToken stop = default, string? csvStaging = null, string? csvDirectory = null)
+    /// <param name="limits">Also find what limits output, by running the model again with each candidate 10% faster.
+    /// Scenarios to compare leave it out.</param>
+    public static RunResult Run(ModelDoc doc, Action<RunProgress>? progress = null, CancellationToken stop = default, string? csvStaging = null,
+        string? csvDirectory = null, bool limits = true)
     {
         CheckRunnable(doc, csvDirectory);
         var structure = new Structure(doc);
@@ -132,7 +224,7 @@ public static class Experiment
         double hours = doc.Setting("hours"), warmup = doc.Setting("warmup");
 
         // Step 1: the unchanged model, and everything that could limit it 10% shorter.
-        var candidates = repeats == 1 ? [] : Candidates(structure);
+        var candidates = repeats == 1 || !limits ? [] : Candidates(structure);
         var baseRuns = new Detail[repeats];
         var hourly = new HourlyObservations[repeats];
         AnimationTrace? animationTrace = null;
@@ -178,6 +270,8 @@ public static class Experiment
                     g.Sum(v => v.FirstContactCount), g.Sum(v => v.FirstContactSeconds)))],
             ResourceSeizures = baseRuns[0].Seizures.Keys.ToDictionary(key => key, key => baseRuns.Select(run => run.Seizures[key]).ToArray()),
             Statistics = RecordedStatistics(baseRuns),
+            Responses = Responses(baseRuns, baseline),
+            Frequencies = FrequencyStatistics(doc, baseRuns),
             Entities = EntityStatistics(baseRuns),
             Output = output, LowestRun = baseline.Min(), HighestRun = baseline.Max(),
             MeasuredHours = Estimate.Of([.. baseRuns.Select(r => r.MeasuredHours)]), EndedEarly = baseRuns.Count(r => r.EndedEarly),
@@ -214,7 +308,7 @@ public static class Experiment
                 {
                     using var recording = changes[c] == null && csvStaging != null ? new CollectionRepeat(csvStaging, csvErrors) : null;
                     var observation = changes[c] == null ? hourly[r] = new HourlyObservations() : null;
-                    var sim = Build(doc, structure, changes[c], r, null, stop, recording, observation);
+                    var sim = Build(doc, structure, changes[c], r, null, stop, recording, observation, csvDirectory);
                     if (changes[c] == null && r == 0)
                         animationTrace = sim.RunWithAnimationTrace(warmup * 3600, hours * 3600);
                     else
@@ -239,6 +333,32 @@ public static class Experiment
 
     private static double[] Difference(double[] a, double[] b) => [.. a.Zip(b, (x, y) => x - y)];
 
+    /// Each response with a value in every repeat, in the order of the results.
+    private static RunResponse[] Responses(Detail[] runs, double[] output)
+    {
+        var list = new List<RunResponse> { new("output", output) };
+        void Add(string key, IEnumerable<double?> values)
+        {
+            double?[] each = [.. values];
+            if (each.All(v => v is { } x && double.IsFinite(x))) list.Add(new(key, [.. each.Select(v => v!.Value)]));
+        }
+        Add("parts/in", runs.Select(r => (double?)r.AllParts.In));
+        Add("parts/out", runs.Select(r => (double?)r.AllParts.Out));
+        Add("parts/inside", runs.Select(r => (double?)r.AllParts.WorkInProcess));
+        Add("parts/time", runs.Select(r => r.AllParts.Total.Mean));
+        Add("parts/waiting", runs.Select(r => r.AllParts.Total.Count > 0 ? r.AllParts.Waiting : null));
+        for (int i = 0; i < runs[0].Measures.Count; i++)
+        {
+            var (kind, key, _) = runs[0].Measures[i];
+            Add($"measure/{kind}/{key}", runs.Select(r => r.Measures[i].Value));
+        }
+        foreach (string name in runs[0].Counters.Keys.Order(StringComparer.OrdinalIgnoreCase)) Add($"counter/{name}", runs.Select(r => (double?)r.Counters[name]));
+        foreach (string name in runs[0].Tallies.Keys.Order(StringComparer.OrdinalIgnoreCase)) Add($"tally/{name}", runs.Select(r => r.Tallies[name].Mean));
+        foreach (string name in runs[0].Levels.Keys.Order(StringComparer.OrdinalIgnoreCase)) Add($"level/{name}", runs.Select(r => (double?)r.Levels[name].Mean));
+        foreach (string name in runs[0].Outputs.Keys.Order(StringComparer.OrdinalIgnoreCase)) Add($"end/{name}", runs.Select(r => (double?)r.Outputs[name]));
+        return [.. list];
+    }
+
     /// Counters: the count in each repeat. Tallies: the average observation in each repeat that observed anything.
     private static RecordedStatistic[] RecordedStatistics(Detail[] runs) =>
     [
@@ -252,6 +372,39 @@ public static class Experiment
             var seen = runs.Select(r => r.Tallies[name]).Where(t => t.Count > 0).ToList();
             return new RecordedStatistic(name, false, seen.Count == 0 ? null : Estimate.Of([.. seen.Select(t => t.Mean!.Value)]),
                 seen.Count == 0 ? null : seen.Min(t => t.Minimum), seen.Count == 0 ? null : seen.Max(t => t.Maximum), seen.Sum(t => t.Count), seen.Count);
+        }),
+        // Time-persistent: the average over the measured time in each repeat, and the extremes it held in any.
+        .. runs[0].Levels.Keys.Order(StringComparer.OrdinalIgnoreCase).Select(name => new RecordedStatistic(name, false,
+            Estimate.Of([.. runs.Select(r => r.Levels[name].Mean)]), runs.Min(r => r.Levels[name].Minimum), runs.Max(r => r.Levels[name].Maximum), 0, runs.Length)
+            { Kind = StatisticKind.TimePersistent }),
+        // Output: the value at the end of each repeat.
+        .. runs[0].Outputs.Keys.Order(StringComparer.OrdinalIgnoreCase).Select(name =>
+        {
+            var values = runs.Select(r => r.Outputs[name]).ToList();
+            return new RecordedStatistic(name, false, Estimate.Of(values), values.Min(), values.Max(), 0, runs.Length) { Kind = StatisticKind.Output };
+        })
+    ];
+
+    /// Each value that a frequency statistic held in any repeat. A repeat in which it never held a value spent none of its time there.
+    private static FrequencyStatistic[] FrequencyStatistics(ModelDoc doc, Detail[] runs) =>
+    [
+        .. runs[0].Frequencies.Keys.Order(StringComparer.OrdinalIgnoreCase).Select(name =>
+        {
+            var statistic = doc.Elements.FirstOrDefault(e => e.Type == T.Statistic && StatisticBlock.NameOf(e).Equals(name, StringComparison.OrdinalIgnoreCase)
+                && StatisticBlock.ReadsState(e));
+            var values = runs.SelectMany(r => r.Frequencies[name].Keys).Distinct().Order().ToList();
+            // A resource's states: those of its state set in the set's order, then Arena's: idle, busy, inactive, failed.
+            var states = statistic == null ? null : StatisticBlock.StateNames(doc, statistic);
+            if (states != null) values = [.. states.Select(s => s.Value).Where(values.Contains), .. values.Where(v => !states.Any(s => s.Value == v))];
+            var names = states?.ToDictionary(s => s.Value, s => s.Name);
+            (long Time, long Stays) At(Detail r, double value) => r.Frequencies[name].GetValueOrDefault(value);
+            return new FrequencyStatistic(name, [.. values.Select(v =>
+            {
+                var shares = runs.Select(r => (double)At(r, v).Time / r.Frequencies[name].Values.Sum(x => x.Time)).ToList();
+                var stays = runs.Select(r => (double)At(r, v).Stays).ToList();
+                return new FrequencyValue(v, names?.GetValueOrDefault(v), Estimate.Of(shares), Estimate.Of(stays),
+                    runs.Sum(r => At(r, v).Time) / 1e6 / stays.Sum());
+            })]);
         })
     ];
 
@@ -320,6 +473,10 @@ public static class Experiment
         public readonly List<(MeasureKind Kind, string Key, double? Value)> Measures = [];
         public readonly Dictionary<string, double> Counters;
         public readonly Dictionary<string, Observations> Tallies;
+        public readonly Dictionary<string, (double Mean, double Minimum, double Maximum)> Levels;
+        public readonly Dictionary<string, double> Outputs;
+        /// For each frequency statistic, the time in microseconds at each value it held, and the stays.
+        public readonly Dictionary<string, Dictionary<double, (long Time, long Stays)>> Frequencies;
         /// After the warm-up, up to the end of the run: less than the run setting if it ended early.
         public readonly double MeasuredHours;
         public readonly bool EndedEarly;
@@ -336,6 +493,9 @@ public static class Experiment
             EntityTypes = sim.Entities.Types.ToDictionary(t => t.Key, t => EntityFigures.Of(t.Value));
             Counters = sim.Statistics.Counters.ToDictionary(StringComparer.OrdinalIgnoreCase);
             Tallies = sim.Statistics.Tallies.ToDictionary(StringComparer.OrdinalIgnoreCase);
+            Levels = sim.Statistics.Levels.ToDictionary(l => l.Key, l => (l.Value.Mean, l.Value.Minimum, l.Value.Maximum), StringComparer.OrdinalIgnoreCase);
+            Outputs = sim.Statistics.Outputs.ToDictionary(StringComparer.OrdinalIgnoreCase);
+            Frequencies = sim.Statistics.Frequencies.ToDictionary(f => f.Key, f => f.Value.Values.ToDictionary(), StringComparer.OrdinalIgnoreCase);
             foreach (var node in sim.Nodes)
                 switch (node)
                 {
@@ -356,6 +516,22 @@ public static class Experiment
                         Measures.Add((MeasureKind.WaitSeconds, hold.Key, hold.WaitSeconds.Mean));
                         Measures.Add((MeasureKind.PartsWaiting, hold.Key, hold.PartsWaiting.Mean));
                         break;
+                    case Hold h:
+                        Measures.Add((MeasureKind.HeldSeconds, h.Key, h.WaitSeconds.Mean));
+                        Measures.Add((MeasureKind.PartsWaiting, h.Key, h.PartsWaiting.Mean));
+                        break;
+                    case Request r:
+                        Measures.Add((MeasureKind.UnitWaitSeconds, r.Key, r.WaitSeconds.Mean));
+                        Measures.Add((MeasureKind.PartsWaiting, r.Key, r.PartsWaiting.Mean));
+                        break;
+                    case Access a:
+                        Measures.Add((MeasureKind.SpaceWaitSeconds, a.Key, a.WaitSeconds.Mean));
+                        Measures.Add((MeasureKind.PartsWaiting, a.Key, a.PartsWaiting.Mean));
+                        break;
+                    case Match m:
+                        Measures.Add((MeasureKind.MatchSeconds, m.Key, m.WaitSeconds.Mean));
+                        Measures.Add((MeasureKind.PartsWaiting, m.Key, m.PartsWaiting.Mean));
+                        break;
                     case Release:
                         break;
                     case Batch batch:
@@ -375,6 +551,21 @@ public static class Experiment
                 if (r.IsScheduled) Measures.Add((MeasureKind.ScheduledCapacity,r.Key,r.MeanStaffedCapacity));
                 Seizures.Add(r.Key,r.Seizures);
                 Measures.Add((MeasureKind.ResourceSeizures,r.Key,r.Seizures));
+                if (r.CanFail)
+                {
+                    Measures.Add((MeasureKind.ResourceDown, r.Key, r.Failed.Mean));
+                    Measures.Add((MeasureKind.ResourceFailures, r.Key, r.Failures));
+                }
+            }
+            foreach (var t in sim.Transporters)
+            {
+                Measures.Add((MeasureKind.TransporterBusy, t.Key, t.BusyUnits.Mean));
+                Measures.Add((MeasureKind.TransporterInUse, t.Key, t.BusyUnits.Mean / t.Units.Count));
+            }
+            foreach (var c in sim.Conveyors)
+            {
+                Measures.Add((MeasureKind.ConveyorParts, c.Key, c.PartsOn.Mean));
+                Measures.Add((MeasureKind.ConveyorUse, c.Key, c.CellsTaken.Mean / c.TotalCells));
             }
         }
     }
@@ -389,6 +580,10 @@ public static class Experiment
         public double WarmupSeconds => warmupSeconds;
     }
 
+    // An element built as several engine elements names the others after its own key, as in "enter 1/unload".
+    private static readonly System.Text.RegularExpressions.Regex EngineKey = new(@"\b[a-z][A-Za-z]* [0-9]+(?:/(?:unload|free|exit|release|load|move)\b)?\b",
+        System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
     private static RunProblem Explain(Exception problem, Structure s, Change? change, int replication)
     {
         string Name(string key) => s.ByKey(key)!.DisplayName;
@@ -396,7 +591,9 @@ public static class Experiment
         string Testing() => change == null ? "" : $", while testing a change at {(change.Key == Arrivals ? "the arrivals" : Name(change.Key))}";
         string When(double seconds) => $"after {Show(seconds)} of simulated time, in repeat {replication + 1}" + Testing();
 
-        if (problem is FormatException) return new("Formula error", $"{problem.Message} (repeat {replication+1})", []);
+        // The engine names elements by their keys, such as "resource 1": the model's names are shown instead.
+        if (problem is FormatException)
+            return new("Formula error", $"{EngineKey.Replace(problem.Message, m => s.ByKey(m.Value)?.DisplayName ?? m.Value)} (repeat {replication+1})", []);
         if (problem is NothingMeasuredException nothing)
         {
             string when = (nothing.Seconds == 0 ? $"at the start of repeat {replication + 1}{Testing()}" : When(nothing.Seconds))
@@ -412,7 +609,7 @@ public static class Experiment
 
         var d = (DeadlockException)problem;
         var back = d.Waits.FirstOrDefault(w => s.IsBefore(s.ByKey(w.WaitsFor)!, s.ByKey(w.Element)!), d.Waits[0]);
-        string[] keys = [.. d.Waits.Select(w => w.Element).Distinct()];
+        string[] keys = [.. d.Waits.Select(w => s.KeyOf(s.ByKey(w.Element)!.Id)).Distinct()];
         string fix = s.ByKey(back.Element)!.Type == T.Buffer
             ? $"Let {Name(back.Element)} hold more parts."
             : $"Add a Buffer on the connection from {Name(back.Element)} back to {Name(back.WaitsFor)}, so that parts can wait there.";

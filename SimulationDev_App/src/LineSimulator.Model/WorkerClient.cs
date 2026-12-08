@@ -19,7 +19,9 @@ public sealed class WorkerClient(string workerPath)
     public Process? Current { get; private set; }
 
     /// Throws RunProblemException if there is no result, and OperationCanceledException if it was stopped.
-    public async Task<RunResult> RunAsync(ModelDoc doc, Action<RunProgress> progress, CancellationToken stop, string? csvDirectory = null, bool exportCsv = true)
+    /// <param name="findLimits">Also find what limits output. Scenarios to compare leave it out, and run faster.</param>
+    public async Task<RunResult> RunAsync(ModelDoc doc, Action<RunProgress> progress, CancellationToken stop, string? csvDirectory = null, bool exportCsv = true,
+        bool findLimits = true)
     {
         var errors = new StringBuilder();
         using var worker = new Process
@@ -38,6 +40,7 @@ public sealed class WorkerClient(string workerPath)
             worker.StartInfo.Environment["LINESIM_CSV_STAGING"] = export.Staging;
             worker.StartInfo.Environment["LINESIM_CSV_DIRECTORY"] = csvDirectory ?? Environment.CurrentDirectory;
         }
+        if (!findLimits) worker.StartInfo.Environment["LINESIM_LIMITS"] = "off";
         worker.ErrorDataReceived += (_, e) => { if (e.Data != null) lock (errors) errors.AppendLine(e.Data); };
         try { worker.Start(); }
         catch (System.ComponentModel.Win32Exception)

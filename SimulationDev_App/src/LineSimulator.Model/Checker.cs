@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace LineSimulator.Model;
 
 /// <param name="Field">Field key, "name", "to0", "to1", "in", or "" for none.</param>
@@ -12,8 +14,12 @@ public static class Checker
     public static List<Problem> Check(ModelDoc doc, string? csvDirectory = null)
     {
         var problems = new List<Problem>();
-        var entered = doc.Elements.SelectMany(e => e.To).OfType<string>().ToHashSet();
+        var entered = doc.Elements.SelectMany(e => e.To).OfType<string>().Concat(doc.Elements.SelectMany(e => TransferBlocks.Destinations(doc, e))).ToHashSet();
         var reached = Reached(doc);
+        // Places where no part arrives: for transporter units only, or on a conveyor's path only.
+        var placesOnly = TransporterBlocks.UnitPlaces(doc);
+        placesOnly.UnionWith(ConveyorBlocks.BeltPlaces(doc));
+        placesOnly.ExceptWith(entered);
         var names = doc.Elements.Select(e => e.Name.Trim().ToUpperInvariant()).CountBy(n => n).ToDictionary();
         bool hasCreate = doc.Elements.Any(e => e.Type == ElementTypes.Create);
         int clockCount = doc.Elements.Count(e => e.Type == ElementTypes.ShiftClock);
@@ -21,6 +27,8 @@ public static class Checker
 
         ModelFormulas? formulas = null;
         try { formulas = new(doc, new(doc.Seed,0), new Structure(doc)); }
+        catch (FormatException ex) { problems.Add(new(Editor.SettingsId,"Run settings",[new("declarations", ex.Message,false)])); }
+        try { formulas?.CheckExpressions(); }
         catch (FormatException ex) { problems.Add(new(Editor.SettingsId,"Run settings",[new("declarations", ex.Message,false)])); }
         int clockStart = 0;
         try { clockStart = ResourceFields.ClockStart(doc); }
@@ -70,12 +78,24 @@ public static class Checker
                 if (members.Length == 0 || members.Distinct().Count() != members.Length)
                     faults.Add(new("resourceMembers","Choose at least one member and list each only once.",false));
                 foreach (string id in members)
-                    if (doc.Find(id) is not { Type: ElementTypes.Resource } || capacities.GetValueOrDefault(id) != 1)
-                        faults.Add(new("resourceMembers",$"Member '{id}' must reference a Resource with capacity 1.",false));
+                    if (doc.Find(id) is not { Type: ElementTypes.Resource })
+                        faults.Add(new("resourceMembers",$"Member '{id}' must reference a Resource.",false));
             }
             CheckResources(doc,e,capacities,faults);
             if (e.Type == CollectionBlock.Key) CollectionBlock.Check(e, formulas, csvDirectory, destinations, faults);
             if (e.Type == ElementTypes.Record) RecordBlock.Check(doc, e, formulas, faults);
+            if (AdvancedBlocks.Uses(e)) AdvancedBlocks.Check(e, formulas, faults);
+            if (e.Type == ElementTypes.Statistic) StatisticBlock.Check(doc, e, formulas, faults);
+            if (e.Type == ElementTypes.Failure) FailureBlock.Check(e, formulas, faults);
+            if (e.Type == ElementTypes.StateSet) StateSetBlock.Check(e, faults);
+            if (e.Type == ElementTypes.Set) SetBlock.Check(doc, e, faults);
+            if (e.Type is ElementTypes.Seize or ElementTypes.Process) StateSetBlock.CheckState(doc, e, faults);
+            if (e.Type == ElementTypes.ReadWrite) ReadWriteBlock.Check(e, formulas, csvDirectory, faults);
+            if (TransferBlocks.Uses(e)) TransferBlocks.Check(doc, e, formulas, faults);
+            if (TransporterBlocks.Uses(e)) TransporterBlocks.Check(doc, e, formulas, faults);
+            if (ConveyorBlocks.Uses(e)) ConveyorBlocks.Check(doc, e, formulas, faults);
+            if (EnterLeaveBlocks.Uses(e)) EnterLeaveBlocks.Check(doc, e, formulas, faults);
+            if (VariableBlocks.Uses(e)) VariableBlocks.Check(doc, e, formulas, faults);
             if (e.Name.Trim() == "") faults.Add(new("name", "Enter a name.", true));
             else if (names[e.Name.Trim().ToUpperInvariant()] > 1) faults.Add(new("name", "Another element has the same name. Give each its own.", false));
             foreach (var f in e.ShownFields)
@@ -84,6 +104,11 @@ public static class Checker
                 {
                     if (f.Key is "shiftSet" or "shiftMember") continue; // Catalog references are validated above.
                     if (e.Type == ElementTypes.Record && f.Kind == FieldKind.Script) continue; // RecordBlock.Check above.
+                    if ((AdvancedBlocks.Uses(e) || TransferBlocks.Uses(e) || TransporterBlocks.Uses(e) || ConveyorBlocks.Uses(e) || VariableBlocks.Uses(e)
+                            || EnterLeaveBlocks.Uses(e)
+                            || e.Type is ElementTypes.Statistic or ElementTypes.Failure or ElementTypes.ReadWrite)
+                        && f.Kind == FieldKind.Script)
+                        continue; // Checked above.
                     if (f.Kind == FieldKind.Distribution)
                     {
                         if (e[f.Key].IsBlank) faults.Add(new(f.Key, "Choose a saved distribution.", true));
@@ -122,8 +147,22 @@ public static class Checker
                         for (int i = 0; i < lines.Length; i++) formulas?.Numeric($"Condition {i + 1}", lines[i], e.Id);
                     }
                     else if (f.Key == "startTimeAttribute") formulas?.ServiceStart(e);
-                    else if (f.Key is "work" or "cycle" && e.Choice(f.Key+"Varies") == "formula")
-                        formulas?.Duration(e,e.Id,f.Key,1);
+                    else if (f.Key == ProcessActions.SetIndex)
+                    {
+                        string index = e.Choice(f.Key).Trim();
+                        int count = e.MemberIds.Length;
+                        if (index == "") faults.Add(new(f.Key, "Enter the member's place in the list, such as 2, or a formula that gives it, such as an attribute.", true));
+                        else if (double.TryParse(index, NumberStyles.Float, CultureInfo.InvariantCulture, out double place)
+                            && (place != Math.Floor(place) || place < 1 || place > count) && count > 0)
+                            faults.Add(new(f.Key, count == 1 ? "The set has one member, so its place is 1." : $"The set has members 1 to {count}.", false));
+                        else formulas?.Numeric(e, e.Id, f.Key);
+                    }
+                    else if (f.Key == ProcessActions.SaveAttribute) formulas?.SaveMember(e);
+                    else if (f.Kind == FieldKind.Time && e.Choice(f.Key+"Varies") == "formula")
+                    {
+                        if (e[f.Key].Show(CultureInfo.InvariantCulture).Trim() == "") faults.Add(new(f.Key, $"Enter the formula for \"{f.Label}\", such as TRIA(5, 8, 12).", true));
+                        else formulas?.Duration(e,e.Id,f.Key,1);
+                    }
                     else
                     {
                         var limits = f.Key == "count" && !string.IsNullOrWhiteSpace(e.Choice("staffingSchedule"))
@@ -134,10 +173,12 @@ public static class Checker
                 }
                 catch (FormatException ex) { faults.Add(new(f.Key,ex.Message,false)); }
             }
+            // A place for transporter units only, or on a conveyor's path only, where no part arrives, needs no connections.
+            bool placeOnly = placesOnly.Contains(e.Id);
             for (int i = 0; i < e.To.Length; i++)
-                if (e.To[i] == null && e.ExitLabels.ElementAtOrDefault(i) is var exit)
+                if (e.To[i] == null && !placeOnly && e.ExitLabels.ElementAtOrDefault(i) is var exit)
                     faults.Add(new($"to{i}", string.IsNullOrEmpty(exit) ? "Connect it to the next element." : $"Connect \"{exit}\" to the next element.", true));
-            if (e.Kind.CanBeConnectedTo)
+            if (e.Kind.CanBeConnectedTo && !placeOnly)
             {
                 if (!entered.Contains(e.Id)) faults.Add(new("in", "Connect an element to it.", true));
                 else if (hasCreate && !reached.Contains(e.Id)) faults.Add(new("in", "No parts can reach it. Connect it to the rest of the model.", true));
@@ -193,14 +234,21 @@ public static class Checker
         if (f.Kind == FieldKind.Choice) return f.Options.Any(o => o.Code == v.Text) ? null : new(f.Key, $"Choose \"{label}\".", true);
         if (f.Kind == FieldKind.Reference)
         {
+            // A reference that is blank when missing can stay blank, as a Resource's state set.
+            if (v.IsBlank && f.MissingValue is { IsBlank: true }) return null;
             string name = ElementTypes.Get(f.ReferenceTo).Name;
-            return doc.Find(v.Text)?.Type == f.ReferenceTo ? null
-                : new(f.Key, doc.Elements.Any(e => e.Type == f.ReferenceTo) ? $"Choose a {name}." : $"Add a {name} to the canvas, then choose it here.", true);
+            return doc.Find(v.Text) is { } target && ElementTypes.Fits(f, target) ? null
+                : new(f.Key, doc.Elements.Any(e => ElementTypes.Fits(f, e)) ? $"Choose a {name}." : $"Add a {name} to the canvas, then choose it here.", true);
         }
         string unit = f.Kind == FieldKind.Time ? v.Unit : f.Suffix;
         if (v.IsBlank) return new(f.Key, $"Enter \"{label}\" in {unit}.", true);
         string? rule = null;
         if (v.Number is { } n && n > f.Max && f.Kind != FieldKind.Percent) rule = $"{f.Max:N0} or less";
+        else if (f.Kind == FieldKind.Time && f.Key is TransferBlocks.RouteTime or EnterLeaveBlocks.Unload or EnterLeaveBlocks.Load)
+        {
+            // A route can take no time, as Arena's Connect, and so can loading and unloading.
+            if (v.Number is not >= 0) rule = "0 or more";
+        }
         else if (f.Kind == FieldKind.Time)
         {
             if (v.Number is not > 0) rule = "a number above 0";
@@ -224,7 +272,7 @@ public static class Checker
         var seen = new HashSet<string>();
         var todo = new Stack<Element>(doc.Elements.Where(e => e.Type == ElementTypes.Create));
         while (todo.TryPop(out var e))
-            foreach (var next in e.To.Select(doc.Find).OfType<Element>().Where(n => seen.Add(n.Id))) todo.Push(next);
+            foreach (var next in e.To.Concat(TransferBlocks.Destinations(doc, e)).Select(doc.Find).OfType<Element>().Where(n => seen.Add(n.Id))) todo.Push(next);
         return seen;
     }
 
@@ -238,7 +286,9 @@ public static class Checker
             {
                 if (next.Type == ElementTypes.Station) return false;
                 if (next.Type is ElementTypes.Buffer or ElementTypes.Decide or ElementTypes.Assign or CollectionBlock.Key or ElementTypes.Record
-                    or ElementTypes.Batch or ElementTypes.Separate) todo.Push(next);
+                    or ElementTypes.Batch or ElementTypes.Separate or ElementTypes.Signal or ElementTypes.Search or ElementTypes.Remove
+                    or ElementTypes.Pickup or ElementTypes.Dropoff or ElementTypes.ReadWrite or ElementTypes.StartConveyor or ElementTypes.StopConveyor)
+                    todo.Push(next);
             }
         return true;
     }

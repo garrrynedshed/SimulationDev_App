@@ -118,7 +118,9 @@ public sealed class Words
     public (string What, string Average, string Range) Describe(Measure m)
     {
         string name = Name(m.Key);
-        int places = Math.Abs(m.Kind == MeasureKind.WaitSeconds ? m.Value.Mean / 60 : m.Value.Mean) >= 1 ? 1 : 2;
+        int places = Math.Abs(m.Kind is MeasureKind.WaitSeconds or MeasureKind.HeldSeconds or MeasureKind.MatchSeconds or MeasureKind.UnitWaitSeconds
+            or MeasureKind.SpaceWaitSeconds
+            ? m.Value.Mean / 60 : m.Value.Mean) >= 1 ? 1 : 2;
         string Show(double x) => Rounded(x, places);
         string Both(Func<double, string> f) => !m.Value.HasInterval ? "unavailable (one repeat)" : $"{f(m.Value.Low)} to {f(m.Value.High)}";
         return m.Kind switch
@@ -132,6 +134,16 @@ public sealed class Words
             MeasureKind.ScheduledCapacity => ($"{name}: staffed units on average", Show(m.Value.Mean), Both(Show)),
             MeasureKind.PartsWaiting => ($"{name}: parts waiting in its queue, at any moment", Show(m.Value.Mean), Both(Show)),
             MeasureKind.ResourceBusy => ($"{name}: units busy, at any moment", Show(m.Value.Mean), Both(Show)),
+            MeasureKind.HeldSeconds => ($"{name}: wait until released, min", Show(m.Value.Mean / 60), Both(x => Show(x / 60))),
+            MeasureKind.MatchSeconds => ($"{name}: wait for a match, min", Show(m.Value.Mean / 60), Both(x => Show(x / 60))),
+            MeasureKind.ResourceDown => ($"{name}: down for failures (% of the time)", Percent(m.Value.Mean), Both(Percent)),
+            MeasureKind.ResourceFailures => ($"{name}: failures per repeat", m.Value.Mean.ToString("0.###", Culture), Both(Show)),
+            MeasureKind.UnitWaitSeconds => ($"{name}: wait for a transporter unit, min", Show(m.Value.Mean / 60), Both(x => Show(x / 60))),
+            MeasureKind.TransporterBusy => ($"{name}: units busy, at any moment", Show(m.Value.Mean), Both(Show)),
+            MeasureKind.TransporterInUse => ($"{name}: mean use (% of its units)", Percent(m.Value.Mean), Both(Percent)),
+            MeasureKind.SpaceWaitSeconds => ($"{name}: wait for space on the conveyor, min", Show(m.Value.Mean / 60), Both(x => Show(x / 60))),
+            MeasureKind.ConveyorParts => ($"{name}: parts on it, at any moment", Show(m.Value.Mean), Both(Show)),
+            MeasureKind.ConveyorUse => ($"{name}: mean use (% of its cells)", Percent(m.Value.Mean), Both(Percent)),
             _ => ($"{name}: wait before work starts, min", Show(m.Value.Mean / 60), Both(x => Show(x / 60)))
         };
     }
@@ -161,8 +173,16 @@ public sealed class Words
     {
         string Show(double? x) => x is double v ? (Math.Round(v, Math.Abs(v) >= 100 ? 1 : 3) + 0.0).ToString(Math.Abs(v) >= 100 ? "0.#" : "0.###", Culture) : "-";
         string range = s.Value is not { } e ? "nothing recorded" : !e.HasInterval ? "unavailable (one repeat)" : $"{Show(e.Low)} to {Show(e.High)}";
-        return [s.Name + (s.IsCounter ? " (counter)" : " (tally)"), Show(s.Value?.Mean), range, Show(s.Minimum), Show(s.Maximum),
-            s.IsCounter ? "" : s.Observations.ToString("N0", Culture)];
+        return [$"{s.Name} ({ResultsWorkbook.KindOf(s).ToLowerInvariant()})", Show(s.Value?.Mean), range, Show(s.Minimum), Show(s.Maximum),
+            s.IsCounter || s.Kind != StatisticKind.Record ? "" : s.Observations.ToString("N0", Culture)];
+    }
+
+    public string[] Describe(FrequencyStatistic f, FrequencyValue v)
+    {
+        string Show(double x) => (Math.Round(x, Math.Abs(x) >= 100 ? 1 : 3) + 0.0).ToString(Math.Abs(x) >= 100 ? "0.#" : "0.###", Culture);
+        string stay = v.AverageSeconds < 120 ? $"{Show(v.AverageSeconds)} s" : v.AverageSeconds < 7200 ? $"{Show(v.AverageSeconds / 60)} min" : $"{Show(v.AverageSeconds / 3600)} h";
+        return [f.Name, v.State ?? Show(v.Value), Percent(v.Share.Mean), !v.Share.HasInterval ? "unavailable (one repeat)" : $"{Percent(v.Share.Low)} to {Percent(v.Share.High)}",
+            Show(v.Stays.Mean), stay];
     }
 
     public string HowSure => (!Result.Output.HasInterval ? "One repeat. A confidence interval requires at least two independent repeats." : $"The model was simulated {doc.Setting("repeats").ToString(Culture)} times, {(Result.EndedEarly > 0 ? "up to " : "")}{doc.Setting("hours").ToString(Culture)} h of production each, after a "

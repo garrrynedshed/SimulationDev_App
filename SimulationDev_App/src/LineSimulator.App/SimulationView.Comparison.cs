@@ -89,6 +89,18 @@ public sealed partial class SimulationView
             (false, new[] { "Output (completed units/h)", Value(current.Result.Output.Mean), Value(comparisonRun.Result.Output.Mean) }),
             (false, new[] { "Run settings", Settings(current.Doc), Settings(comparisonRun.Doc) })
         ]));
+        var means = MeanComparisons(current.Result, new Structure(current.Doc), comparisonRun.Result, new Structure(comparisonRun.Doc));
+        if (means.Count > 0)
+        {
+            var section = Ui.Stack(Ui.Say(means[0].Comparison.Paired
+                ? "Paired t, repeat by repeat: both runs have as many repeats. Marked rows differ: the 95% interval leaves out 0."
+                : "Welch's t: the runs have different numbers of repeats. Marked rows differ: the 95% interval leaves out 0.", 12, Ui.Muted).With(new(0, 4, 0, 4)));
+            section.Children.Add(Table(["Response", "Current", "Comparison", "Difference, current less comparison (95%)", "p-value"],
+                means.Select(m => (m.Comparison.Differs, new[] { m.Name, Value(m.Comparison.FirstMean), Value(m.Comparison.SecondMean),
+                    $"{Value(m.Comparison.Difference)} [{Value(m.Comparison.Low)}, {Value(m.Comparison.High)}]",
+                    m.Comparison.PValue < 0.001 ? "< 0.001" : m.Comparison.PValue.ToString("0.###") }))));
+            panel.Children.Add(new Expander { Header = "Compare means", Content = section, IsExpanded = true, Margin = new(0, 8, 0, 0) });
+        }
         var leftStructure = new Structure(current.Doc);
         var rightStructure = new Structure(comparisonRun.Doc);
         var waitOptions = Matched(current.Result.HourlyWaits.Select(x => x.Key), comparisonRun.Result.HourlyWaits.Select(x => x.Key), true);
@@ -140,6 +152,21 @@ public sealed partial class SimulationView
     private static string Settings(ModelDoc doc) => $"{doc.Settings["hours"].Number:g} h, {doc.Settings["warmup"].Number:g} h warm-up, {doc.Settings["repeats"].Number:g} repeats, seed {doc.Seed}";
 
     private sealed record ComparisonPair(string Name, string Left, string Right);
+
+    /// Each response that both runs report by the same name, compared as Arena's Output Analyzer compares means.
+    private static List<(string Name, MeanComparison Comparison)> MeanComparisons(RunResult current, Structure currentModel, RunResult other, Structure otherModel)
+    {
+        var list = new List<(string, MeanComparison)>();
+        var others = other.Responses.GroupBy(r => RunResponses.Name(otherModel, r.Key)).ToDictionary(g => g.Key, g => g.First());
+        foreach (var response in current.Responses)
+        {
+            string name = RunResponses.Name(currentModel, response.Key);
+            if (!others.TryGetValue(name, out var match) || response.Repeats.Length < 2 || match.Repeats.Length < 2) continue;
+            try { list.Add((name, OutputAnalyzer.CompareMeans(response.Repeats, match.Repeats, response.Repeats.Length == match.Repeats.Length))); }
+            catch (FormatException) { }
+        }
+        return list;
+    }
 
     private static void AddSelector(StackPanel panel, string name, ComparisonPair[] options, Action<ComparisonPair> selected)
     {

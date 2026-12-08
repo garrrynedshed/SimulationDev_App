@@ -12,7 +12,7 @@ internal static class CollectionBlock
         "Record Repeat, Time (s), Part and selected values as a part passes. Relative files go beside the model, or in Documents for a new model.",
         "M3 3h14v14H3zM3 8h14M8 8v9")
     {
-        Exits = [""],
+        Exits = [""], Arena = "A ReadWrite of type Write to File.",
         Fields = [
             new("csvFile", "Output file (.csv)", FieldKind.Script),
             new("columns", "Columns, one per line: value | heading | unit | decimals", FieldKind.Script),

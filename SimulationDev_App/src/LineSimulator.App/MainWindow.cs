@@ -50,7 +50,8 @@ public sealed class MainWindow : Window
             Item("Split — animation on _right", "", () => animation.Show(AnimationMode.Split,Dock.Right)),
             Item("_Detach animation", "", () => animation.Show(AnimationMode.Detached))]));
         menu.Items.Add(Menu("_Run", [run, Item("Run & _watch repeat 1", "", animation.Watch), settings]));
-        menu.Items.Add(Menu("_Analysis", [Item("Recording analysis…", "", () => new AnalysisWindow(workspace) { Owner = this }.Show())]));
+        menu.Items.Add(Menu("_Analysis", [Item("Recording analysis…", "", () => new AnalysisWindow(workspace) { Owner = this }.Show()),
+            Item("_Scenarios (Process Analyzer)…", "", () => new ScenarioWindow(workspace) { Owner = this }.Show())]));
 
         var frame = new DockPanel();
         DockPanel.SetDock(menu, Dock.Top);

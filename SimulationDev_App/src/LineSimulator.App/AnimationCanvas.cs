@@ -262,9 +262,12 @@ internal sealed partial class AnimationCanvas : Canvas
     {
         foreach (var badge in badges.Values) { badge.Text = ""; badge.Background = Brushes.Transparent; }
         if (frame == null || structure == null) return;
-        foreach (var node in frame.Nodes)
+        // An element built as several engine elements, such as an Enter, shows them together.
+        foreach (var parts in frame.Nodes.GroupBy(node => structure.ByKey(node.Key)?.Id ?? ""))
         {
-            if (structure.ByKey(node.Key) is not { } e || !badges.TryGetValue(e.Id,out var label)) continue;
+            if (!badges.TryGetValue(parts.Key,out var label)) continue;
+            var node = parts.Skip(1).Any() ? parts.First() with { Inside = parts.Sum(p => p.Inside),
+                Queued = parts.Any(p => p.Queued != null) ? parts.Sum(p => p.Queued ?? 0) : null } : parts.First();
             label.Text = node.State != null ? $"{node.State} · {node.Inside} inside"
                 : node.Staffed != null ? $"{node.Busy} busy / {node.Staffed} staffed"
                 : node.Busy != null ? $"{node.Busy} busy"

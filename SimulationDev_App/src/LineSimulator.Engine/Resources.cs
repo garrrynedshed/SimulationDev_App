@@ -5,8 +5,10 @@ public sealed class Resource
 {
     internal Simulation Simulation { get; }
     public int Busy { get; private set; }
-    internal int Available => Math.Max(0,StaffedCapacity-Busy);
-    internal int StaffingBalance => StaffedCapacity-Busy;
+    internal int Available => Math.Max(0,UsableCapacity-Busy);
+    internal int StaffingBalance => UsableCapacity-Busy;
+    /// Staffed units, or none while the resource is down for a failure or about to be.
+    internal int UsableCapacity => down > 0 || held > 0 ? 0 : StaffedCapacity;
     public string Key { get; }
     public int Capacity { get; }
     public int StaffedCapacity { get; private set; }
@@ -18,11 +20,39 @@ public sealed class Resource
     public double MeanStaffedCapacity => staffed?.Mean ?? Capacity;
     public long Seizures { get; private set; }
     public TimeAverage InUse { get; }
+    /// Arena's state from a state set that the resource is in while parts hold it, such as Setup: the state's place in
+    /// the set, counting from 1, as the last part to take units named it. 0 while it is idle, or busy without a state.
+    public int InUseState { get; private set; }
     private HourlyResourceUsage? hourly;
     public HourlyResourceUsage MeasureByClockHour(int clockStartMinute) =>
         hourly ??= new HourlyResourceUsage(clockStartMinute);
 
     private void SampleHour() => hourly?.Advance(Simulation.Now, Simulation.Warmup, Busy, StaffedCapacity);
+
+    // Arena's failures. While one holds the resource down, or is about to, no part starts on it.
+    private List<ResourceFailure>? failures;
+    private int down, held;
+    private TimeAverage? failed;
+    public bool CanFail => failures != null;
+    /// A failure holds the resource down now.
+    public bool IsDown => down > 0;
+    /// Arena's failed state: 1 while a failure holds the resource down, so that its average is the share of the time down.
+    public TimeAverage Failed => failed ??= new(Simulation);
+    /// Failures that started in the measured time.
+    public long Failures { get; private set; }
+    internal void Add(ResourceFailure failure) => (failures ??= []).Add(failure);
+    internal void StartFailures() => failures?.ForEach(f => f.BeginUp());
+    internal void Hold(int change) => held += change;
+    internal void GoDown()
+    {
+        if (down++ == 0) Failed.Add(1);
+        if (Simulation.Recording) Failures++;
+    }
+    internal void Repaired()
+    {
+        if (--down == 0) Failed.Add(-1);
+        if (UsableCapacity > 0) Simulation.ResourceRequests.CoverageIncreased();
+    }
 
     public (double BusyUnitHours, double StaffedUnitHours) MeasuredUnitHours(int? hour)
     {
@@ -69,34 +99,51 @@ public sealed class Resource
         SampleHour();
         InUse.Add(0);
         staffed?.Add(0);
+        failed?.Add(0);
     }
 
-    internal void Seize(int units)
+    /// <param name="state">The state from the resource's set that it goes into, by its place in the set; 0 for busy.</param>
+    internal void Seize(int units, int state = 0)
     {
         SampleHour();
+        bool wasFree = Busy == 0;
         Busy += units;
+        InUseState = state;
         InUse.Add(units);
         if (Simulation.Measuring || Simulation.Warmup == 0) Seizures += units;
+        if (wasFree && failures != null) foreach (var failure in failures) failure.BusyChanged();
     }
 
-    internal void Release(int units)
+    /// <param name="used">False when the units are taken from a part, which for a failure is not a use.</param>
+    internal void Release(int units, bool used = true)
     {
         SampleHour();
         Busy -= units;
+        if (Busy == 0) InUseState = 0;
         InUse.Add(-units);
+        if (failures == null) return;
+        if (Busy == 0) foreach (var failure in failures) failure.BusyChanged();
+        foreach (var failure in failures) failure.Released(used);
     }
 }
 
-public sealed record ResourceDemand(Resource Resource, int Units = 1)
+/// <param name="State">The state from the resource's set that it goes into while the units are held, by its place in the
+/// set, counting from 1: Arena's Resource State. 0 for busy.</param>
+public sealed record ResourceDemand(Resource Resource, int Units = 1, int State = 0)
 {
-    internal bool ValidFor(Simulation sim) => Resource.Simulation == sim && Units > 0 && Units <= Resource.Capacity;
+    internal bool ValidFor(Simulation sim) => Resource.Simulation == sim && Units > 0 && Units <= Resource.Capacity && State >= 0;
 }
 
 /// <param name="lastInFirstOut">Among requests of equal priority, this one goes ahead of those made before it.</param>
+/// <param name="suspended">Called when the work is stopped, by a preemptive failure or, if interruptible, by work of higher priority.
+/// Null if it cannot be stopped.</param>
+/// <param name="interruptible">Work of higher priority can stop it.</param>
 internal sealed class ResourceRequest(
     Part part, double priority, Func<IEnumerable<ResourceDemand[]>> choices,
-    Action<ResourceRequest> granted, bool canInterrupt = false, Action<ResourceRequest>? suspended = null, bool lastInFirstOut = false)
+    Action<ResourceRequest> granted, bool canInterrupt = false, Action<ResourceRequest>? suspended = null, bool lastInFirstOut = false,
+    bool interruptible = false)
 {
+    internal bool Interruptible { get; } = interruptible && suspended != null;
     internal Part Part { get; } = part;
     internal double Priority { get; } = priority;
     internal Func<IEnumerable<ResourceDemand[]>> Choices { get; } = choices;
@@ -117,6 +164,8 @@ internal sealed class ResourceScheduler
         return byPriority != 0 ? byPriority : a.Sequence.CompareTo(b.Sequence);
     }));
     private readonly HashSet<ResourceRequest> interruptible = [];
+    /// Work in progress that a preemptive failure can stop.
+    private readonly HashSet<ResourceRequest> stoppable = [];
     private long sequence;
 
     internal bool Request(ResourceRequest request)
@@ -129,13 +178,17 @@ internal sealed class ResourceScheduler
         return true;
     }
 
-    internal void WorkFinished(ResourceRequest request) => interruptible.Remove(request);
+    internal void WorkFinished(ResourceRequest request)
+    {
+        interruptible.Remove(request);
+        stoppable.Remove(request);
+    }
     internal void CoverageIncreased() => Dispatch();
 
     internal void Release(ResourceRequest request)
     {
         var freed = request.Allocation;
-        Free(request);
+        Free(request, used: true);
         Dispatch(freed);
     }
 
@@ -149,8 +202,24 @@ internal sealed class ResourceScheduler
     internal void Keep(ResourceRequest request)
     {
         interruptible.Remove(request);
+        stoppable.Remove(request);
         foreach (var demand in request.Allocation) request.Part.Reserve(demand);
         request.Allocation = [];
+    }
+
+    /// A preemptive failure: the work in progress on the resource stops, and waits for it again with its remaining time,
+    /// ahead of the requests made after it.
+    internal void Preempt(Resource resource)
+    {
+        var stopped = stoppable.Where(request => request.Allocation.Any(demand => demand.Resource == resource)).OrderBy(request => request.Sequence).ToList();
+        foreach (var job in stopped)
+        {
+            Free(job, used: false);
+            job.Suspended!(job);
+            pending.Add(job);
+        }
+        // Units of other resources that the stopped work held can go to other requests.
+        if (stopped.Count > 0) Dispatch();
     }
 
     private void Dispatch(ResourceDemand[]? freed = null)
@@ -192,7 +261,7 @@ internal sealed class ResourceScheduler
             .OrderByDescending(job => job.Priority).ThenByDescending(job => job.Sequence).ToArray();
         foreach (var option in options)
         {
-            if (option.Any(demand => demand.Units > demand.Resource.StaffedCapacity)) continue;
+            if (option.Any(demand => demand.Units > demand.Resource.UsableCapacity)) continue;
             var deficit = option.Where(demand => demand.Units > demand.Resource.StaffingBalance)
                 .ToDictionary(demand => demand.Resource, demand => demand.Units-demand.Resource.StaffingBalance);
             var victims = new List<ResourceRequest>();
@@ -207,7 +276,7 @@ internal sealed class ResourceScheduler
             if (deficit.Values.Any(missing => missing > 0)) continue;
             foreach (var job in victims)
             {
-                Free(job);
+                Free(job, used: false);
                 job.Suspended!(job);
                 pending.Add(job);
             }
@@ -221,20 +290,22 @@ internal sealed class ResourceScheduler
     private void Grant(ResourceRequest request, ResourceDemand[] demands)
     {
         request.Allocation = demands;
-        foreach (var demand in demands) demand.Resource.Seize(demand.Units);
-        if (request.Suspended != null) interruptible.Add(request);
+        foreach (var demand in demands) demand.Resource.Seize(demand.Units, demand.State);
+        if (request.Interruptible) interruptible.Add(request);
+        if (request.Suspended != null) stoppable.Add(request);
         request.Granted(request);
     }
 
-    private void Free(ResourceRequest request)
+    private void Free(ResourceRequest request, bool used)
     {
         interruptible.Remove(request);
-        foreach (var demand in request.Allocation) demand.Resource.Release(demand.Units);
+        stoppable.Remove(request);
+        foreach (var demand in request.Allocation) demand.Resource.Release(demand.Units, used);
         request.Allocation = [];
     }
 }
 
-/// Arena's rules for choosing a member of a resource set.
+/// Arena's rules for choosing a member of a resource set. Each chooses among the members with units free.
 public enum SetRule
 {
     /// The next member after the one used last, in the order listed.
@@ -242,14 +313,28 @@ public enum SetRule
     /// The first free member, in the order listed.
     Preferred,
     /// Any free member, at random.
-    Random
+    Random,
+    /// Arena's Largest Remaining Capacity: the member with the most units free. Ties go to the first in the order listed.
+    LargestRemainingCapacity,
+    /// Arena's Smallest Number Busy: the member with the fewest units busy. Ties go to the first in the order listed.
+    SmallestNumberBusy,
+    /// Arena's Specific Member: the member that ProcessOptions.Member gives, by its place in the order listed. The part
+    /// waits for it, even while others are free.
+    SpecificMember
 }
 
 /// <param name="Keep">Arena's Seize Delay: the part keeps the units when it leaves, until a Release gives them back.</param>
 /// <param name="LastInFirstOut">Among parts of equal priority, the one that came last goes first.</param>
+/// <param name="State">The state from its set that each resource the Process can take goes into while a part works on it,
+/// by its place in the set; 0, or null for all, for busy.</param>
+/// <param name="Member">For the specific member rule: the place in the set of the member a part asks for, counting from 1,
+/// worked out when the part arrives. Arena's Set Index.</param>
+/// <param name="Chosen">Called with the place in the set, counting from 1, of the member each part is given: Arena's Save
+/// Attribute.</param>
 public sealed record ProcessOptions(int Units = 1, IReadOnlyList<ResourceDemand>? Additional = null, Func<Part,double>? Priority = null,
     bool CanInterrupt = false, bool Interruptible = false, Action<Part>? FirstStart = null, bool Keep = false, bool LastInFirstOut = false,
-    SetRule Rule = SetRule.Cyclic, TimeAllocation Allocation = TimeAllocation.ValueAdded);
+    SetRule Rule = SetRule.Cyclic, TimeAllocation Allocation = TimeAllocation.ValueAdded, Func<Resource, int>? State = null,
+    Func<Part, double>? Member = null, Action<Part, int>? Chosen = null);
 
 /// A timed activity acquires its resource requirements together, and releases them on departure.
 public sealed class Process : Element
@@ -286,11 +371,14 @@ public sealed class Process : Element
         this.members = members.ToArray();
         var additional = options.Additional ?? [];
         if (members.Count == 0 || members.Distinct().Count() != members.Count ||
-            members.Any(r => r.Simulation != sim || options.Units < 1 || options.Units > r.Capacity || cyclic && r.Capacity != 1))
-            throw new ArgumentException("A resource request needs available capacity; cyclic sets need distinct single-unit resources.");
+            members.Any(r => r.Simulation != sim || options.Units < 1 || options.Units > r.Capacity))
+            throw new ArgumentException("A resource request needs available capacity; a set needs distinct resources.");
+        if (options.Rule == SetRule.SpecificMember && (!cyclic || options.Member == null))
+            throw new ArgumentException("The specific member rule needs a set, and the place of the member that each part asks for.");
         if (additional.Any(d => !d.ValidFor(sim) || members.Contains(d.Resource)) || additional.Select(d => d.Resource).Distinct().Count() != additional.Count)
             throw new ArgumentException("Additional resources must be distinct and have room for all requested units.");
-        demands = this.members.Select(r => new[] { new ResourceDemand(r, options.Units) }.Concat(additional).ToArray()).ToArray();
+        demands = this.members.Select(r => new[] { new ResourceDemand(r, options.Units, options.State?.Invoke(r) ?? 0) }.Concat(additional).ToArray()).ToArray();
+        if (demands.Any(d => d[0].State < 0)) throw new ArgumentException("A resource's state is its place in its state set, counting from 1, or 0 for busy.");
         (this.time, this.formulaTime, this.options, rng) = (time, formulaTime, options, sim.Stream(key));
         if (options.Rule == SetRule.Random) setRng = sim.Stream(key + "/set");
     }
@@ -314,13 +402,25 @@ public sealed class Process : Element
     public override long Inside => jobs.Count;
     protected internal override bool HasRoom => true;
 
-    /// The members to try, in order.
+    /// The members to try, in order. Sorting is stable, so ties keep the order listed.
     private IEnumerable<ResourceDemand[]> Options() => options.Rule switch
     {
         SetRule.Preferred => demands,
         SetRule.Random => Shuffled(),
+        SetRule.LargestRemainingCapacity => demands.OrderByDescending(d => d[0].Resource.Available),
+        SetRule.SmallestNumberBusy => demands.OrderBy(d => d[0].Resource.Busy),
         _ => InTurn()
     };
+
+    /// The member a part asks for by the specific member rule: only that one.
+    private Func<IEnumerable<ResourceDemand[]>> Specific(Part part)
+    {
+        double place = options.Member!(part);
+        if (place != Math.Floor(place) || place < 1 || place > members.Length)
+            throw new FormatException($"{Key}: part {part.Id} asks for member {place} of its set, which has members 1 to {members.Length}.");
+        ResourceDemand[][] only = [demands[(int)place - 1]];
+        return () => only;
+    }
     private IEnumerable<ResourceDemand[]> InTurn()
     {
         for (int i = 0; i < members.Length; i++) yield return demands[(cursor+i)%members.Length];
@@ -341,8 +441,9 @@ public sealed class Process : Element
         var job = new Job(part, Sim.Now);
         jobs.Add(part, job);
         Queue(1);
-        job.Request = new(part, options.Priority?.Invoke(part) ?? 0, Options, _ => Begin(job), options.CanInterrupt,
-            options.Interruptible ? _ => Suspend(job) : null, options.LastInFirstOut);
+        var choices = options.Rule == SetRule.SpecificMember ? Specific(part) : Options;
+        job.Request = new(part, options.Priority?.Invoke(part) ?? 0, choices, _ => Begin(job), options.CanInterrupt,
+            _ => Suspend(job), options.LastInFirstOut, options.Interruptible);
         if (!Sim.ResourceRequests.Request(job.Request))
             Sim.MovementTrace?.Record(part, Sim.Now, AnimationMovementKind.Queued, Key);
     }
@@ -352,8 +453,10 @@ public sealed class Process : Element
         var part = job.Part;
         Queue(-1);
         var member = job.Request.Allocation[0].Resource;
-        cursor = (Array.IndexOf(members, member)+1)%members.Length;
+        int place = Array.IndexOf(members, member);
+        cursor = (place+1)%members.Length;
         part.HeldResource = member;
+        options.Chosen?.Invoke(part, place + 1);
         part.Waiting += Sim.Now-job.QueuedAt;
         bool first = job.Remaining == null;
         if (first)
@@ -532,7 +635,7 @@ public sealed class TrySeize : Element
         bool assigned = demand.Resource.Available >= demand.Units;
         if (assigned)
         {
-            demand.Resource.Seize(demand.Units);
+            demand.Resource.Seize(demand.Units, demand.State);
             part.Reserve(demand);
         }
         ready.Enqueue((part,assigned ? 0 : 1));

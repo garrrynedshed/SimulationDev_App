@@ -24,7 +24,8 @@ try
         lastSent.Restart();
         Send(new(Progress: p));
     }, csvStaging: Environment.GetEnvironmentVariable("LINESIM_CSV_STAGING"),
-       csvDirectory: Environment.GetEnvironmentVariable("LINESIM_CSV_DIRECTORY"));
+       csvDirectory: Environment.GetEnvironmentVariable("LINESIM_CSV_DIRECTORY"),
+       limits: Environment.GetEnvironmentVariable("LINESIM_LIMITS") != "off");
     Send(new(Result: result));
     return 0;
 }

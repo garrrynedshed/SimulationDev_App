@@ -18,6 +18,7 @@ public sealed partial class SimulationView : UserControl
     private readonly TabControl tabs = new() { BorderThickness = new(0, 1, 0, 0), Padding = new(0), Background = Ui.White };
     private readonly TabItem resourcesTab, detailsTab;
     private readonly ShiftSetsPanel shiftSets;
+    private readonly SpreadsheetPanel spreadsheet;
     private readonly Button undo, redo, remove, settings, run;
     private readonly StackPanel toolbox = new() { Margin = new(6) };
     private readonly TextBlock elements = Ui.Say("", 12), state = Ui.Say("", 12), setup = Ui.Say("", 12), zoom = Ui.Say("100%"), said = Ui.Say("", 14, Ui.White);
@@ -66,6 +67,9 @@ public sealed partial class SimulationView : UserControl
         var model = new Grid { ClipToBounds = true };
         foreach (UIElement c in new UIElement[] { Canvas, start, legend, saidBox }) model.Children.Add(c);
         tabs.Items.Add(new TabItem { Header = "Model", Content = model, Padding = new(14, 4, 14, 5) });
+        spreadsheet = new(workspace);
+        spreadsheet.RowSelected += id => Select(id);
+        tabs.Items.Add(new TabItem { Header = "Spreadsheet", Content = spreadsheet, Padding = new(14, 4, 14, 5) });
         resourcesTab = new() { Header = "Resources", Content = BuildResources(), Padding = new(14, 4, 14, 5) };
         detailsTab = new() { Header = "Result details", Content = details, Padding = new(14, 4, 14, 5) };
         tabs.Items.Add(resourcesTab);
@@ -138,7 +142,8 @@ public sealed partial class SimulationView : UserControl
                 tool.Content = Ui.Row(icon, Ui.Say(t.Name, 13).With(new(4, 0, 0, 0)));
                 tool.Width = grid.Children.Count % 2 == 0 ? 101 : 103;
                 if (t.Key == "collection") tool.Width = 204;
-                tool.ToolTip = t.Description;
+                tool.ToolTip = new TextBlock { Text = t.Arena is { } arena ? $"{t.Description}\nIn Arena: {arena}" : t.Description,
+                    TextWrapping = TextWrapping.Wrap, MaxWidth = 360 };
                 System.Windows.Automation.AutomationProperties.SetName(tool, t.Name);
                 Point down = default;
                 tool.PreviewMouseLeftButtonDown += (_, e) => down = e.GetPosition(this);
@@ -260,6 +265,7 @@ public sealed partial class SimulationView : UserControl
         settings.IsEnabled = toolbox.IsEnabled = !running;
         RefreshResources();
         shiftSets.Refresh();
+        spreadsheet.Refresh();
         run.Content = running ? "Stop run" : "Run simulation";
         start.Visibility = workspace.Doc.Elements.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         legend.Visibility = workspace.ResultIsCurrent && workspace.Finished!.Result.Stations.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -447,8 +453,16 @@ public sealed partial class SimulationView : UserControl
         }
         if (r.Statistics.Count > 0)
         {
-            Section("Recorded statistics", "What the Record elements collected after the warm-up. A counter shows its count per repeat; a tally, the average of the values recorded in each repeat.");
-            page.Children.Add(Table(["Counter or tally", "Average", "Likely average", "Minimum", "Maximum", "Observations"], r.Statistics.Select(s => (false, w.Describe(s)))));
+            Section("Recorded statistics", "What the Record and Statistic elements collected after the warm-up. A counter shows its count per repeat; a tally, the average of the values recorded in each repeat; "
+                + "a time-persistent statistic, the average of its value over the time measured; an output, its value at the end of each repeat.");
+            page.Children.Add(Table(["Statistic", "Average", "Likely average", "Minimum", "Maximum", "Observations"], r.Statistics.Select(s => (false, w.Describe(s)))));
+        }
+        if (r.Frequencies.Count > 0)
+        {
+            Section("Frequencies", "The share of the time after the warm-up that each frequency statistic spent at each of its values, and how many times it came to each "
+                + "and stayed for some time. For the state of a resource, each value is named by the state.");
+            page.Children.Add(Table(["Statistic", "Value", "Share of the time (%)", "Likely share (%)", "Stays per repeat", "Average stay"],
+                r.Frequencies.SelectMany(f => f.Values.Select(v => (false, w.Describe(f, v))))));
         }
         if (r.Entities.Count > 0)
         {

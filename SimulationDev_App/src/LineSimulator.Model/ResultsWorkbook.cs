@@ -76,15 +76,25 @@ public static class ResultsWorkbook
             new("Resources", ["Resource", "Busy unit-hours", "Staffed unit-hours", "Utilization (%)"],
                 [.. ResourceUtilization.Summarize(result.HourlyResources).Select(r => new object?[] { Name(r.Key), r.BusyUnitHours, r.StaffedUnitHours,
                     ResourceUtilization.Percent(r.BusyUnitHours, r.StaffedUnitHours) })]),
-            new("Recorded statistics", ["Counter or tally", "Kind", "Average", "Half width", "Minimum", "Maximum", "Observations", "Repeats"],
-                [.. result.Statistics.Select(s => new object?[] { s.Name, s.IsCounter ? "Counter" : "Tally", s.Value?.Mean, HalfWidth(s.Value),
-                    s.Minimum, s.Maximum, s.IsCounter ? null : s.Observations, s.Repeats })]),
+            new("Recorded statistics", ["Statistic", "Kind", "Average", "Half width", "Minimum", "Maximum", "Observations", "Repeats"],
+                [.. result.Statistics.Select(s => new object?[] { s.Name, KindOf(s), s.Value?.Mean, HalfWidth(s.Value),
+                    s.Minimum, s.Maximum, s.IsCounter || s.Kind != StatisticKind.Record ? null : s.Observations, s.Repeats })]),
+            new("Frequencies", ["Statistic", "Value", "State", "Share of the time", "Half width", "Stays per repeat", "Half width", "Average stay (s)"],
+                [.. result.Frequencies.SelectMany(f => f.Values.Select(v => new object?[] { f.Name, v.Value, v.State, v.Share.Mean, HalfWidth(v.Share),
+                    v.Stays.Mean, HalfWidth(v.Stays), v.AverageSeconds }))]),
             new("What limits output", ["Candidate", "Kind", "Gain if 10% faster (good parts/h)", "Half width", "Named as the limit"],
                 [.. result.Candidates.Select(c => new object?[] { Name(c.Key), c.Kind.ToString(), c.Gain.Mean, HalfWidth(c.Gain),
                     result.Limiting.Contains(c.Key) ? "Yes" : "No" })]),
         };
         return [sheets[0], .. sheets.Skip(1).Where(s => s.Rows.Count > 0)];
     }
+
+    public static string KindOf(RecordedStatistic s) => s.Kind switch
+    {
+        StatisticKind.TimePersistent => "Time-persistent",
+        StatisticKind.Output => "Output",
+        _ => s.IsCounter ? "Counter" : "Tally"
+    };
 
     public static string Describe(MeasureKind kind) => kind switch
     {
@@ -98,6 +108,16 @@ public static class ResultsWorkbook
         MeasureKind.ScheduledCapacity => "Staffed units on average",
         MeasureKind.PartsWaiting => "Parts waiting in its queue, at any moment",
         MeasureKind.ResourceBusy => "Units busy, at any moment",
+        MeasureKind.HeldSeconds => "Wait until released (s)",
+        MeasureKind.MatchSeconds => "Wait for a match (s)",
+        MeasureKind.ResourceDown => "Down for failures, share of the time",
+        MeasureKind.ResourceFailures => "Failures per repeat",
+        MeasureKind.UnitWaitSeconds => "Wait for a transporter unit (s)",
+        MeasureKind.TransporterBusy => "Units busy, at any moment",
+        MeasureKind.TransporterInUse => "Use, share of its units",
+        MeasureKind.SpaceWaitSeconds => "Wait for space on a conveyor (s)",
+        MeasureKind.ConveyorParts => "Parts on it, at any moment",
+        MeasureKind.ConveyorUse => "Use, share of its cells",
         _ => kind.ToString()
     };
 
