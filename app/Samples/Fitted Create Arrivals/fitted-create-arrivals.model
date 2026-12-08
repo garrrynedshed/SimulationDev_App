@@ -1,0 +1,129 @@
+{
+  "format": "line-simulator-model",
+  "version": 1,
+  "simulation": {
+    "run": {
+      "hours": 1,
+      "seed": 1,
+      "warmup": 0,
+      "repeats": 1
+    },
+    "elements": [
+      {
+        "id": "e1",
+        "type": "create",
+        "name": "Orders",
+        "x": 40,
+        "y": 60,
+        "values": {
+          "firstArrival": "interval",
+          "arrivals": "formula",
+          "interval": {
+            "unit": "s",
+            "value": "EXPO(30)"
+          }
+        },
+        "to": [
+          "e5"
+        ]
+      },
+      {
+        "id": "e5",
+        "type": "dispose",
+        "name": "Count arrivals",
+        "x": 240,
+        "y": 60,
+        "values": {
+          "countAs": "output"
+        },
+        "to": []
+      }
+    ],
+    "distributions": [
+      {
+        "id": "arrival-gap",
+        "name": "Observed order gaps",
+        "source": "arrival-gaps.csv, Arrival gap (s), ten synthetic observations",
+        "family": "Exponential",
+        "measurement": "Other",
+        "seconds": [
+          30
+        ]
+      }
+    ]
+  },
+  "animation": {
+    "workspace2d": {
+      "Version": 1,
+      "Items": [
+        {
+          "Id": "e1",
+          "Label": "Orders",
+          "Symbol": "Part",
+          "Position": {
+            "X": 14,
+            "Y": 49
+          },
+          "ElementId": "e1",
+          "Image": "iVBORw0KGgoAAAANSUhEUgAAAIIAAAA6CAYAAAB8moHlAAABe0lEQVR42u3csVHDMBSAYTuXko5QMwN3jEDBACySLk0qN0yQKRiAghG4YwZqoKN3ShpC7iwkS8/f39uy5P+enuQndx0AAAAAAAAAAACQSJ/rxlc392PEAft4e+4j9mtFAn3LIkJkCSL3cWWA9DXb1ID2WJdq6PXlqamBub17KNreZr8bP4fHPnREaE2C0s+82e/G8FPDuQHdDoduOxwm3Tv3tSVkqEECOcLM1CJB0RwBdQogIpBARKhVghRJUlccIsLCIwERSEAEEsgRCCAikIAIJCACCYhQnDm/HhKBDEQgAxGakKElIYggOhCBDEQgQ5fxpNOpEu8Waxa77nwB65RTT3/tNYQvXi1dEVzzM9caGdZRy8NbmCZq2omUI8gbiEAGIpAh9/8RlnIQNtp/EpI78/71PS4tMax1OXx9edHPMjX8JkHL+watn+M89T6yRoSURlFfZFiRIB5T3o9VA4gAIuA/REhZpiBQskiGWBIkTw1kiLOhBAA/HAHCrpIImaV26QAAAABJRU5ErkJggg=="
+        },
+        {
+          "Id": "e5",
+          "Label": "Count arrivals",
+          "Symbol": "Part",
+          "Position": {
+            "X": 86,
+            "Y": 49
+          },
+          "ElementId": "e5",
+          "Image": "iVBORw0KGgoAAAANSUhEUgAAAIIAAAA6CAYAAAB8moHlAAABb0lEQVR42u3cMU7DMBSAYSfqyEaZOQMSR2DgAFykW5dOWXqCnoIDMHAEJM7ADGzsYWShrdQkTvz8/Xvi2P717Gc9JyUAAAAAAAAAAABgIM1UL765e+wjDtjn+0sTsV8tCfRtEhEiSxC5j60B0tfJlgaUxypXQ2+vz0UNzP3DU9b21rtt/9Xtm9ARoTQJ5vrm9W7bhxXh3IBuukPadIeL3j31szXJYI+wQOaQgQgLliGnEEQQHfJmDSZt2RmFiCAyEIEMRCADEWQURBAdiEAGIpCBCHUwxhkDEUhABBIkR8wEEBFIQAQSEIEEKdtNp2Ml3iXWLKZ0voB1zFtPp84CchS1thErgiN9c67K5lVtA2spsEcgARFIQAQSzPN/hFouwkb7T8Lgznx8//S1bQyXmg7fXl81sywN/0lQ8rlB6fc4j83HpBFhSKNYXmRoSRCPS+ZH1gAigAgYQ4QhaQoCbRbJEEuCwUsDGeIcKAHAH788U5IWnj9+KwAAAABJRU5ErkJggg=="
+        }
+      ],
+      "Paths": [
+        {
+          "Id": "flow-arrivals",
+          "Label": "Count each generated order at its arrival clock",
+          "Points": [
+            {
+              "X": 32,
+              "Y": 50
+            },
+            {
+              "X": 70,
+              "Y": 50
+            },
+            {
+              "X": 66,
+              "Y": 46
+            },
+            {
+              "X": 70,
+              "Y": 50
+            },
+            {
+              "X": 66,
+              "Y": 54
+            }
+          ]
+        }
+      ],
+      "Areas": [
+        {
+          "Id": "arrivals",
+          "Name": "Observed gaps → exponential arrivals   |   fitted mean 30 s",
+          "First": {
+            "X": 5,
+            "Y": 21
+          },
+          "Second": {
+            "X": 95,
+            "Y": 79
+          }
+        }
+      ],
+      "SourceImages": {
+        "e1": "iVBORw0KGgoAAAANSUhEUgAAACoAAAAaCAYAAADBuc72AAAEuklEQVR42tWXXWhURxSAv5n7n7hrjCbGplgQW2mt0B+RqLQLpdhACwolb6UvpYIPxfokQqEv0r74LvbnrVBa6Ut/INpiu/aHIAYsEqXxh9JajdGaZKPZ3Htn5vRhExPtrrGYKD1w2WXO3Hu+OefMzDnwPxHVcLxU8h4IUblsAbmLme/q6X/6Pj/1GBp5VAOuq6cr6TvR0s2o9fBQ2AX2ogdYhBbPdj012tt3sK86zVIPVAOuc0N313hVf7y6I3jizedDOooaZ2Vmtsxj0k19S3uKoYrjw6MZZ4fyU4XEvfHXsd6+2bBqFiTrSt0PDQ6r4y+ujZZ/sSPKo1gprICnQKmF8aYI0zbSSZFX96fBdwPp5cfaZf3Jcu/FqVnOB6BU0pTL5vI4u5viYPmeLTqLAhVWRhxJEpCO5+S5QSs1rw51IgSBTxQHVCs5xaJmzxad/XIuWH55PNsNvEWp5FMuT4FOyWQunR1LkHWdvs6rjuamgPO/XeD4zwNkWQ4iiNzZuXPqp0FVDTcMA9ZvXsuqNQ+TV3PWdfq6rWBkaEQ6Z7/n37pKlTtBZTksavL4+8oY5UP9GGMIo5AgitBKYa1rCOJ7GucEkfq+93RtFc6ByVPGRq9TPtRPy9ICS9sKZFWLE5RC5Q1BZ3JW0J7H1eFRjLEoMTzy5Ho2vr6d6yNjLF4Uz2yG234rExlJ5BP4emacmTkTkwZxjkVLWzj60X7O9fdhjOLq8ChtHS2AqXsi6TvlkdY1tTGOJcWEn06NsWnnYawfExUKRE2LZp5CAevHbNr5LeWBUaL2JQRJ8019kDQTdbSy68Cv7DpwgrCjFVEacXKLrYaR+i8bIE0zRipVnDFgNc46lKrlpVYaZwwjlSqTaQbW4oxBeVOhtoK2PuM3JhFnwdqG6XHPoHluGbue3szBaUMiICI4J4xdT8lziyA4EfQUixNBEG5Uc8TV9PMOqhVUc6G0cTVf7ttGsXUxeBpvtiGlKIYJX+3byjNrlqF0TFgIb2ZaKIDS7N3xHOJsTR+GtVXeK6hSCucccVPCn4ODyGf76fDhh1N57fu3bSSloL05ZPC0YcDY2oDMvomE5iQAEb7vgyu/nyVMEiZTg5rjQvEbEGIzQ+fKNpa1tzB86RrViYtcOvcHTsDz6pddAlgLWteiUE+mTzZPgR/7iCjaV7TSubINm5mGh7BfL8yhD846wjDgpW0bOXn8DBPVFM/37zpUc19NCmsMTUnEuvWPEoYBzlpCv/4ibwGNfBiuCCcvWDY/HlCpWKIkpuuFpxe0eDK5oZpaikXNsdM5wxUh8u8A6mlcngnv96Z8vsqnWJw6tCVfUFA/VsSJZiKt2c4tJCGuIWjuiAuxkh/PZGx+b5ztpYiOosLahS2ePA+GKsIH5ZTzVyyFJJTcEDfOUZEjDrU1DrDnr1rv7U8nGjcr804McQhxgHUoH5Ej9Sp8RU+PZnhYLas0feMF4RZMxhy32ryLc4AfYvPs8NXixMu0twsHDzpA1O3QK559JTFi94J6DbH+wgW9ThIoz4B84ivvnUv9X1dnV4aqUYPQuqG7aNNIw+h98mcLXpS6a8d6K9xl46Po6XkwrTIwZVvdbV8/l26Bt9W/5R8IbyWZ5oToMAAAAABJRU5ErkJggg=="
+      }
+    }
+  }
+}

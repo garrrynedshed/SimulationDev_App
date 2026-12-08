@@ -144,6 +144,8 @@ public sealed class Words
             MeasureKind.SpaceWaitSeconds => ($"{name}: wait for space on the conveyor, min", Show(m.Value.Mean / 60), Both(x => Show(x / 60))),
             MeasureKind.ConveyorParts => ($"{name}: parts on it, at any moment", Show(m.Value.Mean), Both(Show)),
             MeasureKind.ConveyorUse => ($"{name}: mean use (% of its cells)", Percent(m.Value.Mean), Both(Percent)),
+            MeasureKind.BatchesReleasedBySize => ($"{name}: batches released by size per repeat", m.Value.Mean.ToString("0.###", Culture), Both(Show)),
+            MeasureKind.BatchesReleasedByMaximumWait => ($"{name}: batches released by maximum wait per repeat", m.Value.Mean.ToString("0.###", Culture), Both(Show)),
             _ => ($"{name}: wait before work starts, min", Show(m.Value.Mean / 60), Both(x => Show(x / 60)))
         };
     }
@@ -154,7 +156,7 @@ public sealed class Words
     public static readonly string[] EntityTimeHeaders = ["Parts", "Value added\nmin", "Non-value added\nmin", "Waiting\nmin", "Transfer\nmin",
         "Blocked\nmin", "Other\nmin", "Total\nmin"];
     public const string EntityDefinition = "After the warm-up, by entity type. Time in the model runs from when a part was made to when it left at a Dispose. "
-        + "Work counts as value added unless its Process or Station allocates it otherwise; travel counts as transfer; waiting is for a resource or in a buffer; "
+        + "Work counts as value added unless its Process or Station allocates it otherwise; time on a Route counts as transfer; waiting is for a resource or in a buffer; "
         + "blocked is finished, with no room ahead; other is the rest. A part counts under the entity type it has at that moment. "
         + "Figures are averages over the repeats, with the half width of their 95% confidence interval after ±.";
     private static string EntityName(EntityStatistic e) => e.Type == null ? "All parts" : e.Type == "" ? "No entity type" : e.Type;

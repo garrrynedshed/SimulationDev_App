@@ -202,5 +202,322 @@
         "to": []
       }
     ]
+  },
+  "animation": {
+    "workspace2d": {
+      "Version": 1,
+      "Items": [
+        {
+          "Id": "e3",
+          "Label": "S1",
+          "Symbol": "Station",
+          "Position": {
+            "X": 5,
+            "Y": 19
+          },
+          "ElementId": "e3",
+          "Image": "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"
+        },
+        {
+          "Id": "e5",
+          "Label": "S1 departures",
+          "Symbol": "Part",
+          "Position": {
+            "X": 50,
+            "Y": 19
+          },
+          "ElementId": "e5",
+          "Image": "iVBORw0KGgoAAAANSUhEUgAAAGAAAABACAYAAADlNHIOAAABM0lEQVR42u3cz23CMBiG8cTKDqyB1C0qLtARcmaanhmhcEFsgcQaTJGekECqCggS//s910ix8z12rPc7uGkAALXSTjXQ7ONzyK045+Nh9PoExY877zbVjxgW8/d/7P6U3E4ItRT/lfeOuRNCg6gQEJkuxqA/u82/z1eb72hjfy17O8AvCHUL2PbrrN6b3RmQa7H8gggAAQSAAAJAAAHjM2ZPiIAHi1+6hC61om/79U3RrxPxOzuV97qi1e2Av1Z8De2ILqXez73ip7Jqiz0DLkWvpRGX5CFcU/HlAAJAAAGSsCQsB0jCkrAkLAlLwg5hSRgEEAACJGFJWBKWhCVhSVgSloQlYQJAAAEggACUkgOmvo/BDgABBGB6AVPcOthkfntiKOHqx5znH0q5f9O8AeBpfgEt+oY6o+6zYwAAAABJRU5ErkJggg=="
+        },
+        {
+          "Id": "e6",
+          "Label": "Rack",
+          "Symbol": "Buffer",
+          "Position": {
+            "X": 95,
+            "Y": 19
+          },
+          "ElementId": "e6",
+          "Image": "iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAWKSURBVHhe7d1BaJNnHAbw559820LpwMMOlhW6YWmHOOhxl/Ep7CAGqQN7cKlU2YQJDneY4GFjAwcy2GV48OLBQmM33MEx0ykMNOBhwg49iNh4UJliYR56qBpdkv8Oa8f4N1nf5EvexL7PD3J53o+mX76HfG/efEkAIiIiIiIiIiIiIiIiIiIiIiIiCtXQVJwZmoozNqfuiuM42jox0W/z9YgNGtk6MdFfefnJKQCTK9HMs2j58L3pYtlsSh7FcRw9HOw/KYojEGQAXNCaHCrNXnxkt60nZYNGqi89PiHAAQGilduBzF/9X9rtyK+Hg/1HBPhs5eADwB5J1U6ZzRpyLoCK7LEZRNdm5JfquI2gdY5VA84FEOANmymEc4FuE1lzXP7zbLAu5wLQxsQCBI4FCBwLEDgWIHAsQOBYgMA5LwWP5rJqMwXulvKFN23+IorjOFoc6BtDSrbZsU5R1SUgfc112baekVz2Tr01moV8wenYOm2EDV6A4dzOwTTSPwMYs2Mdpyir1D4p5X85Y4dcJC0ATwEA0po+2ZWDj9VVu9TpLZO7h+2QDywAAIjutJFPAkRprb5jcx9YAACAvGYT30QR2cwHFiBwThMFbPBJYL19g+oSRL6zcVKqGovIdptD9eDCubmzNl5P0kmg00Zo8CBt5AJ0at9Gc9mvAKy9kKZLBeApIHAsQOBYgMCxAIFjAQLHAgSOBQgcCxA4p8UCtGmxZGRy105RZBXS9GfYXInqkqZwuTQzd8mONdKOfXPVawtBThuhDQ/SSC57QoDPbd4pCnxdyhe+sHk9SfetGb1WAC+ngKGp8U0Ajtu8w46v3C/9Dy8FyFQqYwK/b3cKEGUqle5c5PEC8VIA6l0sQOC6WwDFJQA72nCbt3+a3DjNFJFwpjyay24HcMXmCpwt5QsHbd6skQ92Xal7kQWwYyFfuGpDK8m+NSvIVwHUu1iAwLEAgWMBAscCBI4FCBwLEDgWIHAsQOBYgMCxAIFjAQLHAgSOBQgcCxA4FiBwLEDgWIDAsQCBc7puDAmvm2t4TaDqj1KtHrN5szQdzYqg3vfstXxNIBT3Ua28a+PE0umjEPnUxkFeEygiexFFd5LeGhz8ZASD9n7acqt38LuoqwWg7mMB/jmVVWwWCi8FSEd6y2Y+NHG/Xf9giaawaDMfvBTg5vTcIhQtfR16yxRnbk7POT2oAnxjM59U8dvAH49/tbkPTjNFNJgpu74KwOoPMrze95FKKgvVzn1BhMgStHZ584MnZ4rFovNT+2guux2KDxU6aMc6RSBlCK6nn/d9e/P8+WU77iLpqwCnjdCGAlBnJC2Al1MA9S4WIHAsQOBYgMCxAIFjAQLHAgSOBQic02IBGiwEdeqHlagJqkchsuYLMV0Xgpw2QqMCUM9yLQBPAYFzL4Dqko3oxedcABW5ZjPqTQr8brNGnAuAmhyD4r6NqdfoI6nWDtu0EaeJwqqhqfFNmUrlvU6+n08JiCxrTa6WZi8+skNERERERP9q6lVAUi3+bFxZVK9vfvB4ppmrfLttNJfdC2jc7L5qDcXbs4Xv7UCneCtAG3427sJCvvC+DXvRSC57WoCPbe5MMbNwrrDfxp3gpQBDU+ObXqlU/mzDL4c5fdq3m7ZM7h6OtHbb5s0Swdu3Zgo3bN5u7iuBCWSePR9uw8GHzw9ttCrSWlv+R1W8ZbNO8FKAzQ+fzCdeRlaUpVLt+fcjylE0n/SNM4Uua028PNN5KUCxWKyoyr5WS6DQZRU9tPDD5bt2rNfcm/5pSVPYB2hry7GqS6jpfl/LuV7mAKviOI4WB/rGkE45z4wF1XLq+as3Wv3sXLcMTcWZzLO+bc3u69Po6fy96WLZjhERERERERERERERERERERERERGt42+YxCde7zOmkwAAAABJRU5ErkJggg=="
+        },
+        {
+          "Id": "e8",
+          "Label": "S2",
+          "Symbol": "Station",
+          "Position": {
+            "X": 95,
+            "Y": 74
+          },
+          "ElementId": "e8",
+          "Image": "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"
+        },
+        {
+          "Id": "e10",
+          "Label": "Finished parts",
+          "Symbol": "Part",
+          "Position": {
+            "X": 50,
+            "Y": 74
+          },
+          "ElementId": "e10",
+          "Image": "iVBORw0KGgoAAAANSUhEUgAAAGAAAABACAYAAADlNHIOAAABM0lEQVR42u3cz23CMBiG8cTKDqyB1C0qLtARcmaanhmhcEFsgcQaTJGekECqCggS//s910ix8z12rPc7uGkAALXSTjXQ7ONzyK045+Nh9PoExY877zbVjxgW8/d/7P6U3E4ItRT/lfeOuRNCg6gQEJkuxqA/u82/z1eb72hjfy17O8AvCHUL2PbrrN6b3RmQa7H8gggAAQSAAAJAAAHjM2ZPiIAHi1+6hC61om/79U3RrxPxOzuV97qi1e2Av1Z8De2ILqXez73ip7Jqiz0DLkWvpRGX5CFcU/HlAAJAAAGSsCQsB0jCkrAkLAlLwg5hSRgEEAACJGFJWBKWhCVhSVgSloQlYQJAAAEggACUkgOmvo/BDgABBGB6AVPcOthkfntiKOHqx5znH0q5f9O8AeBpfgEt+oY6o+6zYwAAAABJRU5ErkJggg=="
+        },
+        {
+          "Id": "e11",
+          "Label": "Out",
+          "Symbol": "Part",
+          "Position": {
+            "X": 5,
+            "Y": 74
+          },
+          "ElementId": "e11",
+          "Image": "iVBORw0KGgoAAAANSUhEUgAAAGAAAABACAYAAADlNHIOAAABRUlEQVR42u2awQnCQBBFZxdr0DYEuxAvYgl24UW82EVIBaIHsQvBNrSJeJB4EEnWdcXZnffOovG/zLDJjEihDNerJofr9FIwOUgoWkAOEpyVwG6braMCqAS7AloJ2kSYEqCxGkwK0CTBrAAtEkwL0HAy8oSPALPhi4gMCJ4KMBu+iMJXEb844WgNP0jAaDJtchTQzMaPP3i8/P1arueTi2pBuYb/vLsUhN+Xoys1fI28qwT3afi7fUWSPSzmy2AJwcdQgg+nzapLBK8icnoO6Lv7q/ogVX0I+kFLnw3pGlQAT8IIAAQgABCAAEAAAgABCAAEIAAQYIOgiRjDGEk2HXudiPlvR2zwXW60IMlkNbG1STtK2zEGv/xy4BSEAIgQ0LXLCJJ0M87HLJRCugVdH7vVC2m2owEAAAAAAAAAAAAAAADK5g6Manu9NTlgHwAAAABJRU5ErkJggg=="
+        }
+      ],
+      "Areas": [
+        {
+          "Id": "zone1",
+          "Name": "S1 departure recording and rack",
+          "First": {
+            "X": 0,
+            "Y": 0
+          },
+          "Second": {
+            "X": 100,
+            "Y": 50
+          }
+        },
+        {
+          "Id": "zone2",
+          "Name": "S2 completion recording and dispatch",
+          "First": {
+            "X": 0,
+            "Y": 50
+          },
+          "Second": {
+            "X": 100,
+            "Y": 100
+          }
+        }
+      ],
+      "Paths": [
+        {
+          "Id": "flow1",
+          "Label": "Instant transfer",
+          "Points": [
+            {
+              "X": 20,
+              "Y": 20
+            },
+            {
+              "X": 33,
+              "Y": 20
+            },
+            {
+              "X": 31.6,
+              "Y": 17
+            },
+            {
+              "X": 33,
+              "Y": 20
+            },
+            {
+              "X": 31.6,
+              "Y": 23
+            }
+          ]
+        },
+        {
+          "Id": "flow2",
+          "Label": "Instant transfer",
+          "Points": [
+            {
+              "X": 66,
+              "Y": 20
+            },
+            {
+              "X": 79,
+              "Y": 20
+            },
+            {
+              "X": 77.6,
+              "Y": 17
+            },
+            {
+              "X": 79,
+              "Y": 20
+            },
+            {
+              "X": 77.6,
+              "Y": 23
+            }
+          ]
+        },
+        {
+          "Id": "flow3",
+          "Label": "Instant transfer",
+          "Points": [
+            {
+              "X": 95,
+              "Y": 37
+            },
+            {
+              "X": 95,
+              "Y": 60
+            },
+            {
+              "X": 93.5,
+              "Y": 56
+            },
+            {
+              "X": 95,
+              "Y": 60
+            },
+            {
+              "X": 96.5,
+              "Y": 56
+            }
+          ]
+        },
+        {
+          "Id": "flow4",
+          "Label": "Instant transfer",
+          "Points": [
+            {
+              "X": 78,
+              "Y": 75
+            },
+            {
+              "X": 65,
+              "Y": 75
+            },
+            {
+              "X": 66.4,
+              "Y": 72
+            },
+            {
+              "X": 65,
+              "Y": 75
+            },
+            {
+              "X": 66.4,
+              "Y": 78
+            }
+          ]
+        },
+        {
+          "Id": "flow5",
+          "Label": "Instant transfer",
+          "Points": [
+            {
+              "X": 33,
+              "Y": 75
+            },
+            {
+              "X": 20,
+              "Y": 75
+            },
+            {
+              "X": 21.4,
+              "Y": 72
+            },
+            {
+              "X": 20,
+              "Y": 75
+            },
+            {
+              "X": 21.4,
+              "Y": 78
+            }
+          ]
+        }
+      ]
+    },
+    "modelNotes": [
+      {
+        "id": "sample-goal",
+        "x": 30,
+        "y": -93,
+        "width": 650,
+        "text": "Example problem\nDoes S1 lose time to blocking, or do the parts spend their time on the single-position rack? Run 0.12 h, two repeats, seed 1. Repeat 1 records 10 S1 departures and eight finished parts. Use Serial to compare records."
+      },
+      {
+        "id": "sample-e1",
+        "x": 30,
+        "y": 418,
+        "width": 315,
+        "text": "In\nSupplies the first downstream block.\nParts arrive: Always available"
+      },
+      {
+        "id": "sample-e2",
+        "x": 365,
+        "y": 418,
+        "width": 315,
+        "text": "Number part\nSets Count, Serial, EnterTime.\nAssignments: Count = Count + 1\nSerial = Count\nEnterTime = TimeNow"
+      },
+      {
+        "id": "sample-e3",
+        "x": 700,
+        "y": 418,
+        "width": 315,
+        "text": "S1\nWorks on one entity at a time.\nCycle time: 30 s\nCycle time varies: Fixed\nChangeover time varies: Fixed"
+      },
+      {
+        "id": "sample-e4",
+        "x": 30,
+        "y": 576,
+        "width": 315,
+        "text": "Stamp departure\nSets LeftS1.\nAssignments: LeftS1 = TimeNow"
+      },
+      {
+        "id": "sample-e5",
+        "x": 365,
+        "y": 576,
+        "width": 315,
+        "text": "S1 departures\nRecords each passing part with its repeat, time and ID.\nOutput file (.csv): s1-departures.csv\nColumns: Serial\nLeftS1 | Left S1 | s\nRepeats to record: first\nCSV style: standard"
+      },
+      {
+        "id": "sample-e6",
+        "x": 700,
+        "y": 576,
+        "width": 315,
+        "text": "Rack\nHolds parts until Stamp start can accept them.\nHolds: 1"
+      },
+      {
+        "id": "sample-e7",
+        "x": 30,
+        "y": 810,
+        "width": 315,
+        "text": "Stamp start\nSets StartS2.\nAssignments: StartS2 = TimeNow"
+      },
+      {
+        "id": "sample-e8",
+        "x": 365,
+        "y": 810,
+        "width": 315,
+        "text": "S2\nWorks on one entity at a time.\nCycle time: 50 s\nCycle time varies: Fixed\nChangeover time varies: Fixed"
+      },
+      {
+        "id": "sample-e9",
+        "x": 700,
+        "y": 810,
+        "width": 315,
+        "text": "Calculate times\nSets Blocked, BufferWait, TimeInLine.\nAssignments: Blocked = LeftS1 - EnterTime - 30\nBufferWait = StartS2 - LeftS1\nTimeInLine = TimeNow - EnterTime"
+      },
+      {
+        "id": "sample-e10",
+        "x": 30,
+        "y": 1006,
+        "width": 315,
+        "text": "Finished parts\nRecords each passing part with its repeat, time and ID.\nOutput file (.csv): finished-parts.csv\nColumns: Serial\nCount\nEnterTime\nBlocked\nBufferWait\nTimeInLine | Time in line | s\nRepeats to record: first\nCSV style: standard"
+      },
+      {
+        "id": "sample-e11",
+        "x": 365,
+        "y": 1006,
+        "width": 315,
+        "text": "Out\nCounts completed individual parts.\nCount as: output"
+      }
+    ]
   }
 }

@@ -15,7 +15,8 @@ internal static partial class Program
             var source = new Element("a", ElementTypes.Create, "Entry & arrival", 0, 0) { To = ["b"] };
             var branch = new Element("b", ElementTypes.Decide, "Inspection", 1, 0) { To = ["c", "b"] };
             var exit = new Element("c", ElementTypes.Dispose, "Finish", 2, 0);
-            var orphan = new Element("d", ElementTypes.Travel, "Disconnected cycle", 2, 1) { To = ["d"] };
+            var orphan = new Element("d", ElementTypes.Travel, "Disconnected cycle", 2, 1) { To = ["d"], Values = System.Collections.Immutable.ImmutableDictionary<string, Value>.Empty
+                .Add("moveBy", Value.Choice("distance")).Add("distance", new(30, "", "m")).Add("speed", new(2, "", "m/s")) };
             workspace.Import(new ModelDoc { Elements = [orphan, source, branch, exit] }, "Flow report test");
             view.ExportReport(output);
             using (var zip = ZipFile.OpenRead(output))
@@ -23,7 +24,7 @@ internal static partial class Program
                 using var stream = zip.GetEntry("word/document.xml")!.Open();
                 var body = XDocument.Load(stream);
                 var text = body.Root!.Value;
-                foreach (var label in new[] { "Entry & arrival", "Yes → Finish", "No → Inspection", "Disconnected cycle", "Run the current model" })
+                foreach (var label in new[] { "Entry & arrival", "Yes → Finish", "No → Inspection", "Disconnected cycle", "30 m at 2 m/s", "Time per trip (s)", "Run the current model" })
                     Must(text.Contains(label), "Report handles branch, cycle or unrun model: " + label);
                 Must(!zip.Entries.Any(part => part.FullName.StartsWith("word/media/")), "No results yields no figures");
             }

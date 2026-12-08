@@ -37,7 +37,15 @@ public static class ModelFile
         foreach (var e in doc.Elements.Where(e => e.Layout != BlockLayout.Default))
             canvas[e.Id] = new JsonObject { ["autoFit"] = e.Layout.AutoFit, ["width"] = e.Layout.Width, ["height"] = e.Layout.Height };
         if (canvas.Count > 0) root["canvas"] = canvas;
-        if (doc.Animation != null) root["animation"] = JsonNode.Parse(doc.Animation);
+        var animation = doc.Animation == null ? null : JsonNode.Parse(doc.Animation);
+        if (doc.Notes.Count > 0)
+        {
+            var envelope = animation as JsonObject ?? new JsonObject();
+            if (animation != null && animation is not JsonObject) envelope["originalAnimation"] = animation;
+            envelope["modelNotes"] = ModelNote.Write(doc.Notes);
+            animation = envelope;
+        }
+        if (animation != null) root["animation"] = animation;
         return root.ToJsonString(Indented);
     }
 
@@ -57,7 +65,7 @@ public static class ModelFile
     private static JsonNode? WriteValue(Field f, Value v)
     {
         JsonNode? n = v.Number is { } x ? JsonValue.Create(x) : v.Text == "" ? null : JsonValue.Create(v.Text);
-        return f.Kind == FieldKind.Time ? new JsonObject { ["value"] = n, ["unit"] = v.Unit } : n;
+        return f.Units != null ? new JsonObject { ["value"] = n, ["unit"] = v.Unit } : n;
     }
 
     public static ModelDoc Read(string text)
@@ -74,12 +82,22 @@ public static class ModelFile
             Only(simulation, "run", "elements", "shiftSets", "distributions");
             var run = simulation["run"]!.AsObject();
             Only(run, [.. ElementTypes.SettingsFields.Select(f => f.Key), "seed"]);
+            var animation = root["animation"];
+            ImmutableList<ModelNote> notes = [];
+            if (animation is JsonObject envelope && envelope.TryGetPropertyValue("modelNotes", out var noteData))
+            {
+                notes = ModelNote.Read(noteData!.AsArray());
+                envelope.Remove("modelNotes");
+                animation = envelope.Count == 0 ? null : envelope.Count == 1 && envelope.ContainsKey("originalAnimation")
+                    ? envelope["originalAnimation"] : envelope;
+            }
             var doc = new ModelDoc
             {
                 Seed = (int)run["seed"]!,
                 ShiftSets = simulation.TryGetPropertyValue("shiftSets", out var sets) ? ShiftSet.Read(sets) : [],
                 Distributions = SavedDistributions.Read(simulation["distributions"]),
-                Animation = root["animation"]?.ToJsonString(),
+                Animation = animation?.ToJsonString(),
+                Notes = notes,
                     Settings = ElementTypes.SettingsFields.ToImmutableDictionary(f => f.Key, f => run.ContainsKey(f.Key)
                         ? ReadValue(f,run[f.Key]) : f.MissingValue ?? ReadValue(f,null)),
                 Elements = [.. simulation["elements"]!.AsArray().Select(e => ReadElement(e!.AsObject()))]
@@ -147,12 +165,12 @@ public static class ModelFile
     private static Value ReadValue(Field f, JsonNode? n)
     {
         string unit = "";
-        if (f.Kind == FieldKind.Time)
+        if (f.Units != null)
         {
             var o = n!.AsObject();
             Only(o, "value", "unit");
             unit = (string)o["unit"]!;
-            if (!ElementTypes.SecondsPerUnit.ContainsKey(unit)) throw Damaged($"unknown unit \"{unit}\"");
+            if (!f.Units.ContainsKey(unit)) throw Damaged($"unknown unit \"{unit}\"");
             n = o["value"];
         }
         if (n == null) return new(null, "", unit);

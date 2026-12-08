@@ -11,22 +11,22 @@ internal sealed partial class AnimationWorkspace
     private readonly ComboBox pictureSource = new() { MinWidth = 125, MaxWidth = 190 };
     private readonly ComboBox pathChoice = new() { MinWidth = 100, MaxWidth = 160 };
     private readonly ComboBox travelChoice = new() { MinWidth = 125, MaxWidth = 230 };
-    private readonly Expander motionTools = new() { Header = "Entity pictures and Travel paths" };
+    private readonly Expander motionTools = new() { Header = "Entity pictures and Route paths" };
     private readonly TextBlock pictureDescription = Ui.Say("",12);
 
     private Expander BuildMotionTools()
     {
         NameControl(pictureSource,"Entity picture source");
         NameControl(pathChoice,"Drawn path");
-        NameControl(travelChoice,"Timed Travel block");
+        NameControl(travelChoice,"Timed Route block");
         pictureSource.SelectionChanged += (_,_) => DescribePicture();
         pathChoice.SelectionChanged += (_,_) => ShowBinding();
         var pictures = new WrapPanel();
         Add(pictures,Ui.Say("Picture for"),pictureSource,Button("Choose picture…",ChooseEntityPicture),
             Button("Reset picture",() => SetEntityPicture(null)),pictureDescription);
         var paths = new WrapPanel();
-        Add(paths,Ui.Say("Path"),pathChoice,Ui.Say("Travel"),travelChoice,Button("Bind path",BindPath));
-        var guide = Ui.Say("In Simulation, connect Station → Travel → Station and set the travel time. In Animation, place both stations and draw the path from departure to arrival. Bind the path to Travel, then choose Play. Each part uses its Create picture or the default.",12,Ui.Muted);
+        Add(paths,Ui.Say("Path"),pathChoice,Ui.Say("Route"),travelChoice,Button("Bind path",BindPath));
+        var guide = Ui.Say("In Simulation, connect Station → Route → Station and enter its time, or its distance and speed. In Animation, place both stations and draw the path from departure to arrival. Bind the path to the Route, then choose Play. Each part uses its Create picture or the default.",12,Ui.Muted);
         motionTools.Content = new ScrollViewer { Content = Ui.Stack(pictures,paths,guide.With(new(5))),MaxHeight = 155,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
         return motionTools;
@@ -98,6 +98,6 @@ internal sealed partial class AnimationWorkspace
         if (id != null && scene.Paths.FirstOrDefault(p => p.TravelId == id && p.Id != path.Id) is {} other)
         { status.Text = $"{travel.Name} already uses {other.Label}. Bind that path to Scenery only first."; return; }
         Save(scene with { Paths = [..scene.Paths.Select(p => p.Id == path.Id ? p with { TravelId = id } : p)] });
-        status.Text = id == null ? $"{path.Name} is scenery." : $"{path.Name} follows the travel time of {travel.Name}.";
+        status.Text = id == null ? $"{path.Name} is scenery." : $"{path.Name} follows the trip time of {travel.Name}.";
     }
 }

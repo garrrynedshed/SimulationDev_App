@@ -142,6 +142,13 @@ internal static class WordSimulationReport
                             string.IsNullOrWhiteSpace(e.Choice("staffingSchedule")) ? "Constant capacity" : e.Choice("staffingSchedule")]);
                     body.Add(Table(rows, [3700, 1260, 4400]));
                 }
+                var routes = RouteBlock.List(doc, System.Globalization.CultureInfo.CurrentCulture).ToArray();
+                if (routes.Length > 0)
+                {
+                    body.Add(Paragraph("Routes", "Heading1"));
+                    body.Add(Table(routes.Select(r => new[] { r.Name, r.MoveBy, r.Setting == "" ? "—" : r.Setting, r.Seconds?.ToString("0.######") ?? "—" })
+                        .Prepend(["Route", "Moves by", "Setting", "Time per trip (s)"]), [3700, 1260, 2600, 1800]));
+                }
                 body.Add(new XElement(W + "sectPr",
                     new XElement(W + "pgSz", new XAttribute(W + "w", 12240), new XAttribute(W + "h", 15840)),
                     new XElement(W + "pgMar", new[] { "left", "right", "top", "bottom" }.Select(side => new XAttribute(W + side, 1440)))));

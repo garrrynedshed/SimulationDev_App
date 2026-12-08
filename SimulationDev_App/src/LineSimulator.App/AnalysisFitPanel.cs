@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using LineSimulator.Model;
 
@@ -19,11 +20,16 @@ internal sealed class AnalysisFitPanel : StackPanel
     private readonly Workspace workspace;
     private readonly AnalysisPlot plot;
     internal readonly ComboBox Families = new(), Targets = new(), Units = new(), Formulas = new();
-    internal readonly TextBox Parameters = new();
-    internal readonly Button Apply, SaveFit, ApplyFormula;
+    internal readonly List<TextBox> Parameters = [];
+    internal readonly Button Apply, SaveFit, Restore, ApplyFormula;
     internal readonly TextBlock Status = Ui.Say("", 13);
-    private readonly TextBlock parameterLabel = Ui.Say("Parameters", 12), ranking = Ui.Say("", 13), tests = Ui.Say("", 12);
+    internal readonly TextBlock ParameterError = Ui.Say("", 13, Ui.Error);
+    private readonly TextBlock unitLabel = Ui.Say("Recording unit", 12), estimateHelp = Ui.Say("", 12, Ui.Muted), ranking = Ui.Say("", 13), tests = Ui.Say("", 12);
+    private readonly WrapPanel fields = new();
+    private readonly StackPanel fitInputs = new();
+    private readonly List<TextBlock> fieldLabels = [];
     private List<AnalysisFit> fits = [];
+    private AnalysisFit[] estimates = [];
     private double[] sorted = [];
     private AnalysisFit? selected;
     private AnalysisFitSource? sourceFit;
@@ -37,25 +43,35 @@ internal sealed class AnalysisFitPanel : StackPanel
         Margin = new Thickness(0, 3, 0, 6);
         Visibility = Visibility.Collapsed;
         Children.Add(ranking);
+        Children.Add(fitInputs);
         plot.ToolTip = null;
         ranking.ToolTip = "Ranked by maximum empirical CDF distance (KS), then histogram total variation (TV), including tails. Smaller is closer. Descriptive scores use the fitting sample.";
-        var row = new WrapPanel();
-        void Add(UIElement caption, Control control, double width)
-        {
-            control.MinWidth = width;
-            row.Children.Add(Ui.Stack(caption, control).With(new(0, 2, 10, 0)));
-        }
-        Add(Ui.Say("Fit family", 12), Families, 100);
-        Add(parameterLabel, Parameters, 134);
-        Add(Ui.Say("Recording unit", 12), Units, 70);
-        Add(Ui.Say("Model target", 12), Targets, 170);
-        Apply = Ui.Button("Apply", ApplySelected);
+        var sourceRow = new WrapPanel();
+        AddControl(sourceRow, Ui.Say("Distribution", 12), Families, 132);
+        AddControl(sourceRow, unitLabel, Units, 96);
+        fitInputs.Children.Add(sourceRow);
+        fitInputs.Children.Add(estimateHelp.With(new(0, 6, 0, 0)));
+        fitInputs.Children.Add(fields);
+        fitInputs.Children.Add(ParameterError);
+        Restore = Ui.Button("Restore fitted values", RestoreEstimate).With(new(0, 4, 0, 0));
+        Restore.HorizontalAlignment = HorizontalAlignment.Left;
+        Restore.ToolTip = "Replace this distribution's edits with its original estimated values.";
+        fitInputs.Children.Add(Restore);
+        var actions = new WrapPanel();
+        AddControl(actions, Ui.Say("Target block (required to apply)", 12), Targets, 212);
+        Apply = Ui.Button("Apply to block", ApplySelected, "MainButton");
         Apply.VerticalAlignment = VerticalAlignment.Bottom;
-        row.Children.Add(Apply);
+        Apply.ToolTip = "Copy these values to the selected block's timing settings.";
+        actions.Children.Add(Apply);
         SaveFit = Ui.Button("Save fit to model…", OpenSaveFit);
         SaveFit.VerticalAlignment = VerticalAlignment.Bottom;
-        row.Children.Add(SaveFit.With(new(6, 0, 0, 0)));
-        Children.Add(row);
+        SaveFit.ToolTip = "Create a named entry in Saved Distributions for reuse.";
+        actions.Children.Add(SaveFit.With(new(6, 0, 0, 0)));
+        fitInputs.Children.Add(actions.With(new(0, 5, 0, 0)));
+        fitInputs.Children.Add(Status.With(new(0, 4, 0, 0)));
+        AutomationProperties.SetName(Families, "Distribution");
+        AutomationProperties.SetName(Units, "Recording unit");
+        AutomationProperties.SetName(Targets, "Target block");
         tests.Margin = new Thickness(0, 6, 0, 0);
         tests.TextWrapping = TextWrapping.Wrap;
         tests.ToolTip = "Arena's Input Analyzer: each family fitted by maximum likelihood where it has a usual form, ranked by square error " +
@@ -70,13 +86,22 @@ internal sealed class AnalysisFitPanel : StackPanel
         ApplyFormula.VerticalAlignment = VerticalAlignment.Bottom;
         formulaRow.Children.Add(ApplyFormula);
         Children.Add(formulaRow);
-        Children.Add(Status);
         Units.ItemsSource = new[] { "s", "min", "h", "ms" };
         Families.SelectionChanged += (_, _) => { if (!resetting) SelectFamily(); };
-        Parameters.TextChanged += (_, _) => { if (!resetting) PreviewEdit(); };
-        Units.SelectionChanged += (_, _) => { if (!resetting) UpdateAction(); };
+        Units.SelectionChanged += (_, _) =>
+        {
+            if (resetting) return;
+            UpdateFieldLabels();
+            UpdateAction();
+        };
         Targets.SelectionChanged += (_, _) => { if (!resetting) UpdateAction(); };
         Formulas.SelectionChanged += (_, _) => { if (!resetting) UpdateAction(); };
+    }
+
+    private static void AddControl(Panel row, TextBlock caption, Control control, double width)
+    {
+        control.MinWidth = width;
+        row.Children.Add(Ui.Stack(caption, control).With(new(0, 2, 10, 0)));
     }
 
     internal void WorkspaceChanged()
@@ -116,10 +141,14 @@ internal sealed class AnalysisFitPanel : StackPanel
             selected = plot.Fit = null;
             plot.Fits = [];
             fits = [];
+            estimates = [];
             Families.ItemsSource = null;
             Formulas.ItemsSource = null;
             tests.Text = "";
+            fields.Children.Clear();
+            fieldLabels.Clear();
             Parameters.Clear();
+            ParameterError.Text = "";
             Targets.SelectedIndex = -1;
             string? known = unit.Trim().ToLowerInvariant() switch
             {
@@ -130,10 +159,12 @@ internal sealed class AnalysisFitPanel : StackPanel
                 _ => null
             };
             Units.IsEnabled = unit == "unit unspecified";
+            unitLabel.Text = Units.IsEnabled ? "Recording unit (required)" : "Recording unit (from CSV)";
             Units.SelectedItem = known;
             if (reason != null) throw new FormatException(reason);
             if (known == null && !Units.IsEnabled) throw new FormatException($"‘{unit}’ is outside the supported time units.");
             fits = AnalysisFit.Rank(sorted);
+            estimates = [.. fits];
             Families.ItemsSource = fits.Select(f => f.Family).ToList();
             Families.SelectedIndex = 0;
             ShowInputFits();
@@ -147,6 +178,7 @@ internal sealed class AnalysisFitPanel : StackPanel
             Status.Text = "";
         }
         finally { resetting = false; }
+        fitInputs.Visibility = fits.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         if (fits.Count > 0)
         {
             WorkspaceChanged();
@@ -181,34 +213,77 @@ internal sealed class AnalysisFitPanel : StackPanel
     {
         var fit = fits.FirstOrDefault(f => f.Family == Families.SelectedItem as string);
         if (fit == null) return;
-        parameterLabel.Text = $"Parameters ({fit.ParameterNames})";
-        Parameters.ToolTip = "Separate parameters with semicolons. Exponential uses the sample mean. Uniform uses the sample extrema. Triangular uses sample extrema and a mean-matched mode constrained to those bounds.";
+        fields.Children.Clear();
+        fieldLabels.Clear();
+        Parameters.Clear();
+        estimateHelp.Text = "Estimated from the recording. Edit only if needed." +
+            (fit.Family == "Triangular" ? " Most likely is the peak between the minimum and maximum." : "");
+        for (int i = 0; i < fit.Parameters.Length; i++)
+        {
+            var label = Ui.Say("", 12);
+            var box = new TextBox { Text = FormatParameter(fit.Parameters[i]), Padding = new(4, 2, 4, 2) };
+            box.TextChanged += (_, _) => { if (!resetting) PreviewEdit(); };
+            fieldLabels.Add(label);
+            Parameters.Add(box);
+            AddControl(fields, label, box, 130);
+        }
+        UpdateFieldLabels();
+        PreviewEdit();
+    }
+
+    private static string FormatParameter(double value) => value.ToString("R", CultureInfo.CurrentCulture);
+
+    private void UpdateFieldLabels()
+    {
+        if (fits.FirstOrDefault(f => f.Family == Families.SelectedItem as string) is not { } fit) return;
+        string suffix = Units.SelectedItem is string unit ? $" ({unit})" : "";
+        var names = fit.ParameterNames;
+        for (int i = 0; i < Parameters.Count; i++)
+        {
+            fieldLabels[i].Text = names[i] + suffix;
+            AutomationProperties.SetName(Parameters[i], fieldLabels[i].Text);
+        }
+    }
+
+    private void RestoreEstimate()
+    {
+        if (estimates.FirstOrDefault(f => f.Family == Families.SelectedItem as string) is not { } fit) return;
         resetting = true;
-        Parameters.Text = string.Join("; ", fit.Parameters.Select(v => v.ToString("R", CultureInfo.CurrentCulture)));
+        for (int i = 0; i < Parameters.Count; i++) Parameters[i].Text = FormatParameter(fit.Parameters[i]);
         resetting = false;
         PreviewEdit();
     }
 
     private void PreviewEdit()
     {
-        if (Families.SelectedItem is not string family) return;
+        int index = fits.FindIndex(f => f.Family == Families.SelectedItem as string);
+        if (index < 0) return;
+        var estimate = estimates[index];
+        var names = estimate.ParameterNames;
         try
         {
-            var p = Parameters.Text.Split(';').Select(t =>
-                double.TryParse(t.Trim(), NumberStyles.Float, CultureInfo.CurrentCulture, out var value) ? value :
-                throw new FormatException("Enter numbers separated by semicolons.")).ToArray();
-            selected = AnalysisFit.Score(sorted, family, p);
-            fits[fits.FindIndex(f => f.Family == family)] = selected;
-            ranking.Text = "Descriptive fit (lower is closer)   ·   " + string.Join("     ", fits.OrderBy(f => f.KS).ThenBy(f => f.BinError)
-                .Select((f, i) => $"{i+1}. {f.Family}  KS {f.KS:F3} / TV {f.BinError:F3}"));
+            var p = new double[Parameters.Count];
+            for (int i = 0; i < p.Length; i++)
+            {
+                var text = Parameters[i].Text;
+                if (!double.TryParse(text, NumberStyles.Float, CultureInfo.CurrentCulture, out p[i]) || !double.IsFinite(p[i]) || p[i] < 0)
+                    throw new FormatException($"Enter a finite, nonnegative number for {names[i]}.");
+            }
+            fits[index] = selected = AnalysisFit.Score(sorted, estimate.Family, p);
+            ParameterError.Text = "";
         }
         catch (FormatException ex)
         {
             selected = null;
-            ranking.Text = ex.Message;
+            ParameterError.Text = ex.Message;
         }
+        ParameterError.Visibility = selected == null ? Visibility.Visible : Visibility.Collapsed;
+        Restore.IsEnabled = selected == null || !selected.Parameters.SequenceEqual(estimate.Parameters);
+        ranking.Text = (selected == null ? "Fit comparison using last valid values (lower is closer)   ·   " : "Fit comparison (lower is closer)   ·   ") +
+            string.Join("     ", fits.OrderBy(f => f.KS).ThenBy(f => f.BinError)
+            .Select((f, i) => $"{i+1}. {f.Family}{(f.Parameters.SequenceEqual(estimates.First(e => e.Family == f.Family).Parameters) ? "" : " (edited)")}  KS {f.KS:F3} / TV {f.BinError:F3}"));
         plot.Fit = selected;
-        plot.Fits = selected == null ? [] : fits;
+        plot.Fits = fits;
         plot.InvalidateVisual();
         UpdateAction();
     }
@@ -266,7 +341,8 @@ internal sealed class AnalysisFitPanel : StackPanel
         };
         var seconds = Seconds(fit, unit);
         long loadRevision = workspace.Editor.LoadRevision;
-        var preview = $"{fit.Family} ({fit.ParameterNames}) · {string.Join("; ", seconds.Select(value => value.ToString("G", CultureInfo.CurrentCulture)))} s\n{source.Describe()}";
+        string parameters = string.Join(" · ", fit.ParameterNames.Zip(seconds, (label, value) => $"{label} {value:G} s"));
+        var preview = $"{fit.Family} · {parameters}\n{source.Describe()}";
         DistributionCatalog.EditName(this, "Save fit to model", "Save fit", "", preview, name =>
         {
             if (workspace.Editor.LoadRevision != loadRevision) return "The model changed. Reopen Save fit to model to use the current model.";

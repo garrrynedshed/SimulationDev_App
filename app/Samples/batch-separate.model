@@ -1,0 +1,403 @@
+{
+ "format": "line-simulator-model",
+ "version": 1,
+ "simulation": {
+  "run": {
+   "hours": 0.1666667,
+   "warmup": 0,
+   "repeats": 1,
+   "seed": 1
+  },
+  "elements": [
+   {
+    "id": "e1",
+    "type": "create",
+    "name": "In",
+    "x": 170,
+    "y": 60,
+    "values": {
+     "arrivals": "formula",
+     "firstArrival": "zero",
+     "interval": {
+      "value": 60,
+      "unit": "s"
+     },
+     "maxArrivals": "6"
+    },
+    "to": [
+     "e2"
+    ]
+   },
+   {
+    "id": "e2",
+    "type": "batch",
+    "name": "Batch 3",
+    "x": 310,
+    "y": 60,
+    "values": {
+     "batchType": "temporary",
+     "batchSize": 3,
+     "batchRule": "any",
+     "saveCriterion": "first"
+    },
+    "to": [
+     "e3"
+    ]
+   },
+   {
+    "id": "e3",
+    "type": "process",
+    "name": "Hold",
+    "x": 450,
+    "y": 60,
+    "values": {
+     "action": "delay",
+     "resourceMode": "single",
+     "resource": null,
+     "resourceMembers": "",
+     "work": {
+      "value": 2,
+      "unit": "min"
+     },
+     "workVaries": "same"
+    },
+    "to": [
+     "e4"
+    ]
+   },
+   {
+    "id": "e4",
+    "type": "separate",
+    "name": "Split",
+    "x": 590,
+    "y": 60,
+    "values": {
+     "separateType": "split",
+     "memberValues": "retain"
+    },
+    "to": [
+     "e5"
+    ]
+   },
+   {
+    "id": "e5",
+    "type": "collection",
+    "name": "Log",
+    "x": 730,
+    "y": 60,
+    "values": {
+     "csvFile": "out.csv",
+     "columns": "Entity.CreateTime | Created | s",
+     "csvRepeats": "first",
+     "csvStyle": "standard"
+    },
+    "to": [
+     "e6"
+    ]
+   },
+   {
+    "id": "e6",
+    "type": "dispose",
+    "name": "Out",
+    "x": 870,
+    "y": 60,
+    "values": {
+     "countAs": "output"
+    },
+    "to": []
+   }
+  ]
+ },
+  "animation": {
+    "workspace2d": {
+      "Version": 1,
+      "Items": [
+        {
+          "Id": "e1",
+          "Label": "In",
+          "Symbol": "Part",
+          "Position": {
+            "X": 6,
+            "Y": 13
+          },
+          "ElementId": "e1",
+          "Image": "iVBORw0KGgoAAAANSUhEUgAAAGAAAABACAYAAADlNHIOAAABRUlEQVR42u2awQnCQBBFZxdr0DYEuxAvYgl24UW82EVIBaIHsQvBNrSJeJB4EEnWdcXZnffOovG/zLDJjEihDNerJofr9FIwOUgoWkAOEpyVwG6braMCqAS7AloJ2kSYEqCxGkwK0CTBrAAtEkwL0HAy8oSPALPhi4gMCJ4KMBu+iMJXEb844WgNP0jAaDJtchTQzMaPP3i8/P1arueTi2pBuYb/vLsUhN+Xoys1fI28qwT3afi7fUWSPSzmy2AJwcdQgg+nzapLBK8icnoO6Lv7q/ogVX0I+kFLnw3pGlQAT8IIAAQgABCAAEAAAgABCAAEIAAQYIOgiRjDGEk2HXudiPlvR2zwXW60IMlkNbG1STtK2zEGv/xy4BSEAIgQ0LXLCJJ0M87HLJRCugVdH7vVC2m2owEAAAAAAAAAAAAAAADK5g6Manu9NTlgHwAAAABJRU5ErkJggg=="
+        },
+        {
+          "Id": "e2",
+          "Label": "Batch 3",
+          "Symbol": "Buffer",
+          "Position": {
+            "X": 46,
+            "Y": 13
+          },
+          "ElementId": "e2",
+          "Image": "iVBORw0KGgoAAAANSUhEUgAAAFAAAAA7CAYAAADsIg00AAACuklEQVR42u2cv0/bQBTHv3eYOVLTCQmrA4SlbBmIyOCoW6hgLFn4V5yMoEoICYmJoSyha6VGXaoGyYEO/gcaMlS2xNYOWYlwF9I61/Mv7NKm7303R87p7uPvu3vv5LNAglaqdUsAtgAsENMd0Bi5Tj/uHiOpEQl8AlHdj10k3BOtSrVug7iSGIiEPwdgxYaykYX86ckxCWAHh0f4MrwOu8wG0M8awu3wxfZWk4zjdpSxCsBaqdat1AB17tt5SQfgWmUVa5VVFaKdCuA9PLLuy+pCmdTQ9laTlPuyulAmuY+y0rhQsvvyuVCy+/K5UMalLZTdl9aFIsp9pyfHGFx9xln3HJPbCUl4xqKBvdYunpbLODg80lYnMi5ppgwPACa3E5x1z2NdKOOSZsrwwhCj5sJKtW5LTprTz4UqmwCwjCwl29XHXq5O1F40C23vT7Wrthdm8+59b8aFkr2FvJuuLAbIABkgA2QxQAbIABkgiwE+sgwUUCMWXXP+q+2yAx8boLFocIgmMIgFuNfaJQ1xuqX/4Dlws7aBzdoGxynPgQyQAf6vEvwWKjuQATJAroV/6VWrhWXTZDIRer2/P+vAQHn7/HIwYEoRunSc30NYKAB9z4PveUxLA09jrrYcuk5HdeHbbpeJqQA18Iau05EAEACdNHbl0EX4/cALAFgAgO833tfykgmETmT6vo9l00SpVOLQ1bjv2nXe/AQIAN9uvIsnS6YlgGfT38bjMZ6vr5MGqJvOhq7T0OaBaij7nkc6lCPG3g5fLIQvOJRnzfOh19MuHLGViHoD1dxQl8rp2IioY/6UT6pHqK0DqK2FR67TDyLOxzK8lJsJutyQqqLgxQIcuU7/DmhQPv4VAFMGeNA3E5D8QYZAeVIC8/EhicL6zfuB+IsbquGFZp4WnSL7beTsSGceF50i+/0D4mUMzaz5dJgAAAAASUVORK5CYII="
+        },
+        {
+          "Id": "e3",
+          "Label": "Hold",
+          "Symbol": "Station",
+          "Position": {
+            "X": 86,
+            "Y": 13
+          },
+          "ElementId": "e3",
+          "Image": "iVBORw0KGgoAAAANSUhEUgAAAGAAAABACAYAAADlNHIOAAABxklEQVR42u2cMU7DMBSGg5WVmZGZDcQt2ChH6NwLIMSAEBfInCMAG7dAdGNmZO4BytQBS2lsx857z/m+rU1Tud///OxIaZoGAAAARDiJPeHs+maPtuP8fn4Ee3XIz0+MJ4d82RAc8mVDcMiXDcGhSBYCIIBl05b40ourSxM//vtrW1cAVsT745UMoqUJhPPzcvrv9fn9Ts8aYK36Y8fuyx96T90MeH7cqBP+8NRNqnz/2JSZ4JYmP3ZcIVU+ZSawDeU6gACAAPKw6rvs3xmywKpdhCXkzx3C1GsBV6PIuULIcSHWapa/6rvmbb2JFh5yTql2tLgWVKLaF7kID4mMFVyq+qsOYExyaDjW5KttQSl9nxaUqfoP8v0QxoRbrH71i/BQCDW0HhXb0BSRc7ae1/c++LN3t2tbMyBU5FgolqtfVQs6JnLomHX5Yi3ISg9PbSvqZ0CKcH93VEP1i7agFJG1yRffBWkXWfUuCAiAFqQd87ug2BugGqU3ZpmeAVpDYA2AvAFouNfe4tiZATWtAYdK4h8ywouw5XZECyIAIAACAAIgAFARQMzTnyDen8v9CC6I8+ZKPAcNwn25Ug+jQz4AAACo5g9UO7AvdoEWKAAAAABJRU5ErkJggg=="
+        },
+        {
+          "Id": "e4",
+          "Label": "Split",
+          "Symbol": "Part",
+          "Position": {
+            "X": 86,
+            "Y": 76
+          },
+          "ElementId": "e4",
+          "Image": "iVBORw0KGgoAAAANSUhEUgAAAEwAAAA8CAYAAADMtVzqAAAD3ElEQVR42u2bTU8aQRjH/wN8gRZPHIgHWbwgluyhpnsgaUwTaOQDEMWEXkxNjD3Yo5j0UD1oTGp6KU1r6gfQKDdTTUy8GBrKpUAv7aG+JPYr0ANgYJldZteZZaHznAjLzuz+9v+8zSwEDtmYqsUJsEqAOM9x68BJHVj7eXF24sR9+JwCJgJWc9zWmI4A8zgILD6IY/cN2LCYr18T59+/u9f52YXFvly3VJgEJoFJYBKYBCZNApPA/rPClWaVag37RwVUqjUAQFgJIZVMIKyEpMJo1g6rHaB0SROFsXwngcmgL4FJk8AksOEBFlK1r6LnUFRtdeCBjalaXFG1un7NfSaZuPfYlGI2p6haXTQ4j8gn7gGEKStlDD0nEhpxcv+xV6tjtE5vtv6/f1jAgXE3kKtenK25tpdsPtkc7dhMMoHU8wR/pTXHNICWU1QNPKH5eKoKNlTFC9q4EurqRVvQQqoW57U77uWhKgJ8IsAoTVXZzCxG/H6msYxci0WZI34/nkw9bvSftZo+7owSYN4fCOL2z+/Tviis36rql4sSN8UqO0HfzEQkBK+dIpQA87RjK8tLd24Bi8s6H3e/4Pb2r6mrjltUbOv3ehdtWtyOixIrLmhUV4WVEFaWl+69wspidhXMS21eK4Hd6AaymVlbijo4KhiqyvDcploq1ZolxfFSGxFVhNpVVHYujReZNADgw+c95Hf3XKU24lRg39jaNgUVi0aQzaQRi050HRMBzi40IlpVPS7MFJRocGaKN3oVlIhSVaVaw8bWNhdQemgAuIKzojbCW1UscSoWjWBnc516rFj6jnwTihnQl69eo1gqc8uorNC8vFobK5kv8WwasUk6iDcbmyiWyri8vsHV1TWSz6apv7u8usG3HsCsZNRxJXQHl5JJ4/5AMPcgEDw1bI1WlpeYVGWnlmplQbrCytTPXSqdjCC/a60/ZVGbWWtFgFWiqFrdThHK6nqPohMd8aa9bKDZ1NPOmzo/Nk4YerekzcfbTT00ZbEMZFYmNGLUW+xsrpte/H0tqwNfLJURm4zg/LiA7FzaUHHZhUXsHxaY1dahMr3CzBrdXplvEK1X6NEvCHisviwybGb1nuS+JATuGqWSCS5bZG6xVo0JUSuuYSXUmKRHlqFlF9ZFQH3MYDmPFltZyyJX7nyLVmXrQToRb4UAO+hDctC7VqVaE/IyHndg+vqGxYVFqeyHAGBddZg0WVbwBVZ36K+/w2B14MT7MBD8hcbO8KhE0vvP+IRhx6gjxlUvzgjEvhjn6vlkDJNBXwIbLGDtWdSJjOr2+XwMA67RPgu8AVfP9w9i2CQZNZ95XgAAAABJRU5ErkJggg=="
+        },
+        {
+          "Id": "e5",
+          "Label": "Log",
+          "Symbol": "Part",
+          "Position": {
+            "X": 46,
+            "Y": 76
+          },
+          "ElementId": "e5",
+          "Image": "iVBORw0KGgoAAAANSUhEUgAAAGAAAABACAYAAADlNHIOAAABM0lEQVR42u3cz23CMBiG8cTKDqyB1C0qLtARcmaanhmhcEFsgcQaTJGekECqCggS//s910ix8z12rPc7uGkAALXSTjXQ7ONzyK045+Nh9PoExY877zbVjxgW8/d/7P6U3E4ItRT/lfeOuRNCg6gQEJkuxqA/u82/z1eb72hjfy17O8AvCHUL2PbrrN6b3RmQa7H8gggAAQSAAAJAAAHjM2ZPiIAHi1+6hC61om/79U3RrxPxOzuV97qi1e2Av1Z8De2ILqXez73ip7Jqiz0DLkWvpRGX5CFcU/HlAAJAAAGSsCQsB0jCkrAkLAlLwg5hSRgEEAACJGFJWBKWhCVhSVgSloQlYQJAAAEggACUkgOmvo/BDgABBGB6AVPcOthkfntiKOHqx5znH0q5f9O8AeBpfgEt+oY6o+6zYwAAAABJRU5ErkJggg=="
+        },
+        {
+          "Id": "e6",
+          "Label": "Out",
+          "Symbol": "Part",
+          "Position": {
+            "X": 6,
+            "Y": 76
+          },
+          "ElementId": "e6",
+          "Image": "iVBORw0KGgoAAAANSUhEUgAAAGAAAABACAYAAADlNHIOAAABRklEQVR42u2bzQ2CQBBGZwk1aBsmdmG8GEuwCy+GC10QKjByMHZhYhvShB4MF2NgXdY4y7x3Nv58jx13mUEkEWaH/UMmSEb4CDAbvoiIsxh+W5SOFWD8yu/ICZ4VYDZ8VQIshq9GgNXw1QjQtCsxW4KsSlD1J2xRgrpzQFuUzpIItQcxKxJcSveCpihl8AfNl6u/bxEf68Xry55vSYZ8v15cUAnSEH7Kwfvk6LSHPyU+rQT3bfjHU0WSA2w3O28J3ndDCd6fLqs+EUm1JM2fA4au/qpupKobrw+09FqfqsEK4CSMAEAAAgABCAAEIAAQgABAAAIAATbw6ojRjJFo3bH3jlg2tsUG43KjBEkiT8h0NilHcStG/ss3B3ZBCIAAAX2zjCBRJ+OykIFSiDegm4VO9UKc6WgAAAAAAAAAAAAAAACAafMEK9R7oVKGw7oAAAAASUVORK5CYII="
+        },
+        {
+          "Id": "batch-recipe",
+          "Label": "3 parts per batch",
+          "Symbol": "Part",
+          "Position": {
+            "X": 66,
+            "Y": 38
+          },
+          "Image": "iVBORw0KGgoAAAANSUhEUgAAAE4AAAA9CAYAAAADHF9yAAACIUlEQVR42u3cP0vDQBgG8OeugoNTERU6iNjapZ3auJ3QwVEchW4d/QBCxSXNZsEPIH4ER+lsK3SzOjkJiji4iM669Fw69E+SJsdVNH2eOVx6P97m3lzTCMRMzlEVAbgCqCC5aTz2ul7YASIumgTamIM89rqhNpJo/tlyVNsK3DyhDb6KlZyjAi9HC6b61d0CqruFRGGdXLTx8Pw+jOcC6Pgdm5o2WN5RrgBqSUcDgNX0Eq7vXobhNpYz6/h4e72JBZd3lAugMQ9oALCWXgKAkaoDUEln1m8+315fIl3j/NCKmyuJRRsujOLmyvj1zo3UjvihMaO9nW/F6WQ3t0YZN5FBSzGpwk0kScwSqY+7Oj2wcrL940vr485izKCxWXEWQjjCEY5whGMIRzjCEY5wDOEIRzjCEY4hHOEIRziGcLDzc+FosiVVlhI9QRuM/SCNfh/O0333bqLisiVVTkncEs2/wlISt9mSKk/ASQk37uOt8+Y3MBqFE8AebaZW3h4XB1urqgZaJJm6SLQm4Pp9eIMFhAlwGxixHTFtR8TW9k5NaH0OYJE8kfKthTgUeUd9ES0+niSaURbZjsDSE5lH9TpVfHLWbHJ3hNtKhCMc4ZjwiLyjeG/KivtduG8yGNxyaSEOiWdwk4/gP/rqOK+TiHv8b2VW81gw/QD/NbbmwcXBNpwOeG0Eou2WdvB3dm5nMo8wOM/kpBroaMD7Q3AzmccPgq6avs7J5W0AAAAASUVORK5CYII="
+        }
+      ],
+      "Paths": [
+        {
+          "Id": "flow-in",
+          "Label": "Instant transfer",
+          "Points": [
+            {
+              "X": 26.5,
+              "Y": 17
+            },
+            {
+              "X": 31.5,
+              "Y": 17
+            },
+            {
+              "X": 30,
+              "Y": 15
+            },
+            {
+              "X": 31.5,
+              "Y": 17
+            },
+            {
+              "X": 30,
+              "Y": 19
+            }
+          ]
+        },
+        {
+          "Id": "flow-batch",
+          "Label": "Instant transfer",
+          "Points": [
+            {
+              "X": 63.5,
+              "Y": 17
+            },
+            {
+              "X": 68.5,
+              "Y": 17
+            },
+            {
+              "X": 67,
+              "Y": 15
+            },
+            {
+              "X": 68.5,
+              "Y": 17
+            },
+            {
+              "X": 67,
+              "Y": 19
+            }
+          ]
+        },
+        {
+          "Id": "flow-hold",
+          "Label": "Instant transfer",
+          "Points": [
+            {
+              "X": 84,
+              "Y": 46
+            },
+            {
+              "X": 84,
+              "Y": 52
+            },
+            {
+              "X": 82.5,
+              "Y": 50
+            },
+            {
+              "X": 84,
+              "Y": 52
+            },
+            {
+              "X": 85.5,
+              "Y": 50
+            }
+          ]
+        },
+        {
+          "Id": "flow-split",
+          "Label": "Instant transfer",
+          "Points": [
+            {
+              "X": 68.5,
+              "Y": 71
+            },
+            {
+              "X": 63.5,
+              "Y": 71
+            },
+            {
+              "X": 65,
+              "Y": 69
+            },
+            {
+              "X": 63.5,
+              "Y": 71
+            },
+            {
+              "X": 65,
+              "Y": 73
+            }
+          ]
+        },
+        {
+          "Id": "flow-log",
+          "Label": "Instant transfer",
+          "Points": [
+            {
+              "X": 31.5,
+              "Y": 71
+            },
+            {
+              "X": 26.5,
+              "Y": 71
+            },
+            {
+              "X": 28,
+              "Y": 69
+            },
+            {
+              "X": 26.5,
+              "Y": 71
+            },
+            {
+              "X": 28,
+              "Y": 73
+            }
+          ]
+        }
+      ],
+      "Areas": [
+        {
+          "Id": "zone1",
+          "Name": "Group and treat",
+          "First": {
+            "X": 0,
+            "Y": 0
+          },
+          "Second": {
+            "X": 100,
+            "Y": 50
+          }
+        },
+        {
+          "Id": "zone2",
+          "Name": "Split and ship",
+          "First": {
+            "X": 0,
+            "Y": 50
+          },
+          "Second": {
+            "X": 100,
+            "Y": 100
+          }
+        }
+      ]
+    },
+    "modelNotes": [
+      {
+        "id": "sample-goal",
+        "x": 170,
+        "y": -93,
+        "width": 650,
+        "text": "Example problem: treat three parts at once\nCan six parts finish within 7 min? Run one 10 min repeat with seed 1. Parts arrive at 0, 60, 120, 180, 240 and 300 s. Two batches start treatment at 120 and 300 s. Expect three parts out at 240 s and three at 420 s."
+      },
+      {
+        "id": "sample-e1",
+        "x": 170,
+        "y": 248,
+        "width": 315,
+        "text": "In\nCreate releases six parts. Set Parts arrive = Formula (seconds), First arrival = At time zero, One part every = 60 s, and Stop after this many arrivals = 6."
+      },
+      {
+        "id": "sample-e2",
+        "x": 505,
+        "y": 248,
+        "width": 315,
+        "text": "Batch 3\nBatch waits for a group of three. Set Batch type = Temporary, Parts per batch = 3, and Which parts go together = Any, in arrival order. The batch takes the first part’s attribute values."
+      },
+      {
+        "id": "sample-e3",
+        "x": 840,
+        "y": 248,
+        "width": 315,
+        "text": "Hold\nProcess treats the whole batch. Set Action = Work only, without a resource. Work takes 2 min, fixed. Each completed batch goes to Split. Pause at 120 s. Three arrivals have formed one batch in Hold. At 240 s it finishes treatment; compare the single batch leaving Hold with the three individual records in Log."
+      },
+      {
+        "id": "sample-e4",
+        "x": 170,
+        "y": 574,
+        "width": 315,
+        "text": "Split\nSeparate restores the three original parts. Set Separate by = Splitting a temporary batch and member attribute values = Keep their own."
+      },
+      {
+        "id": "sample-e5",
+        "x": 505,
+        "y": 574,
+        "width": 315,
+        "text": "Log\nData collection records each restored part. Set Output file = out.csv and Columns = Entity.CreateTime | Created | s. Record the first repeat. Time (s) is the time at Log; Created (s) is the original arrival time."
+      },
+      {
+        "id": "sample-e6",
+        "x": 840,
+        "y": 574,
+        "width": 315,
+        "text": "Out\nDispose ends the flow and counts individual output. Count as = Output. Expect six parts total."
+      }
+    ]
+  }
+}

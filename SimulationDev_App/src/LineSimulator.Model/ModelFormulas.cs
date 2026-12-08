@@ -10,7 +10,7 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
     private enum NameKind { Attribute, Variable, Expression }
     /// A declared name: Arena's Attribute, Variable and Expression data modules. Rows is 0 for a single value, and Columns
     /// 0 for an array with one index. An array's values are kept row by row. An expression's type comes from its formulas.
-    private sealed record Definition(string Name, NameKind Kind, bool Text, int Rows, int Columns, object?[] Initial, string[] Formulas)
+    private sealed record Definition(string Name, NameKind Kind, bool Text, int Rows, int Columns, object?[] Initial, string[] Formulas, string? BlockId = null)
     {
         public bool Variable => Kind == NameKind.Variable;
         public int Indexes => Rows == 0 ? 0 : Columns == 0 ? 1 : 2;
@@ -25,6 +25,8 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
         return [.. Enumerable.Range(0, rows * columns).Select(c => $"{key}({c / columns + 1},{c % columns + 1})")];
     }
     private readonly Dictionary<string, Definition> names = Declarations(doc);
+    private readonly Dictionary<string, Expr[]> compiled = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> compiling = new(StringComparer.OrdinalIgnoreCase);
     /// A plain name is read directly. Anything else, including Arena's dotted comparisons such as Count.EQ.3, is a formula.
     public Func<Part, object?> Reader(string expression) =>
         expression is [var first, ..] && (char.IsLetter(first) || first == '_') && expression.All(c => char.IsLetterOrDigit(c) || c == '_' || c == '.')
@@ -146,6 +148,7 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     /// The most values an array holds.
     private const int MostValues = 100_000;
+    private static readonly Regex DefinitionName = new("^[a-z_][a-z0-9_]*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private static readonly string[] Builtins = ["TimeNow","PartNumber","LineEntry","ElapsedInLine","WaitingTime","WorkingTime","BlockedTime","Repeat","PartsInLine",
         "TNOW","NREP","MREP","TFIN","IDLE_RES","BUSY_RES","INACTIVE_RES","FAILED_RES"];
     private const double FailedState = -4;
@@ -176,6 +179,11 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
     private static Dictionary<string, Definition> Declarations(ModelDoc doc)
     {
         var result = new Dictionary<string, Definition>(StringComparer.OrdinalIgnoreCase);
+        void Add(string name, Definition definition)
+        {
+            if (Builtins.Concat(["NOT","AND","OR"]).Contains(name, StringComparer.OrdinalIgnoreCase) || !result.TryAdd(name, definition))
+                throw new FormatException($"Duplicate or reserved name '{name}'.");
+        }
         int line = 0;
         foreach (string raw in doc.Settings.GetValueOrDefault("declarations", Value.Blank).Text.Split('\n'))
         {
@@ -184,11 +192,44 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
             try
             {
                 var definition = Declare(raw.Trim());
-                string name = definition.Name;
-                if (Builtins.Concat(["NOT","AND","OR"]).Contains(name,StringComparer.OrdinalIgnoreCase) || !result.TryAdd(name,definition))
-                    throw new FormatException($"Duplicate or reserved name '{name}'.");
+                Add(definition.Name, definition);
             }
             catch (FormatException ex) { throw new FormatException($"Line {line}, {raw.Trim()}: {ex.Message}"); }
+        }
+        foreach (var block in doc.Elements.Where(e => DefinitionBlocks.IsDefinition(e.Type)))
+        {
+            try
+            {
+                if (doc.Elements.Count(e => e.Type == block.Type) > 1) throw new FormatException($"Keep only one {block.Kind.Name} block.");
+                var rows = DefinitionBlocks.Read(block);
+                for (int i = 0; i < rows.Length; i++)
+                {
+                    var row = rows[i];
+                    string name = row.Name.Trim();
+                    if (!DefinitionName.IsMatch(name)) throw new FormatException($"Row {i + 1}: enter a name using letters, digits or underscores, starting with a letter or underscore.");
+                    if (block.Type == ElementTypes.Formulas)
+                    {
+                        if (row.Type == DefinitionBlocks.FormulaSet)
+                        {
+                            if (Formula<Part>.FunctionNames.Contains(name))
+                                throw new FormatException($"'{name}' is a function name. Give the formula set another name.");
+                            var members = row.Value.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+                            if (members.Length == 0) throw new FormatException($"Formula set '{name}' needs at least one member.");
+                            Add(name, new(name, NameKind.Expression, false, members.Length, 0, [], members, block.Id));
+                        }
+                        else
+                        {
+                            if (string.IsNullOrWhiteSpace(row.Value)) throw new FormatException($"'{name}' needs an expression.");
+                            Add(name, new(name, NameKind.Expression, false, 0, 0, [], [row.Value], block.Id));
+                        }
+                    }
+                    else if (row.Type == "text") Add(name, new(name, NameKind.Variable, true, 0, 0, [row.Value], []));
+                    else if (row.Type == "number" && double.TryParse(row.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double number) && double.IsFinite(number))
+                        Add(name, new(name, NameKind.Variable, false, 0, 0, [number], []));
+                    else throw new FormatException($"'{name}' needs a numeric starting value or the Text type.");
+                }
+            }
+            catch (FormatException ex) { throw new DefinitionProblemException(block.Id, ex.Message); }
         }
         return result;
     }
@@ -283,7 +324,7 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
     /// Works out every expression's formulas, so that a mistake shows before the run, even in one that nothing uses yet.
     public void CheckExpressions()
     {
-        foreach (var d in names.Values.Where(d => d.Kind == NameKind.Expression)) Cells(d, () => 0.5);
+        foreach (var d in names.Values.Where(d => d.Kind == NameKind.Expression && d.BlockId == null)) Cells(d, () => 0.5);
     }
 
     private readonly HashSet<string> expanding = new(StringComparer.OrdinalIgnoreCase);
@@ -305,8 +346,22 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
         finally { expanding.Remove(d.Name); }
     }
 
-    private static string WithoutIndex(Definition d) => d.Indexes == 1
-        ? $"{d.Name} is an array. Give its row, such as {d.Name}(1)." : $"{d.Name} is an array. Give its row and column, such as {d.Name}(1, 1).";
+    private static bool IsFormulaSet(Definition d) => d.BlockId != null && d.Kind == NameKind.Expression && d.Indexes == 1;
+
+    private static string WithoutIndex(Definition d) => IsFormulaSet(d)
+        ? $"{d.Name} is a formula set. Give its member index, such as {d.Name}(1)."
+        : d.Indexes == 1 ? $"{d.Name} is an array. Give its row, such as {d.Name}(1)."
+        : $"{d.Name} is an array. Give its row and column, such as {d.Name}(1, 1).";
+
+    private static Func<Part, int> FormulaSetIndex(Definition d, Expr[] index)
+    {
+        if (index is not [var member] || member.Text)
+            throw new FormatException($"Formula set '{d.Name}' takes one numeric member index, such as {d.Name}(1).");
+        int Place(double value) => value >= 1 && value <= d.Rows && value == Math.Truncate(value) ? (int)value - 1
+            : throw new FormatException($"Formula set '{d.Name}' needs a whole index from 1 to {d.Rows}. Received {value.ToString(CultureInfo.InvariantCulture)}.");
+        if (member.Constant is double value) Place(value);
+        return part => Place(member.Number(part));
+    }
 
     /// Which value of an array an index reads: the rows, then the columns, from 1. A fraction is cut off, as in Arena.
     private static Func<Part, int> CellOf(Definition d, Expr[] index)
@@ -334,6 +389,12 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
     {
         if (!names.TryGetValue(name, out var d) || d.Indexes == 0 && Formula<Part>.FunctionNames.Contains(name)) return null;
         if (d.Indexes == 0) throw new FormatException($"{d.Name} has one value. Write it without brackets.");
+        if (IsFormulaSet(d))
+        {
+            var member = FormulaSetIndex(d, index);
+            var formulas = ResolveNamed(d);
+            return new(formulas[0].Text, part => formulas[member(part)].Read(part));
+        }
         var cell = CellOf(d, index);
         switch (d.Kind)
         {
@@ -387,6 +448,45 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
         catch (FormatException ex) { throw new FormatException($"{detail}: {ex.Message}"); }
     }
 
+    internal void ValidateNamedFormulas()
+    {
+        foreach (var definition in names.Values)
+            if (definition.Kind == NameKind.Expression && definition.BlockId != null) ResolveNamed(definition);
+    }
+
+    private Expr[] ResolveNamed(Definition definition)
+    {
+        string name = definition.Name;
+        if (compiled.TryGetValue(name, out var formulas)) return formulas;
+        if (!compiling.Add(name)) throw new DefinitionProblemException(definition.BlockId!, $"Circular formula reference: {string.Join(" → ", compiling.Append(name))}.");
+        bool isSet = IsFormulaSet(definition);
+        try
+        {
+            return compiled[name] = isSet
+                ? CompileFormulaSet(definition)
+                : [Parse(definition.Formulas[0], sim.Stream("named formula/" + name.ToUpperInvariant()).NextUnit)];
+        }
+        catch (FormatException ex) when (ex is not DefinitionProblemException)
+        {
+            throw new DefinitionProblemException(definition.BlockId!, $"{(isSet ? "Formula set" : "Formula")} '{name}': {ex.Message}");
+        }
+        finally { compiling.Remove(name); }
+    }
+
+    private Expr[] CompileFormulaSet(Definition set)
+    {
+        var members = new Expr[set.Rows];
+        for (int i = 0; i < members.Length; i++)
+        {
+            string name = set.Formulas[i];
+            if (!names.TryGetValue(name, out var member) || member is not { Kind: NameKind.Expression, Indexes: 0, BlockId: not null })
+                throw new FormatException($"Member {i + 1}, '{name}', must name an existing formula.");
+            members[i] = ResolveNamed(member)[0];
+            if (members[i].Text != members[0].Text)
+                throw new FormatException($"Member {i + 1}, '{name}', must return the same type as the first member (all numbers or all text).");
+        }
+        return members;
+    }
     private Expr Resolve(string name, Func<double>? draw)
     {
         if (name.Equals("Clock.Hour", StringComparison.OrdinalIgnoreCase) || name.Equals("Clock.Shift", StringComparison.OrdinalIgnoreCase))
@@ -397,6 +497,7 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
         if (names.TryGetValue(name, out var d))
         {
             if (d.Indexes > 0) throw new FormatException(WithoutIndex(d));
+            if (d.Kind == NameKind.Expression && d.BlockId != null) return ResolveNamed(d)[0];
             if (d.Kind == NameKind.Expression) return Cells(d, draw)[0];
             string key = d.Keys[0];
             return new(d.Text, p => d.Variable ? sim.Variables.GetValueOrDefault(key, d.Initial[0]!) : p.Attribute(key));
@@ -547,7 +648,8 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
         // Work and cycle times kept the stream they had before other times took formulas, so that results stay the same.
         var rng = sim.Stream(field is "work" or "cycle" ? key+"/formula" : $"{key}/{field}/formula");
         var expression = Parse(element[field].Show(CultureInfo.InvariantCulture),rng.NextUnit);
-        string label = element.Kind.Fields.FirstOrDefault(f => f.Key == field)?.Label.ToLowerInvariant() ?? field;
+        string label = element.Type == ElementTypes.Travel && field == RouteBlock.Time ? "travel time" :
+            element.Kind.Fields.FirstOrDefault(f => f.Key == field)?.Label.ToLowerInvariant() ?? field;
         if (expression.Text) throw new FormatException($"{element.DisplayName}: the {label} must be a number of seconds, not text.");
         return p => {
             try

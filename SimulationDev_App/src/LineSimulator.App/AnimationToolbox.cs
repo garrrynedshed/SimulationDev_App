@@ -1,3 +1,6 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using Directory = System.IO.Directory;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -10,12 +13,14 @@ using LineSimulator.Model;
 
 namespace LineSimulator.App;
 
-internal enum AnimationToolKind { Linked, Artwork, Image, Path, EntityPicture, BindPath }
+internal enum AnimationToolKind { Linked, Artwork, Image, LibraryImage, Path, EntityPicture, BindPath }
 internal sealed record AnimationTool(AnimationToolKind Kind, string Key, string Label, string Group, Geometry Icon, string Hint);
 
 internal sealed class AnimationToolbox : Border
 {
     private const string DragFormat = "LineSimulator.AnimationTool";
+    internal const string LibraryName = "Model-Designed Animation Objects";
+    internal static string LibraryPath => System.IO.Path.Combine(AppContext.BaseDirectory, LibraryName);
     private readonly ResourceDictionary assets = new() { Source = new Uri("/LineSimulator;component/AnimationAssets.xaml", UriKind.Relative) };
     private readonly StackPanel groups = new();
     private readonly TextBox filter = new();
@@ -50,7 +55,10 @@ internal sealed class AnimationToolbox : Border
         DockPanel.SetDock(resetFilter, Dock.Right);
         search.Children.Add(resetFilter);
         search.Children.Add(filter);
-        var top = Ui.Stack(header, Ui.Say("Filter tools", 12), search);
+        var browse = Ui.Button("Open artwork folder", BrowseLibrary);
+        browse.IsEnabled = Directory.Exists(LibraryPath);
+        browse.ToolTip = LibraryName;
+        var top = Ui.Stack(header, browse.With(new(0, 3, 0, 5)), Ui.Say("Filter tools", 12), search);
         var panel = new DockPanel();
         DockPanel.SetDock(top, Dock.Top);
         panel.Children.Add(top);
@@ -71,6 +79,12 @@ internal sealed class AnimationToolbox : Border
         };
     }
 
+    private void BrowseLibrary()
+    {
+        try { Process.Start(new ProcessStartInfo(LibraryPath) { UseShellExecute = true }); }
+        catch (Win32Exception e) { MessageBox.Show(Window.GetWindow(this), e.Message, LibraryName, MessageBoxButton.OK, MessageBoxImage.Warning); }
+    }
+
     internal void Populate(ModelDoc doc, AnimationLayout scene)
     {
         dragToken = null;
@@ -81,13 +95,20 @@ internal sealed class AnimationToolbox : Border
         tools.Add(new(AnimationToolKind.Image, "Image", "Image…", "Artwork",
             Geometry.Parse("M2 3H18V17H2ZM3 15L8 9L12 13L15 10L17 13"), "Place a PNG or JPEG on the floor plan"));
         var part = (Geometry)assets["Shiftloom.Part"];
+        if (Directory.Exists(LibraryPath))
+        {
+            foreach (string file in Directory.EnumerateFiles(LibraryPath).Where(file =>
+                System.IO.Path.GetExtension(file).ToLowerInvariant() is ".png" or ".jpg" or ".jpeg").Order(StringComparer.OrdinalIgnoreCase))
+                tools.Add(new(AnimationToolKind.LibraryImage, file, System.IO.Path.GetFileNameWithoutExtension(file), LibraryName, part,
+                    "Embed this picture on the floor plan"));
+        }
         tools.Add(new(AnimationToolKind.EntityPicture, "", "Default picture…", "Entity pictures", part, "Choose the default moving entity picture"));
         foreach (var source in doc.Elements.Where(e => e.Type == ElementTypes.Create))
             tools.Add(new(AnimationToolKind.EntityPicture, source.Id, source.DisplayName + "…", "Entity pictures", part, "Choose the moving entity picture for this Create source"));
         tools.Add(new(AnimationToolKind.Path, "Path", "Draw path", "Paths",
             Geometry.Parse("M2 15L7 7L12 11L18 3"), "Place vertices, then finish the path"));
-        tools.Add(new(AnimationToolKind.BindPath, "Bind", "Bind to Travel…", "Paths",
-            Geometry.Parse("M2 8H9L13 4M8 15L12 10H18M6 13L14 6"), "Choose the drawn path and timed Travel block"));
+        tools.Add(new(AnimationToolKind.BindPath, "Bind", "Bind to Route…", "Paths",
+            Geometry.Parse("M2 8H9L13 4M8 15L12 10H18M6 13L14 6"), "Choose the drawn path and Route block"));
         Rebuild();
     }
 
@@ -100,7 +121,7 @@ internal sealed class AnimationToolbox : Border
         var visible = tools.Where(t => $"{t.Group} {t.Label} {t.Hint}".Contains(query, StringComparison.CurrentCultureIgnoreCase)).ToList();
         if (Active != null && !visible.Any(t => t.Key == Active.Key && t.Kind == Active.Kind)) Arm(null);
         string[] sections = tools.Any(t => t.Kind == AnimationToolKind.Linked)
-            ? ["Linked objects", "Artwork", "Paths", "Entity pictures"] : ["Artwork", "Paths", "Entity pictures", "Linked objects"];
+            ? ["Linked objects", LibraryName, "Artwork", "Paths", "Entity pictures"] : [LibraryName, "Artwork", "Paths", "Entity pictures", "Linked objects"];
         foreach (var section in sections)
         {
             var items = visible.Where(t => t.Group == section).ToList();

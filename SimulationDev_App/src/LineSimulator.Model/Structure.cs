@@ -118,6 +118,21 @@ public sealed class Structure
             var value = doc.Settings.GetValueOrDefault(f.Key,f.MissingValue ?? Value.Blank);
             if (f.MissingValue != value) signature.Append('|').Append(Text(f,value));
         }
+        foreach (var element in doc.Elements.Where(e => DefinitionBlocks.IsDefinition(e.Type)).OrderBy(e => e.Type))
+        {
+            if (element[DefinitionBlocks.Field].IsBlank) continue;
+            signature.Append('|').Append(element.Type).Append(':').Append(JsonSerializer.Serialize(element.Choice(DefinitionBlocks.Field)));
+            if (element.Type != ElementTypes.Formulas) continue;
+            try
+            {
+                foreach (var row in DefinitionBlocks.Read(element).Where(row => row.Type != DefinitionBlocks.FormulaSet))
+                {
+                    SignElementReferences(row.Value);
+                    SignUtilizationReferences(row.Value);
+                }
+            }
+            catch (FormatException) { } // Checker reports the malformed saved definitions.
+        }
         // A qualified formula reference can bind differently after an element is renamed.
         // Include the resolved target in the signature, including for names not reached from a Create.
         foreach (var e in order)
@@ -183,9 +198,10 @@ public sealed class Structure
     }
 
     private static string Text(Field f, Value v) => v.Number is not { } n ? "?" + v.Text
-        : (f.Kind == FieldKind.Time ? n * ElementTypes.SecondsPerUnit[v.Unit] : n).ToString("R", CultureInfo.InvariantCulture);
+        : (f.Units != null ? n * f.Units[v.Unit] : n).ToString("R", CultureInfo.InvariantCulture);
 
     private static bool LegacyDefault(Element element, Field field) =>
+        field.Key == ElementTypes.BatchMaximumWait && element[field.Key].IsBlank ||
         field.MissingValue is {} value && (element[field.Key] == value || !element.Values.ContainsKey(field.Key));
 
     /// True if parts pass "before" on their first way to "element", so that a move from "element" to "before" goes back.

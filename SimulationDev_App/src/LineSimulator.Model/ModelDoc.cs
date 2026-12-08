@@ -53,6 +53,7 @@ public sealed record ModelDoc
     public int Seed { get; init; } = 1;
     /// Animation artwork and placement, stored separately from simulation inputs.
     public string? Animation { get; init; }
+    public ImmutableList<ModelNote> Notes { get; init; } = [];
 
     internal string? WithoutAnimationElement(string id)
     {
@@ -70,5 +71,6 @@ public sealed record ModelDoc
     }
 
     public Element? Find(string? id) => id == null ? null : Elements.Find(e => e.Id == id);
+    public ModelNote? FindNote(string? id) => id == null ? null : Notes.Find(note => note.Id == id);
     public double Setting(string key) => Settings[key].Number!.Value;
 }

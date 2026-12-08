@@ -59,9 +59,17 @@ internal static class FitTests
         Target("create");
         Check(panel.Status.Text.Contains("within-repeat differences") && panel.Status.Text.Contains("Time (s)") &&
             panel.Status.Text.Contains("Demand · Create interarrival"), "Arrival transformation, source and target preview");
-        panel.Parameters.Text = "invalid";
-        Check(!panel.Apply.IsEnabled && ReferenceEquals(ws.Doc, original), "Invalid edit applied");
-        panel.Parameters.Text = "55";
+        Check(panel.Parameters.Count == 1 && AutomationProperties.GetName(panel.Parameters[0]) == "Mean duration (s)" &&
+            double.Parse(panel.Parameters[0].Text, CultureInfo.CurrentCulture) == arrivalFit.Parameters[0], "Exponential mean is labeled, measured in seconds, and prefilled");
+        panel.Parameters[0].Text = "invalid";
+        Check(!panel.Apply.IsEnabled && !panel.SaveFit.IsEnabled && panel.ParameterError.Text.Contains("Mean duration") &&
+            ReferenceEquals(ws.Doc, original), "Invalid mean names the field and disables both actions");
+        panel.Parameters[0].Text = "0";
+        Check(panel.ParameterError.Text.Contains("greater than zero"), "Exponential mean must be positive");
+        Click(panel.Restore);
+        Check(panel.Apply.IsEnabled && !panel.Restore.IsEnabled &&
+            double.Parse(panel.Parameters[0].Text, CultureInfo.CurrentCulture) == arrivalFit.Parameters[0], "Restore clears an invalid draft and returns to the estimate");
+        panel.Parameters[0].Text = "55";
         ClickApply();
         Check(ws.Doc.Find("e1")!.Choice("interval") == "EXPONENTIAL(55)" && ws.Doc.Find("e1")!.Choice("firstArrival") == original.Find("e1")!.Choice("firstArrival"),
             "Edited Create fit");
@@ -83,10 +91,22 @@ internal static class FitTests
             window.Height = 770;
             Program.SaveWindow(window, screenshot);
         }
+        Check(panel.Parameters.Select(AutomationProperties.GetName).SequenceEqual(["Minimum (s)", "Most likely (s)", "Maximum (s)"]),
+            "Triangular shows three named parameter fields in order");
+        panel.Parameters[1].Text = "1000";
+        Check(!panel.Apply.IsEnabled && !panel.SaveFit.IsEnabled && panel.ParameterError.Text.Contains("between Minimum and Maximum"),
+            "Triangular peak outside the endpoints is explained");
         panel.Families.SelectedItem = "Uniform";
-        panel.Parameters.Text = "40; 30";
-        Check(!panel.Apply.IsEnabled, "Reversed support");
-        panel.Parameters.Text = "30; 40";
+        Check(panel.Parameters.Select(AutomationProperties.GetName).SequenceEqual(["Minimum (s)", "Maximum (s)"]),
+            "Switching family removes the old field and shows Uniform estimates");
+        panel.Parameters[0].Text = "40";
+        panel.Parameters[1].Text = "30";
+        Check(!panel.Apply.IsEnabled && panel.ParameterError.Text.Contains("Maximum must be greater than Minimum"), "Reversed support");
+        panel.Parameters[0].Text = "30";
+        panel.Parameters[1].Text = "40";
+        panel.Families.SelectedItem = "Exponential";
+        panel.Families.SelectedItem = "Uniform";
+        Check(panel.Parameters[0].Text == "30" && panel.Parameters[1].Text == "40", "Valid edits persist when switching families within a recording");
         ClickApply();
         Check(ws.Doc.Find("e3")!.Choice("work") == "UNIFORM(30,40)" && ws.Doc.Find("e3")!.Choice("resource") == "e6", "Process fit");
         string saved = Path.Combine(dir,"fitted.model");
@@ -143,6 +163,8 @@ internal static class FitTests
         Check(panel.Families.Items.IsEmpty && !panel.Apply.IsEnabled, "Absolute event clock used as duration");
         window.Column.SelectedIndex = 3;
         Target("process");
+        Check(panel.Parameters.Count == 1 && AutomationProperties.GetName(panel.Parameters[0]) == "Duration (min)",
+            "Constant observations show a single fixed duration in recording minutes");
         ClickApply();
         Check(ws.Doc.Find("e3")!.Choice("work") == "120", "Minutes converted to seconds");
         SaveFit("Recorded minutes");
@@ -152,7 +174,7 @@ internal static class FitTests
         Target("process");
         Check(panel.Units.IsEnabled && !panel.Apply.IsEnabled, "Unknown units need explicit assignment");
         panel.Units.SelectedItem = "ms";
-        Check(panel.Apply.IsEnabled, "Explicit unit");
+        Check(panel.Apply.IsEnabled && AutomationProperties.GetName(panel.Parameters.Single()) == "Mean duration (ms)", "Explicit unit labels the mean duration");
         SaveFit("Recorded milliseconds");
         Check(ws.Doc.Distributions.Length == 2 && Math.Abs(ws.Doc.Distributions[1].Seconds.Single() - .0015) < 1e-15,
             "Independent millisecond fit in catalog");
@@ -182,6 +204,32 @@ internal static class FitTests
         Click(FindButton(window, "Saved distributions…"));
         Check(ws.Doc.Distributions[0].Name == "Renamed minutes" && ws.Doc.Find("e1")!.Choice("distributionId") == minutes.Id,
             "Renaming a referenced saved fit preserves its ID");
+        var host = new Window { Content = view, ShowActivated = false, ShowInTaskbar = false, Left = -20000, Top = 0,
+            WindowStartupLocation = WindowStartupLocation.Manual };
+        try
+        {
+            host.Show();
+            var tab = Descendants(view).OfType<TabItem>().Single(item => Equals(item.Header, "Saved Distributions"));
+            tab.IsSelected = true;
+            host.UpdateLayout();
+            Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+            var savedList = Descendants(tab).OfType<ListBox>().Single();
+            Check(savedList.Items.Cast<SavedDistribution>().Select(item => item.Name).SequenceEqual(["Renamed minutes", "Recorded milliseconds"]),
+                "Saved Distributions tab displays the current catalog");
+            Click(FindButton(tab, "Delete"));
+            Check(Descendants(tab).OfType<TextBlock>().Any(text => text.Text.Contains("used by Demand")), "Tab preserves deletion protection");
+            var catalogFile = Path.Combine(dir, "saved-distributions.model");
+            ws.Save(catalogFile);
+            ws.Open(catalogFile);
+            Check(savedList.Items.Count == 2 && ws.Doc.Find("e1")!.Choice("distributionId") == minutes.Id,
+                "Saved catalog and block assignment reappear on reopen");
+            Console.WriteLine("Saved Distributions tab shows saved names, prevents deleting an assigned fit, and refreshes on model reopen.");
+        }
+        finally
+        {
+            host.Content = null;
+            host.Close();
+        }
         window.Column.SelectedIndex = 5;
         Check(!panel.Apply.IsEnabled && panel.Families.Items.IsEmpty, "Negative durations");
         window.Column.SelectedIndex = 6;
@@ -226,6 +274,7 @@ internal static class FitTests
         Check(ws.Doc.Find(decisionId)!["hourStart"].Number == 22 && ws.Doc.Find(decisionId)!["hourEnd"].Number == 6, "Hour Decide wraps overnight");
         ws.New();
         Console.WriteLine("WPF catalog saves minute and millisecond fits, block pickers retain IDs, and Shift Sets preserve an invalid draft for correction.");
+        Console.WriteLine("Family-specific fields, unit labels, parameter validation, restored estimates, and retained edits across family switches passed.");
         Console.WriteLine("WPF fit ranking, parameter edits, unit conversion, explicit Apply to both targets, errors, undo, save/reopen and worker sampling passed.");
 
         void SaveFit(string name)

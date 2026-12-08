@@ -110,11 +110,13 @@ internal static class Program
             var path = layout().Paths.Single();
             Check(path.Points.Length == 2 && Math.Abs(path.Points[0].X-20)<.01 &&
                 Math.Abs(path.Points[0].Y-30)<.01 && path.Points[1].X>path.Points[0].X, "Path vertex transform or keyboard continuation");
-            Click(Tile("Paths: Bind to Travel…"));
-            Check(Find<Expander>(view).Any(e => e.IsExpanded && e.Header?.ToString()?.Contains("Travel") == true), "Path binding not revealed");
+            Click(Tile("Paths: Bind to Route…"));
+            Check(Find<Expander>(view).Any(e => e.IsExpanded && e.Header?.ToString()?.Contains("Route") == true), "Path binding not revealed");
             Console.WriteLine("Blank model, narrow split: filtered icon tiles, click and keyboard artwork placement, Escape and two-vertex path passed.");
 
-            ws.OpenSample(); Pump();
+            string legacySample = Path.Combine(temp.FullName,"legacy-five-station.model");
+            ModelFile.Save(ModelFile.OpenSample() with { Animation = null }, legacySample);
+            ws.Open(legacySample); Pump();
             Check(layout().Items.Length == 0 && box.Active == null && Drop(canvas,pathDrag,vertex)==DragDropEffects.None, "Stale tool crossed models");
             var station = ws.Doc.Elements.First(e=>e.Type=="station");
             var create = ws.Doc.Elements.First(e=>e.Type=="create");

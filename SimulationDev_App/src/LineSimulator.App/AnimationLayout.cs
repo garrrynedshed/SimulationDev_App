@@ -49,7 +49,7 @@ internal sealed record AnimationLayout
         var bindings = layout.Paths.Select(p => p.TravelId).OfType<string>().ToArray();
         if (bindings.Any(string.IsNullOrWhiteSpace) || bindings.Distinct().Count() != bindings.Length ||
             layout.SourceImages.Any(p => string.IsNullOrWhiteSpace(p.Key) || string.IsNullOrEmpty(p.Value)))
-            throw new InvalidDataException("The animation has an invalid Travel binding or source picture.");
+            throw new InvalidDataException("The animation has an invalid Route binding or source picture.");
         if (layout.FloorOpacity is not (>= 0 and <= 1) ||
             layout.PlanAspectRatio is {} ratio && (!double.IsFinite(ratio) || ratio <= 0) ||
             layout.PlanWidthMeters is {} width && (!double.IsFinite(width) || width <= 0 || layout.PlanAspectRatio == null) ||

@@ -85,7 +85,8 @@ public sealed partial class Editor
     public string? Add(string type, double x, double y)
     {
         if (Locked) return null;
-        if (type == ElementTypes.ShiftClock && Doc.Elements.Find(e => e.Type == type) is { } clock) return clock.Id;
+        if ((type == ElementTypes.ShiftClock || DefinitionBlocks.IsDefinition(type)) && Doc.Elements.Find(e => e.Type == type) is { } existing)
+            return existing.Id;
         var e = New(type, x, y);
         Set(Doc with { Elements = Doc.Elements.Add(e) });
         return e.Id;
@@ -129,6 +130,21 @@ public sealed partial class Editor
     public void Move(string id, double x, double y)
     {
         if (Get(id) is var e && (e.X != Math.Round(x) || e.Y != Math.Round(y))) Update(id, _ => e with { X = Math.Round(x), Y = Math.Round(y) }, "move " + id);
+    }
+    public bool MoveGroup(IReadOnlyDictionary<string, (double X, double Y)> origins, double dx, double dy)
+    {
+        if (Locked) return false;
+        bool changed = false;
+        var elements = Doc.Elements.ConvertAll(e =>
+        {
+            if (!origins.TryGetValue(e.Id, out var origin)) return e;
+            double x = origin.X + Math.Round(dx), y = origin.Y + Math.Round(dy);
+            if (e.X == x && e.Y == y) return e;
+            changed = true;
+            return e with { X = x, Y = y };
+        });
+        if (changed) Set(Doc with { Elements = elements }, "move group");
+        return changed;
     }
     public void SetBlockLayout(string id, BlockLayout layout)
     {

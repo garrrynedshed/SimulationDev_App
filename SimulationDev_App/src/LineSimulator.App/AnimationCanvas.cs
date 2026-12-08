@@ -20,6 +20,7 @@ internal sealed partial class AnimationCanvas : Canvas
     private readonly ResourceDictionary assets = new() { Source = new Uri("/LineSimulator;component/AnimationAssets.xaml",UriKind.Relative) };
     private readonly Dictionary<string,BitmapSource> images = [];
     private readonly Dictionary<string,TextBlock> badges = [];
+    private readonly Dictionary<string,TextBlock> timingBadges = [];
     private readonly Dictionary<string,Point> locations = [];
     private readonly Dictionary<string,AnimationMotionPath> routes = [];
     private readonly Dictionary<long,Image> sprites = [];
@@ -27,10 +28,9 @@ internal sealed partial class AnimationCanvas : Canvas
     private readonly Dictionary<string, ImageSource> sourcePictures = [];
     private ImageSource fallbackPicture;
     private AnimationMotion? motion;
+    private AnimationTiming? timing;
     private long playbackClock;
     private readonly Dictionary<string,FrameworkElement> glyphs = [];
-    private string? dragging;
-    private Point down, origin;
     private AnimationLayout layout = new();
     private ModelDoc doc = new();
     private string? selected;
@@ -39,7 +39,9 @@ internal sealed partial class AnimationCanvas : Canvas
     private Structure? structure;
     internal event Action<AnimationPoint>? Pick;
     internal event Action<string,AnimationPoint>? MoveItem;
+    internal event Action<IReadOnlyDictionary<string,AnimationPoint>>? MoveItems;
     internal event Action<string>? SelectItem;
+    internal event Action<int>? GroupSelectionChanged;
 
     internal AnimationCanvas()
     {
@@ -57,31 +59,18 @@ internal sealed partial class AnimationCanvas : Canvas
         {
             if (e.Handled) return;
             Focus();
-            Pick?.Invoke(PointerPosition(e.GetPosition(this)));
+            if (CanSelectGroup) BeginMarquee(e.GetPosition(this));
+            else Pick?.Invoke(PointerPosition(e.GetPosition(this)));
         };
         MouseMove += (_,e) =>
         {
-            if (dragging == null || !glyphs.TryGetValue(dragging,out var item)) return;
-            Point mouse = e.GetPosition(this);
-            var bounds = PlanBounds;
-            bool compact = layout.Items.First(i => i.Id == dragging).AnchorOnly;
-            double inset = compact ? AnchorSize/2.0 : 0;
-            SetLeft(item,Math.Clamp(origin.X + mouse.X-down.X,bounds.Left-inset,bounds.Left+(compact ? bounds.Width : TravelX)-inset));
-            SetTop(item,Math.Clamp(origin.Y + mouse.Y-down.Y,bounds.Top-inset,bounds.Top+(compact ? bounds.Height : TravelY)-inset));
+            MoveObjectPointer(e.GetPosition(this));
         };
         MouseLeftButtonUp += (_,e) =>
         {
-            if (dragging is not { } id || !glyphs.TryGetValue(id,out var visual)) return;
-            dragging = null;
-            ReleaseMouseCapture();
-            if ((e.GetPosition(this)-down).Length >= 2)
-            {
-                bool compact = layout.Items.First(i => i.Id == id).AnchorOnly;
-                double inset = compact ? AnchorSize/2.0 : 0;
-                MoveItem?.Invoke(id,ToolboxPosition(new(GetLeft(visual)+inset,GetTop(visual)+inset),compact));
-            }
+            EndObjectPointer(e.GetPosition(this));
         };
-        LostMouseCapture += (_,_) => dragging = null;
+        LostMouseCapture += (_,_) => CancelObjectGesture();
     }
 
     // Coordinates locate the upper left corner, keeping a placed item completely on the canvas.
@@ -104,6 +93,7 @@ internal sealed partial class AnimationCanvas : Canvas
     internal void SetScene(AnimationLayout scene,ModelDoc model,string? selection,IReadOnlyList<AnimationPoint> drawing)
     {
         (layout,doc,selected,draft) = (scene,model,selection,drawing);
+        group.RemoveWhere(id => !scene.Items.Any(i => i.Id == id));
         var used = scene.Items.Select(i => i.Image).Append(scene.FloorPlan).Append(scene.DefaultEntityImage)
             .Concat(scene.SourceImages.Values).OfType<string>().ToHashSet();
         foreach (var obsolete in images.Keys.Where(k => !used.Contains(k)).ToArray()) images.Remove(obsolete);
@@ -126,6 +116,7 @@ internal sealed partial class AnimationCanvas : Canvas
         Children.Clear();
         glyphs.Clear();
         badges.Clear();
+        timingBadges.Clear();
         locations.Clear();
         routes.Clear();
         sprites.Clear();
@@ -146,13 +137,15 @@ internal sealed partial class AnimationCanvas : Canvas
             {
                 var center = FloorPoint(i.Position);
                 var activity = Ui.Say("",11,Ui.Simulated,true);
-                var dot = new Ellipse { Width = AnchorSize, Height = AnchorSize, Fill = i.Id == selected ? Ui.Action : Ui.White,
-                    Stroke = Ui.Action, StrokeThickness = 2, ToolTip = Ui.Stack(Ui.Say(name,12,bold:true),activity) };
+                var tooltip = Ui.Stack(Ui.Say(name,12,bold:true), activity);
+                var dot = new Ellipse { Width = AnchorSize, Height = AnchorSize, Fill = ObjectSelected(i.Id) ? Ui.Action : Ui.White,
+                    Stroke = Ui.Action, StrokeThickness = 2, ToolTip = tooltip };
                 if (i.ElementId != null)
                 {
                     locations[i.ElementId] = center;
                     badges[i.ElementId] = activity;
                 }
+                if (element != null && AnimationTiming.Supports(element)) AddTiming(tooltip, element);
                 Mount(i, dot, name, new(center.X-AnchorSize/2.0,center.Y-AnchorSize/2.0));
                 continue;
             }
@@ -165,24 +158,39 @@ internal sealed partial class AnimationCanvas : Canvas
             var title = Ui.Say(name,12,bold:true);
             title.TextTrimming = TextTrimming.CharacterEllipsis;
             title.TextWrapping = TextWrapping.NoWrap;
-            var symbol = new Grid { Height = 26 };
+            bool timed = element != null && AnimationTiming.Supports(element);
+            var symbol = new Grid { Height = timed ? 20 : 26 };
             symbol.Children.Add(icon);
             var topLeft = CardOrigin(i);
             if (i.ElementId != null)
             {
                 locations[i.ElementId] = ItemAnchor(i);
             }
+            var content = Ui.Stack(symbol,title,badge);
+            if (timed) AddTiming(content, element!);
             var box = new Border { Width = WidthOfItem,Height = HeightOfItem, Background = Ui.White,
-                BorderBrush = i.Id == selected ? Ui.Action : Ui.Line,BorderThickness = new(i.Id == selected ? 2 : 1),
+                BorderBrush = ObjectSelected(i.Id) ? Ui.Action : Ui.Line,BorderThickness = new(ObjectSelected(i.Id) ? 2 : 1),
                 Padding = new(4), CornerRadius = new(4), ToolTip = element?.DisplayName ?? i.Label,
-                Child = Ui.Stack(symbol,title,badge) };
+                Child = content };
             if (i.ElementId != null) badges[i.ElementId] = badge;
             Mount(i,box,name,topLeft);
         }
         DrawBadges();
+        DrawTiming();
         DrawClinicalObjects();
         DrawSprites();
         DrawLayoutStudy();
+    }
+
+    private void AddTiming(Panel parent, LineSimulator.Model.Element element)
+    {
+        var label = Ui.Say("", 11, Ui.Simulated, true);
+        label.TextWrapping = TextWrapping.NoWrap;
+        label.TextTrimming = TextTrimming.CharacterEllipsis;
+        AutomationProperties.SetAutomationId(label, "AnimationTiming." + element.Id);
+        label.ToolTip = "Time to the next recorded downstream transfer. No later event means none was captured in this preview.";
+        parent.Children.Add(label);
+        timingBadges[element.Id] = label;
     }
 
     private Point CardOrigin(AnimationItem item)
@@ -211,12 +219,7 @@ internal sealed partial class AnimationCanvas : Canvas
             e.Handled = true;
             Focus();
             if (drawingPath) { Pick?.Invoke(PointerPosition(e.GetPosition(this))); return; }
-            SelectItem?.Invoke(item.Id);
-            if (!CanMove) return;
-            dragging = item.Id;
-            down = e.GetPosition(this);
-            origin = topLeft;
-            CaptureMouse();
+            BeginItemDrag(item.Id, e.GetPosition(this));
         };
         Children.Add(visual);
     }
@@ -245,6 +248,7 @@ internal sealed partial class AnimationCanvas : Canvas
     internal void SetPlayback(AnimationTrace? trace, Structure? modelStructure)
     {
         motion = trace == null ? null : new(trace);
+        timing = trace == null ? null : new(trace);
         clinicalActivity = trace == null ? null : new(trace);
         ShowFrame(null,modelStructure);
     }
@@ -254,8 +258,20 @@ internal sealed partial class AnimationCanvas : Canvas
         bool changed = !ReferenceEquals(frame,next) || !ReferenceEquals(structure,modelStructure);
         (frame,structure,playbackClock) = (next,modelStructure,playbackMicroseconds ?? next?.Microseconds ?? 0);
         if (changed) DrawBadges();
+        DrawTiming();
         DrawClinicalObjects();
         DrawSprites();
+    }
+
+    private void DrawTiming()
+    {
+        foreach (var (id, badge) in timingBadges)
+        {
+            string label = "";
+            if (frame != null && timing != null && structure?.KeyOf(id) is { } key && doc.Find(id) is { } element)
+                label = timing.Label(element, key, playbackClock);
+            if (badge.Text != label) badge.Text = label;
+        }
     }
 
     private void DrawBadges()
@@ -266,6 +282,7 @@ internal sealed partial class AnimationCanvas : Canvas
         foreach (var parts in frame.Nodes.GroupBy(node => structure.ByKey(node.Key)?.Id ?? ""))
         {
             if (!badges.TryGetValue(parts.Key,out var label)) continue;
+            if (doc.Find(parts.Key)?.Type == ElementTypes.Create) continue;
             var node = parts.Skip(1).Any() ? parts.First() with { Inside = parts.Sum(p => p.Inside),
                 Queued = parts.Any(p => p.Queued != null) ? parts.Sum(p => p.Queued ?? 0) : null } : parts.First();
             label.Text = node.State != null ? $"{node.State} · {node.Inside} inside"

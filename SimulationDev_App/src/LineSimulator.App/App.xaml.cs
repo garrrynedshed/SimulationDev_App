@@ -20,7 +20,6 @@ public partial class App : Application
         // The workspace belongs to the application, not to a window, so that other windows can show it too.
         var window = new MainWindow(new Workspace(WorkerPath));
         MainWindow = window;
-        window.OpenStudentExample();
         window.Show();
     }
 }

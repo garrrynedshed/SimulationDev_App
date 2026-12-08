@@ -14,6 +14,7 @@ public static class Checker
     public static List<Problem> Check(ModelDoc doc, string? csvDirectory = null)
     {
         var problems = new List<Problem>();
+        DefinitionProblemException? definitionProblem = null;
         var entered = doc.Elements.SelectMany(e => e.To).OfType<string>().Concat(doc.Elements.SelectMany(e => TransferBlocks.Destinations(doc, e))).ToHashSet();
         var reached = Reached(doc);
         // Places where no part arrives: for transporter units only, or on a conveyor's path only.
@@ -26,7 +27,12 @@ public static class Checker
         var activeShiftSet = ShiftSet.Active(doc);
 
         ModelFormulas? formulas = null;
-        try { formulas = new(doc, new(doc.Seed,0), new Structure(doc)); }
+        try
+        {
+            formulas = new(doc, new(doc.Seed,0), new Structure(doc));
+            formulas.ValidateNamedFormulas();
+        }
+        catch (DefinitionProblemException ex) { definitionProblem = ex; formulas = null; }
         catch (FormatException ex) { problems.Add(new(Editor.SettingsId,"Run settings",[new("declarations", ex.Message,false)])); }
         try { formulas?.CheckExpressions(); }
         catch (FormatException ex) { problems.Add(new(Editor.SettingsId,"Run settings",[new("declarations", ex.Message,false)])); }
@@ -51,6 +57,7 @@ public static class Checker
         foreach (var e in doc.Elements)
         {
             var faults = new List<Fault>();
+            if (definitionProblem?.BlockId == e.Id) faults.Add(new(DefinitionBlocks.Field, definitionProblem.Message, false));
             if (e.Type == ElementTypes.ShiftClock)
             {
                 if (clockCount > 1) faults.Add(new("shiftSet", "Keep only one Shift Clock in the model.", false));
@@ -103,6 +110,7 @@ public static class Checker
                 try
                 {
                     if (f.Key is "shiftSet" or "shiftMember") continue; // Catalog references are validated above.
+                    if (f.Key == ElementTypes.BatchMaximumWait && e[f.Key].IsBlank) continue;
                     if (e.Type == ElementTypes.Record && f.Kind == FieldKind.Script) continue; // RecordBlock.Check above.
                     if ((AdvancedBlocks.Uses(e) || TransferBlocks.Uses(e) || TransporterBlocks.Uses(e) || ConveyorBlocks.Uses(e) || VariableBlocks.Uses(e)
                             || EnterLeaveBlocks.Uses(e)
@@ -186,6 +194,8 @@ public static class Checker
             // A limit on arrivals keeps the supply of parts finite.
             if (faults.Count == 0 && e.Type == ElementTypes.Create && e.Choice("arrivals") == ElementTypes.Always && CreateArrivals.Unlimited(e) && NothingHoldsBack(doc, e))
                 faults.Add(new("arrivals", "No station limits how fast these parts enter. Put a Station first, or choose \"At random times\".", false));
+            if (faults.Count == 0 && e.Type == ElementTypes.Travel && e.Choice("travelTimeVaries") != "formula" && RouteBlock.Seconds(e) == null)
+                faults.Add(new(RouteBlock.Speed, "The trip must take between one microsecond and 1,000,000 h. Change the distance or the speed.", false));
             if (ProcessActions.Seizes(e) && ProcessActions.HighestFirst(e) && e["priority"].IsBlank)
                 faults.Add(new("priority", "Enter the priority formula, so that the part with the highest value can go first.", true));
             if (faults.Count > 0) problems.Add(new(e.Id, e.DisplayName, faults));
@@ -240,7 +250,7 @@ public static class Checker
             return doc.Find(v.Text) is { } target && ElementTypes.Fits(f, target) ? null
                 : new(f.Key, doc.Elements.Any(e => ElementTypes.Fits(f, e)) ? $"Choose a {name}." : $"Add a {name} to the canvas, then choose it here.", true);
         }
-        string unit = f.Kind == FieldKind.Time ? v.Unit : f.Suffix;
+        string unit = f.Units != null ? v.Unit : f.Suffix;
         if (v.IsBlank) return new(f.Key, $"Enter \"{label}\" in {unit}.", true);
         string? rule = null;
         if (v.Number is { } n && n > f.Max && f.Kind != FieldKind.Percent) rule = $"{f.Max:N0} or less";
@@ -249,14 +259,14 @@ public static class Checker
             // A route can take no time, as Arena's Connect, and so can loading and unloading.
             if (v.Number is not >= 0) rule = "0 or more";
         }
-        else if (f.Kind == FieldKind.Time)
+        else if (f.Units != null)
         {
             if (v.Number is not > 0) rule = "a number above 0";
-            else
+            else if (f.Kind == FieldKind.Time)
             {
-                double minimum = f.Key == "travelTime" ? 1e-6 : 0.001;
+                double minimum = f.Key is RouteBlock.Time or ElementTypes.BatchMaximumWait ? 1e-6 : 0.001;
                 if (v.Number * ElementTypes.SecondsPerUnit[v.Unit] < minimum)
-                    rule = f.Key == "travelTime" ? "one microsecond or more" : "0.001 s or more";
+                    rule = minimum == 1e-6 ? "one microsecond or more" : "0.001 s or more";
             }
         }
         else if (v.Number is not { } m || m < f.Min || m > f.Max || f.Kind == FieldKind.Whole && m != Math.Floor(m))

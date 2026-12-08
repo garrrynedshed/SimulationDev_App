@@ -122,11 +122,31 @@ internal sealed partial class AnimationWorkspace : UserControl, IDisposable
 
         canvas.Pick += p => { SetPosition(p); if (drawing) AddPoint(p); };
         canvas.MoveItem += (id,p) => { Select(id); SetPosition(p); Place(); };
+        canvas.MoveItems += positions => Save(scene with { Items = [.. scene.Items.Select(item =>
+            positions.TryGetValue(item.Id, out var at) ? item with { Position = at } : item)] });
+        canvas.GroupSelectionChanged += count =>
+        {
+            selected = null;
+            rebuild = true;
+            objects.SelectedIndex = -1;
+            rebuild = false;
+            status.Text = count > 1 ? $"{count} objects selected. Drag a selected object to move them together." : "";
+        };
         canvas.SelectItem += Select;
         canvas.KeyDown += (_,e) =>
         {
-            if (e.Key == Key.Escape) { CancelPath(); e.Handled = true; return; }
+            if (e.Key == Key.Escape)
+            {
+                if (!canvas.CancelObjectGesture())
+                {
+                    canvas.ClearGroup();
+                    CancelPath();
+                }
+                e.Handled = true;
+                return;
+            }
             if (!editing.IsEnabled) return;
+            if (canvas.HasGroupSelection) return;
             if (e.Key == Key.Delete) { Remove(); e.Handled = true; }
             if (e.Key is Key.Left or Key.Right or Key.Up or Key.Down && Coordinates() is {} p)
             {
@@ -157,6 +177,7 @@ internal sealed partial class AnimationWorkspace : UserControl, IDisposable
         if (modelChanged)
         {
             ResetTrace();
+            canvas.ClearGroup();
             ClearFloorTool();
             drawing = false; points.Clear();
             status.Text = doc.Elements.Count == 0 ? "Add artwork here. Add model elements in Simulation to animate parts." :
@@ -194,6 +215,7 @@ internal sealed partial class AnimationWorkspace : UserControl, IDisposable
 
     private void Select(string id)
     {
+        canvas.ClearGroup();
         selected = id;
         rebuild = true;
         objects.SelectedItem = objects.Items.Cast<Choice>().FirstOrDefault(c => c.Id == id);
@@ -211,6 +233,7 @@ internal sealed partial class AnimationWorkspace : UserControl, IDisposable
     private void Render()
     {
         canvas.DrawingPath = drawing;
+        canvas.CanSelectGroup = canvas.CanMove && !drawing && floorTool == null && toolbox.Active == null;
         canvas.SetPlanEditing(floorDraftAspect,floorSelected);
         try
         {
@@ -288,6 +311,7 @@ internal sealed partial class AnimationWorkspace : UserControl, IDisposable
             {
                 selected = NewId();
                 Save(scene.Put(new(selected,Path.GetFileNameWithoutExtension(fileName),"Part",p,Image:data)));
+                status.Text = $"{Path.GetFileNameWithoutExtension(fileName)} embedded on the floor plan.";
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or NotSupportedException or FormatException)
@@ -295,6 +319,7 @@ internal sealed partial class AnimationWorkspace : UserControl, IDisposable
     }
     private void Remove()
     {
+        if (canvas.HasGroupSelection) return;
         Save(scene with { Items = [.. scene.Items.Where(i => i.Id != selected)],Paths = [.. scene.Paths.Where(i => i.Id != selected)] });
     }
     private void AddPoint(AnimationPoint p) { points.Add(p); status.Text = $"Path has {points.Count} vertices."; Render(); }
@@ -307,7 +332,7 @@ internal sealed partial class AnimationWorkspace : UserControl, IDisposable
         drawing = false; points.Clear(); Save(scene with { Paths = [..scene.Paths,path] });
         PickChoice(pathChoice,path.Id);
         motionTools.IsExpanded = true;
-        status.Text = "Path saved. Choose its Travel block and select Bind path.";
+        status.Text = "Path saved. Choose its Route block and select Bind path.";
     }
     private void CancelPath() { drawing = false; points.Clear(); Render(); status.Text = ""; }
 
@@ -396,6 +421,8 @@ internal sealed partial class AnimationWorkspace : UserControl, IDisposable
         if (!enabled && floorTool != null) CancelFloorTool();
         editing.IsEnabled = motionTools.IsEnabled = floorTools.IsEnabled = floorInspector.IsEnabled = toolbox.IsEnabled = enabled;
         canvas.CanMove = enabled;
+        canvas.CanSelectGroup = enabled && !drawing && floorTool == null && toolbox.Active == null;
+        if (!enabled) canvas.CancelObjectGesture();
     }
     private void ResetTrace()
     {

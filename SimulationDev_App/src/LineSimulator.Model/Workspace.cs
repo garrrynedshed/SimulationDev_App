@@ -49,6 +49,7 @@ public sealed class Workspace
         if (before.Elements.Count < after.Elements.Count) return "Added model elements.";
         if (before.Elements.Count > after.Elements.Count) return "Removed model elements.";
         if (before.Settings != after.Settings) return "Changed the simulation run settings.";
+        if (before.Notes != after.Notes) return "Edited model notes.";
         if (before.Animation != after.Animation) return "Edited the animation layout.";
         var changes = after.Elements.Where((e, i) => before.Elements[i] != e).Take(2).ToArray();
         return changes.Length == 1 ? $"Edited {changes[0].DisplayName}." : "Edited the model.";

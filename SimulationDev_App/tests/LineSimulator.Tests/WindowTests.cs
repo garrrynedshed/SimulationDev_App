@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Windows;
@@ -118,6 +119,61 @@ internal sealed class WindowTests
     private static Point Middle(Element e) => new(e.X + ModelCanvas.WidthOf(e) / 2, e.Y + 40);
     private void Connect(string from, string to, int exit = 0) => Drag(ModelCanvas.PortOf(Named(from), exit), Middle(Named(to)));
 
+    private void RouteByDistance()
+    {
+        Check.Title("Window: Route by distance");
+        string file = Path.Combine(Path.GetTempPath(), $"LineSimulator route test {Environment.ProcessId}.model");
+        window.AskToSave = () => SaveChoice.DontSave;
+        string[] Labels(string field) => [.. ((ComboBox)View.Properties.Input(field)!).Items.Cast<object>().Select(i => i.ToString()!)];
+        string Chosen(string field) => ((ComboBox)View.Properties.Input(field)!).SelectedItem.ToString()!;
+        string Typed(string field) => ((TextBox)View.Properties.Input(field)!).Text;
+        try
+        {
+            string before = ModelFile.Write(workspace.Doc);
+            string id = Drop("travel", 60, 260, "To paint");
+            ExpectText("The toolbox and properties say Route", "Route", "Move between stations by", "Time", "per trip");
+            Check.That("Travel is no longer shown", !Texts().Any(t => t.Contains("travel", StringComparison.OrdinalIgnoreCase)));
+            Check.That("A new Route starts with a blank time, and no speed", Typed("travelTime") == "" && View.Properties.Input("distance") == null && View.Properties.Input("speed") == null);
+            Type("travelTime", "12");
+            Choose("moveBy", "Distance");
+            Pump();
+            Check.That("Distance shows blank Distance and Speed instead of Time", View.Properties.Input("travelTime") == null && Typed("distance") == "" && Typed("speed") == "");
+            Check.That("Distance units", Labels("distance unit").SequenceEqual(["m", "km", "ft", "yd", "mi"]));
+            Check.That("Speed units in a dropdown", Labels("speed unit").SequenceEqual(["m/s", "m/min", "km/h", "ft/s", "ft/min", "mph"]));
+            ExpectText("The message names the Route and the field", "To paint: Enter \"distance\" in m.");
+            Type("distance", "100");
+            Choose("distance unit", "ft");
+            Choose("speed unit", "ft/min");
+            Type("speed", "100");
+            ExpectText("The calculated time", "Takes 60 s per trip");
+            Type("speed", "200");
+            ExpectText("It follows the typing", "Takes 30 s per trip");
+            Picture("route-distance");
+            Type("speed", "0");
+            ExpectText("Zero is refused", "Enter a number above 0.");
+            Check.That("No calculated time for a wrong value", !Shows("Takes "));
+            Type("speed", "200");
+            Choose("moveBy", "Time");
+            Pump();
+            Check.Same("Switching back keeps the time", "12", Typed("travelTime"));
+            Choose("moveBy", "Distance");
+            Pump();
+            ModelFile.Save(workspace.Doc, file);
+            workspace.Open(file);
+            View.Select(id);
+            Pump();
+            Check.That("Saved and reopened with the same values", Chosen("moveBy") == "Distance" && Typed("distance") == "100" && Chosen("distance unit") == "ft"
+                && Typed("speed") == "200" && Chosen("speed unit") == "ft/min" && Shows("Takes 30 s per trip"));
+            Choose("moveBy", "Time");
+            Pump();
+            Check.Same("The time survives too", "12", Typed("travelTime"));
+            File.WriteAllText(file, before);
+            workspace.Open(file);
+            workspace.Editor.Move(Named("Weld").Id, Named("Weld").X + 1, Named("Weld").Y); // unsaved work for the next checks
+        }
+        finally { File.Delete(file); }
+    }
+
     private void RunAll()
     {
         Check.Title("Window: empty and unfinished models");
@@ -166,9 +222,48 @@ internal sealed class WindowTests
         Check.That("Connecting works when zoomed, and replaces the old connection", Named("Parts in").To[0] == Named("Finished").Id && Named("Weld").To[0] == Named("Finished").Id);
         window.Shortcut(Key.Z, ModifierKeys.Control);
         canvas.Fit();
+        canvas.ZoomBy(1.25, canvas.ToView(new(60, 60)));
         var corner = canvas.ToView(new(0, 0));
-        canvas.PointerDown(new(400, 280)); canvas.PointerMove(new(450, 300)); canvas.PointerUp(new(450, 300));
-        Check.Same("Dragging the background pans", new Vector(50, 20), canvas.ToView(new(0, 0)) - corner);
+        canvas.PointerDown(new(400, 280), MouseButton.Middle); canvas.PointerMove(new(450, 300)); canvas.PointerUp(new(450, 300));
+        Check.That("Dragging with the middle button pans", (canvas.ToView(new(0, 0)) - corner - new Vector(50, 20)).Length < 1e-6);
+        corner = canvas.ToView(new(0, 0));
+        Drag(new(320, 165), new(48, 48));
+        Check.Same("Reverse selection drag keeps the viewport fixed", corner, canvas.ToView(new(0, 0)));
+        ExpectText("Properties shows the selection count", "2 blocks selected");
+        Drag(Middle(Named("Weld")), Middle(Named("Weld")) + new Vector(37, 46));
+        Check.Same("Selection moves both enclosed blocks and leaves the other in place",
+            (new Point(97, 106), new Point(237, 106), new Point(380, 60)),
+            (Position("Parts in"), Position("Weld"), Position("Finished")));
+        Check.That("Group drag preserves connections", Named("Parts in").To[0] == Named("Weld").Id && Named("Weld").To[0] == Named("Finished").Id);
+        window.Shortcut(Key.Z, ModifierKeys.Control);
+        Check.Same("One undo restores both positions", (new Point(60, 60), new Point(200, 60)), (Position("Parts in"), Position("Weld")));
+        window.Shortcut(Key.Y, ModifierKeys.Control);
+        Check.Same("One redo reapplies both positions", (new Point(97, 106), new Point(237, 106)), (Position("Parts in"), Position("Weld")));
+        var groupMember = canvas.ToView(Middle(Named("Weld")));
+        canvas.PointerDown(groupMember);
+        canvas.PointerMove(groupMember + new Vector(24, 40));
+        canvas.KeyPressed(Key.Escape, ModifierKeys.None);
+        Check.Same("Escape cancels the move for the entire selection", (new Point(97, 106), new Point(237, 106)), (Position("Parts in"), Position("Weld")));
+        window.Shortcut(Key.Z, ModifierKeys.Control);
+        Drag(Middle(Named("Weld")), Middle(Named("Weld")));
+        Check.Same("Clicking a member focuses that block alone", weld, View.Selected);
+        Drag(Middle(Named("Weld")), Middle(Named("Weld")) + new Vector(20, 30));
+        Check.Same("After focusing a member, only that block moves", (new Point(60, 60), new Point(220, 90)), (Position("Parts in"), Position("Weld")));
+        window.Shortcut(Key.Z, ModifierKeys.Control);
+        canvas.Fit();
+
+        Point Position(string name) => new(Named(name).X, Named(name).Y);
+
+        Check.Title("Window: release label");
+        var release = FileVersionInfo.GetVersionInfo(typeof(MainWindow).Assembly.Location);
+        foreach (string file in new[] { "LineSimulator.exe", "LineSimulator.dll", "LineSimulator.Model.dll", "LineSimulator.Engine.dll", "LineSimulator.Worker.exe", "LineSimulator.Worker.dll" })
+        {
+            var version = FileVersionInfo.GetVersionInfo(Path.Combine(AppContext.BaseDirectory, file));
+            string? label = release.ProductVersion;
+            Check.That($"The title ends with the release label in {file}", !string.IsNullOrWhiteSpace(label) && version.ProductVersion == label && version.FileVersion == release.FileVersion && window.Title.EndsWith(" " + label), $"{window.Title} | {version.ProductVersion} | {version.FileVersion}");
+        }
+
+        RouteByDistance();
 
         Check.Title("Window: unsaved work");
         window.AskToSave = () => SaveChoice.Cancel;
@@ -311,6 +406,47 @@ internal sealed class WindowTests
             "Only the original model was run.", "One repeat. A confidence interval requires at least two independent repeats.");
         foreach (string member in members) ExpectText("Named seizures displayed", member+": seizures per repeat");
         Picture("resource-set-results");
+        BatchMaximumWait();
         window.Close();
+    }
+
+    private void BatchMaximumWait()
+    {
+        Check.Title("Window: Batch maximum wait");
+        var folder = Directory.CreateTempSubdirectory("line-batch-");
+        try
+        {
+            string sample = Path.Combine(AppContext.BaseDirectory, "Samples", "batch-separate.model");
+            string file = Path.Combine(folder.FullName, "timed-batch.model");
+            File.Copy(sample, file);
+            workspace.Open(file);
+            const string field = ElementTypes.BatchMaximumWait;
+            View.Select("e2");
+            var baseline = workspace.Structure.Signature;
+            Check.That("Earlier Batch files show a blank optional wait and stay runnable", workspace.Problems.Count == 0 &&
+                ((TextBox)View.Properties.Input(field)!).Text == "" && !ModelFile.Write(workspace.Doc).Contains(field));
+            Type(field, "0");
+            Check.That("Zero is rejected", workspace.Problems.Any(problem => problem.Faults.Any(f => f.Field == field && !f.Missing)));
+            Type(field, "1.5".Replace(".", CultureInfo.CurrentCulture.NumberFormat.NumberDecimalSeparator));
+            Choose(field + " unit", "min");
+            Picture("maximum-wait-properties");
+            workspace.Save(file);
+            workspace.Open(file);
+            View.Select("e2");
+            Check.That("Maximum wait and its unit survive save and reopen",
+                workspace.Doc.Find("e2")![field] == new Value(1.5, "", "min") && workspace.Structure.Signature != baseline);
+            Wait(View.RunOrStopAsync());
+            Check.That("Worker reports release counts for the timed sample", workspace.Finished!.Result.Measures
+                .Single(m => m.Kind == MeasureKind.BatchesReleasedByMaximumWait).Value.Mean == 3 &&
+                workspace.Finished.Result.Measures.Single(m => m.Kind == MeasureKind.BatchesReleasedBySize).Value.Mean == 0);
+            var times = File.ReadLines(Path.Combine(folder.FullName, "out.csv")).Skip(1).Select(line => line.Split(',')[1]);
+            Check.That("Worker CSV shows two restored parts at each of 210, 330 and 450 s", times.SequenceEqual(["210", "210", "330", "330", "450", "450"]));
+            View.ShowDetails();
+            ExpectText("Result details shows each release cause", "Batch 3: batches released by size per repeat", "Batch 3: batches released by maximum wait per repeat");
+            Picture("maximum-wait-results");
+            Type(field, "");
+            Check.That("Clearing Maximum wait restores the original simulation signature", workspace.Structure.Signature == baseline);
+        }
+        finally { folder.Delete(true); }
     }
 }

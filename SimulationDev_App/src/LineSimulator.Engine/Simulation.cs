@@ -347,7 +347,7 @@ public sealed class Simulation(int seed, int replication, ISimulationListener? l
 {
     private const int MaxStepsAtOneTime = 1_000_000;
     private enum EventKind { Element, Staffing, ShiftClock, Failure, Action }
-    private readonly PriorityQueue<(EventKind Kind, Element? Element, object? Subject), (long Time, long Sequence)> events = new();
+    private readonly PriorityQueue<(EventKind Kind, Element? Element, object? Subject), (long Time, int Phase, long Sequence)> events = new();
     private PriorityQueue<Resource,long>? staffingShifts;
     private ShiftClock? shiftClock;
     private readonly Queue<Element> work = new();
@@ -404,14 +404,22 @@ public sealed class Simulation(int seed, int replication, ISimulationListener? l
     public void Schedule(long delayMicroseconds, Element element, object? subject)
     {
         if (delayMicroseconds < 0) throw new ArgumentException($"{element.Key} scheduled an event in the past.");
-        events.Enqueue((EventKind.Element, element, subject), (Now + delayMicroseconds, sequence++));
+        events.Enqueue((EventKind.Element, element, subject), (Now + delayMicroseconds, 0, sequence++));
     }
+    internal void ScheduleBatchDeadline(long delayMicroseconds, Element batch, object group)
+    {
+        if (delayMicroseconds > long.MaxValue - Now) throw new FormatException($"{batch.Key}: maximum wait exceeds the simulation clock.");
+        // Let normal events and their transfers settle before flushing partial batches at the same clock.
+        events.Enqueue((EventKind.Element, batch, group), (Now + delayMicroseconds, 1, sequence++));
+    }
+    internal void CancelBatchDeadline(Element batch, object group) =>
+        events.Remove((EventKind.Element, batch, group), out _, out _);
 
     /// A failure or a repair of the resource, after the delay.
     internal void ScheduleFailure(long delayMicroseconds, string resourceKey, Action fire)
     {
         if (delayMicroseconds < 0) throw new ArgumentException($"{resourceKey} scheduled a failure in the past.");
-        events.Enqueue((EventKind.Failure, null, (resourceKey, fire)), (Now + delayMicroseconds, sequence++));
+        events.Enqueue((EventKind.Failure, null, (resourceKey, fire)), (Now + delayMicroseconds, 0, sequence++));
     }
 
     /// A planned action that can be called off before it happens.
@@ -423,12 +431,12 @@ public sealed class Simulation(int seed, int replication, ISimulationListener? l
     {
         if (delayMicroseconds < 0) throw new ArgumentException($"{key} scheduled an event in the past.");
         var ticket = new Ticket();
-        events.Enqueue((EventKind.Action, null, (key, act, ticket)), (Now + delayMicroseconds, sequence++));
+        events.Enqueue((EventKind.Action, null, (key, act, ticket)), (Now + delayMicroseconds, 0, sequence++));
         return ticket;
     }
 
     /// The next event that has not been called off.
-    private bool NextEvent(out (EventKind Kind, Element? Element, object? Subject) next, out (long Time, long Sequence) key)
+    private bool NextEvent(out (EventKind Kind, Element? Element, object? Subject) next, out (long Time, int Phase, long Sequence) key)
     {
         while (events.TryPeek(out next, out key))
         {
@@ -578,13 +586,13 @@ public sealed class Simulation(int seed, int replication, ISimulationListener? l
         Variables["Clock.Hour"] = (double)reading.Hour;
         Variables["Clock.Shift"] = reading.Shift;
         // Publish before staffing, which can immediately wake and settle parts at this time.
-        if (shiftClock.Next(Now) is long next) events.Enqueue((EventKind.ShiftClock, null, null), (next, -2));
+        if (shiftClock.Next(Now) is long next) events.Enqueue((EventKind.ShiftClock, null, null), (next, -2, 0));
     }
 
     private void ScheduleStaffingChange()
     {
         // Staffing boundaries precede ordinary events at the same clock.
-        if (staffingShifts?.TryPeek(out _,out long time) == true) events.Enqueue((EventKind.Staffing,null,null),(time,-1));
+        if (staffingShifts?.TryPeek(out _,out long time) == true) events.Enqueue((EventKind.Staffing,null,null),(time,-1,0));
     }
 
     private void ApplyStaffingChanges()

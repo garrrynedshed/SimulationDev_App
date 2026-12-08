@@ -65,6 +65,26 @@ internal static partial class Program
                 CheckStudentEdObjects(window, ws, temp.FullName, model, evidence);
                 return;
             }
+            if (args is ["--packaged-samples", var baseline, var baselineWorker])
+            {
+                CheckPackagedSamples(window, ws, temp.FullName, baseline, baselineWorker);
+                return;
+            }
+            if (args is ["--model-notes", var evidenceFolder])
+            {
+                CheckModelNotesAndTiming(window, ws, temp.FullName, evidenceFolder);
+                return;
+            }
+            if (args is ["--model-definitions", var definitionsEvidence])
+            {
+                CheckModelDefinitions(window, ws, temp.FullName, definitionsEvidence);
+                return;
+            }
+            if (args is ["--animation-object-library", var animationEvidence])
+            {
+                CheckArtworkAndGroupSelection(window, ws, temp.FullName, animationEvidence);
+                return;
+            }
             window.New();
             Click(window,"Animation");
             var animation = Controls<AnimationWorkspace>(window).Single();
@@ -93,7 +113,9 @@ internal static partial class Program
             Must(AnimationLayout.Decode(layout.FloorPlan!).PixelWidth == 2,"Missing embedded floor plan");
             Console.WriteLine("File New: right split, editable artwork, two-vertex path, embedded image and floor plan survived save/load.");
 
-            ws.OpenSample(); Pump();
+            string legacySample = Path.Combine(temp.FullName, "legacy-five-station.model");
+            ModelFile.Save(ModelFile.OpenSample() with { Animation = null }, legacySample);
+            ws.Open(legacySample); Pump();
             Must(ws.Doc.Animation == null && !ws.HasUnsavedWork && Controls<AnimationWorkspace>(window).Single() == animation,
                 "Old sample with no layout was changed on open");
             var combo = Named<ComboBox>(animation,"Animation objects and unplaced elements");

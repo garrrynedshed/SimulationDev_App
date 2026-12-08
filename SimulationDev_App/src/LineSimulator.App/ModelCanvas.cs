@@ -9,18 +9,21 @@ namespace LineSimulator.App;
 
 /// Draws the model and turns mouse and keyboard actions into Editor commands. PointerDown, PointerMove and PointerUp
 /// hold all the mouse logic, so that tests can use them without a mouse.
-public sealed class ModelCanvas : FrameworkElement
+public sealed partial class ModelCanvas : FrameworkElement
 {
     public const double NodeHeight = 80;
     private const double PortRadius = 12, WireReach = 7, MinZoom = 0.2, MaxZoom = 2.5;
     private const double InletHalfSize = 5;
-    private enum Gesture { None, Pan, Move, Connect, Resize }
+    private enum Gesture { None, Pan, SelectBlocks, Move, MoveGroup, MoveNote, Connect, Resize }
 
     private readonly Workspace workspace;
     private readonly SimulationView view;
     private Gesture gesture;
     private Point start, last;            // in the view
     private Vector grip;                  // from the element's corner to the mouse, in the model
+    private Dictionary<string, (double X, double Y)>? groupOrigins;
+    private string? groupGrip;
+    private bool groupChanged;
     private bool moved;
     private Size resizeStart;
     private bool resized;
@@ -37,7 +40,7 @@ public sealed class ModelCanvas : FrameworkElement
         (Focusable, AllowDrop, ClipToBounds) = (true, true, true);
         FocusVisualStyle = null; // drawn as part of the picture
         MouseLeftButtonDown += (_, e) => { Focus(); CaptureMouse(); PointerDown(e.GetPosition(this)); e.Handled = true; };
-        MouseDown += (_, e) => { if (e.ChangedButton == MouseButton.Middle) { CaptureMouse(); Begin(Gesture.Pan, e.GetPosition(this)); } };
+        MouseDown += (_, e) => { if (e.ChangedButton == MouseButton.Middle) { CaptureMouse(); PointerDown(e.GetPosition(this), MouseButton.Middle); e.Handled = true; } };
         MouseMove += (_, e) => PointerMove(e.GetPosition(this));
         MouseUp += (_, e) => { if (e.ChangedButton is MouseButton.Left or MouseButton.Middle) { PointerUp(e.GetPosition(this)); ReleaseMouseCapture(); } };
         LostMouseCapture += (_, _) => Cancel();
@@ -175,9 +178,11 @@ public sealed class ModelCanvas : FrameworkElement
     // ---------------------------------------------------------------- mouse
     private void Begin(Gesture g, Point p) => (gesture, start, last, moved) = (g, p, p, false);
 
-    public void PointerDown(Point p)
+    public void PointerDown(Point p, MouseButton button = MouseButton.Left)
     {
+        if (button == MouseButton.Middle) { Begin(Gesture.Pan, p); return; }
         var m = ToModel(p);
+        if (placingNote && !Locked) { PlaceAt(m); return; }
         if (OnHandle(m))
         {
             resizeStart = BoxOf(Doc.Find(view.Selected)!).Size;
@@ -188,12 +193,28 @@ public sealed class ModelCanvas : FrameworkElement
         else if (!Locked && PortAt(m) is { } from) { port = from; Begin(Gesture.Connect, p); }
         else if (ElementAt(m) is { } e)
         {
+            if (!Locked && view.IsInSelectedGroup(e.Id))
+            {
+                groupOrigins = Doc.Elements.Where(block => view.IsInSelectedGroup(block.Id)).ToDictionary(block => block.Id, block => (block.X, block.Y));
+                groupGrip = e.Id;
+                groupChanged = false;
+                workspace.Editor.EndMerge();
+                Begin(Gesture.MoveGroup, p);
+                return;
+            }
             view.Select(e.Id);
             grip = m - new Point(e.X, e.Y);
             if (!Locked) { workspace.Editor.EndMerge(); Begin(Gesture.Move, p); }
         }
         else if (WireAt(m) is { } wire) view.Select(wire.Id, wire.Exit);
-        else Begin(Gesture.Pan, p);
+        else if (NoteAt(m) is { } note)
+        {
+            view.SelectNote(note.Id);
+            grip = m - new Point(note.X, note.Y);
+            noteMoved = false;
+            if (!Locked) Begin(Gesture.MoveNote, p);
+        }
+        else Begin(Gesture.SelectBlocks, p);
     }
 
     public void PointerMove(Point p)
@@ -201,7 +222,8 @@ public sealed class ModelCanvas : FrameworkElement
         if (gesture == Gesture.None)
         {
             var m = ToModel(p);
-            Cursor = OnHandle(m) ? Cursors.SizeNWSE : !Locked && PortAt(m) != null ? Cursors.Cross : ElementAt(m) != null ? Cursors.SizeAll : WireAt(m) != null ? Cursors.Hand : Cursors.Arrow;
+            Cursor = placingNote ? Cursors.Cross : OnHandle(m) ? Cursors.SizeNWSE : !Locked && PortAt(m) != null ? Cursors.Cross :
+                ElementAt(m) != null || NoteAt(m) != null ? Cursors.SizeAll : WireAt(m) != null ? Cursors.Hand : Cursors.Arrow;
             return;
         }
         if (!moved && (p - start).Length < 4) return;
@@ -216,17 +238,37 @@ public sealed class ModelCanvas : FrameworkElement
             if (element.Layout != layout) { workspace.Editor.SetBlockLayout(element.Id, layout); resized = true; }
         }
         if (gesture == Gesture.Move && view.Selected is { } id) { var at = ToModel(p) - grip; workspace.Editor.Move(id, at.X, at.Y); }
+        if (gesture == Gesture.MoveNote && Doc.FindNote(view.SelectedNote) is { } note)
+        {
+            var at = ToModel(p) - grip;
+            noteMoved |= MoveNote(note, at);
+        }
+        if (gesture == Gesture.MoveGroup)
+        {
+            var delta = (p - start) / Zoom;
+            groupChanged |= workspace.Editor.MoveGroup(groupOrigins!, delta.X, delta.Y);
+        }
         last = p;
         InvalidateVisual();
     }
 
     public void PointerUp(Point p)
     {
-        if (gesture == Gesture.Resize && p != last) PointerMove(p);
+        if ((gesture is Gesture.MoveGroup or Gesture.MoveNote or Gesture.Resize or Gesture.SelectBlocks) && p != last) PointerMove(p);
         var (was, dragged) = (gesture, moved);
         gesture = Gesture.None;
-        if (was is Gesture.Move or Gesture.Resize) workspace.Editor.EndMerge();
-        if (was == Gesture.Pan && !dragged) view.Select(null);
+        if (was is Gesture.Move or Gesture.MoveGroup or Gesture.MoveNote or Gesture.Resize) workspace.Editor.EndMerge();
+        if (was == Gesture.SelectBlocks)
+        {
+            var box = new Rect(ToModel(start), ToModel(p));
+            view.SelectBlocks(dragged ? [.. Doc.Elements.Where(e => box.IntersectsWith(BoxOf(e))).Select(e => e.Id)] : []);
+        }
+        if (was == Gesture.MoveGroup)
+        {
+            if (!dragged) view.Select(groupGrip);
+            groupOrigins = null;
+            groupGrip = null;
+        }
         if (was == Gesture.Connect)
         {
             if (!dragged) view.Select(port.Id, port.Exit);
@@ -240,7 +282,11 @@ public sealed class ModelCanvas : FrameworkElement
     {
         var (was, dragged) = (gesture, moved);
         gesture = Gesture.None;
-        if (was == Gesture.Move && dragged || was == Gesture.Resize && resized) workspace.Editor.Undo();
+        if (was == Gesture.Move && dragged || was == Gesture.Resize && resized || was == Gesture.MoveGroup && groupChanged ||
+            was == Gesture.MoveNote && noteMoved)
+            workspace.Editor.Undo();
+        groupOrigins = null;
+        groupGrip = null;
         InvalidateVisual();
     }
 
@@ -271,18 +317,33 @@ public sealed class ModelCanvas : FrameworkElement
     public bool KeyPressed(Key key, ModifierKeys modifiers)
     {
         var e = Doc.Find(view.Selected);
+        var note = Doc.FindNote(view.SelectedNote);
         switch (key)
         {
             case Key.Escape when gesture != Gesture.None: Cancel(); return true;
+            case Key.Escape when placingNote: StopPlacingNote(); return true;
+            case Key.Enter when note != null && !Locked: view.Properties.FocusField("noteText"); return true;
             case Key.Delete: view.RemoveSelected(); return true;
             case Key.Tab:
-                // Tab goes through the elements, then on to the next control.
-                int next = (e == null ? modifiers == ModifierKeys.Shift ? Doc.Elements.Count : -1 : Doc.Elements.IndexOf(e)) + (modifiers == ModifierKeys.Shift ? -1 : 1);
-                if (next < 0 || next >= Doc.Elements.Count) return false;
-                view.Select(Doc.Elements[next].Id);
+                // Tab goes through the elements and notes, then on to the next control.
+                int count = Doc.Elements.Count + Doc.Notes.Count;
+                bool reverse = modifiers == ModifierKeys.Shift;
+                int index = e != null ? Doc.Elements.IndexOf(e) : note != null ? Doc.Elements.Count + Doc.Notes.IndexOf(note) : reverse ? count : -1;
+                int next = index + (reverse ? -1 : 1);
+                if (next < 0 || next >= count) return false;
+                if (next < Doc.Elements.Count) view.Select(Doc.Elements[next].Id);
+                else
+                {
+                    var nextNote = Doc.Notes[next - Doc.Elements.Count];
+                    view.SelectNote(nextNote.Id);
+                    Reveal(NoteBox(nextNote));
+                }
                 return true;
             case Key.Left or Key.Right or Key.Up or Key.Down when e != null && !Locked:
                 workspace.Editor.Move(e.Id, e.X + (key == Key.Left ? -16 : key == Key.Right ? 16 : 0), e.Y + (key == Key.Up ? -16 : key == Key.Down ? 16 : 0));
+                return true;
+            case Key.Left or Key.Right or Key.Up or Key.Down when note != null && !Locked:
+                MoveNote(note, new(note.X + (key == Key.Left ? -16 : key == Key.Right ? 16 : 0), note.Y + (key == Key.Up ? -16 : key == Key.Down ? 16 : 0)));
                 return true;
             default: return false;
         }
@@ -299,12 +360,14 @@ public sealed class ModelCanvas : FrameworkElement
         InvalidateVisual();
     }
     /// Shows the whole model, at 100% at most.
-    public void Fit()
+    public void Fit(bool includeAllNotes = false)
     {
         (Zoom, offset) = (1, new(0, 0));
-        if (Doc.Elements.Count > 0 && ActualWidth > 0)
+        var notes = includeAllNotes || Doc.Elements.Count == 0 ? Doc.Notes : Doc.Notes.Take(1);
+        var bounds = Doc.Elements.Select(BoxOf).Concat(notes.Select(NoteBox)).ToArray();
+        if (bounds.Length > 0 && ActualWidth > 0)
         {
-            var all = Doc.Elements.Select(BoxOf).Aggregate(Rect.Union);
+            var all = bounds.Aggregate(Rect.Union);
             all = new(all.X - 24, all.Y - 36, all.Width + 48, all.Height + 110);
             Zoom = Math.Clamp(Math.Min(ActualWidth / all.Width, ActualHeight / all.Height), MinZoom, 1);
             offset = -(Vector)all.TopLeft * Zoom;
@@ -315,8 +378,12 @@ public sealed class ModelCanvas : FrameworkElement
     /// Moves the view if the element is outside it.
     public void Reveal(string id)
     {
-        if (Doc.Find(id) is not { } e || ActualWidth == 0) return;
-        var box = new Rect(ToView(BoxOf(e).TopLeft), ToView(BoxOf(e).BottomRight));
+        if (Doc.Find(id) is { } e) Reveal(BoxOf(e));
+    }
+    private void Reveal(Rect bounds)
+    {
+        if (ActualWidth == 0) return;
+        var box = new Rect(ToView(bounds.TopLeft), ToView(bounds.BottomRight));
         if (new Rect(RenderSize).Contains(box)) return;
         offset += new Vector(ActualWidth / 2, ActualHeight / 2) - ((Vector)box.TopLeft + (Vector)box.BottomRight) / 2;
         InvalidateVisual();
@@ -344,6 +411,7 @@ public sealed class ModelCanvas : FrameworkElement
         d.DrawRectangle(Ui.White, null, new(RenderSize));
         d.PushTransform(new MatrixTransform(Zoom, 0, 0, Zoom, offset.X, offset.Y));
         if (ActualWidth > 0) d.DrawRectangle(Ui.Dots, null, new(ToModel(new(0, 0)), ToModel(new(ActualWidth, ActualHeight))));
+        DrawNotes(d);
 
         var words = workspace.ResultIsCurrent ? new Words(workspace.Finished!, workspace) : null;
         var unfinished = workspace.Problems.Select(p => p.Id).ToHashSet();
@@ -382,6 +450,14 @@ public sealed class ModelCanvas : FrameworkElement
             d.Pop();
         }
         d.Pop();
+        if (gesture == Gesture.SelectBlocks && moved)
+        {
+            var selection = new Rect(start, last);
+            d.PushOpacity(.35);
+            d.DrawRectangle(Ui.ActionSoft, null, selection);
+            d.Pop();
+            d.DrawRectangle(null, TemporaryPen, selection);
+        }
         if (IsKeyboardFocused) d.DrawRectangle(null, SelectedPen, new Rect(1.5, 1.5, Math.Max(0, ActualWidth - 3), Math.Max(0, ActualHeight - 3)));
     }
 
@@ -414,6 +490,7 @@ public sealed class ModelCanvas : FrameworkElement
             ElementTypes.Resource when !e["staffingSchedule"].IsBlank => "Daily shifts",
             ElementTypes.Resource => Show("count", "shared"),
             ElementTypes.Station => Show("cycle", e["cycle"].Unit + " per part"),
+            ElementTypes.Travel => RouteBlock.Describe(e, CultureInfo.CurrentCulture),
             ElementTypes.Batch => Show("batchSize", e.Choice("batchType") == "permanent" ? "per batch, permanent" : "per batch"),
             ElementTypes.Separate => e.Choice("separateType") == "split" ? "Split batches" : e["copies"].IsBlank ? "1 copy" : "Copies",
             _ when AdvancedBlocks.Uses(e) => AdvancedBlocks.Summary(e),
@@ -436,7 +513,7 @@ public sealed class ModelCanvas : FrameworkElement
     {
         var box = BoxOf(e);
         double corner = e.Type is ElementTypes.Create or ElementTypes.Dispose ? 16 : 4;
-        if (view.Selected == e.Id && view.SelectedExit == null) d.DrawRoundedRectangle(null, SelectedPen, Rect.Inflate(box, 3, 3), corner + 3, corner + 3);
+        if (view.IsBlockSelected(e.Id)) d.DrawRoundedRectangle(null, SelectedPen, Rect.Inflate(box, 3, 3), corner + 3, corner + 3);
         if (canTake) d.DrawRoundedRectangle(null, over ? SelectedPen : TargetPen, Rect.Inflate(box, 5, 5), corner + 5, corner + 5);
         var fill = stuck ? Ui.ErrorSoft : limiting ? Ui.LimitSoft : canTake && over ? Ui.ActionSoft : e.Kind.IsShared ? Ui.Panel : Ui.White;
         var pen = stuck ? ErrorPen : limiting ? LimitPen : e.Type == ElementTypes.Buffer ? DashedPen : EdgePen;

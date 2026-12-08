@@ -1,9 +1,11 @@
 using System.Globalization;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
 using LineSimulator.Model;
+using Microsoft.Win32;
 
 namespace LineSimulator.App;
 
@@ -16,8 +18,9 @@ public sealed class PropertiesPanel : ScrollViewer
     private readonly SimulationView view;
     private readonly Dictionary<string, Control> inputs = [];
     private readonly Dictionary<string, TextBlock> messages = [];
+    private TextBlock? trip; // the calculated time of a Route that moves by distance
     private bool typing, building;
-    private (ModelDoc?, string?, int?, bool) shown;
+    private (ModelDoc?, string?, int?, bool, int, string?) shown;
 
     public PropertiesPanel(Workspace workspace, SimulationView view)
     {
@@ -37,11 +40,11 @@ public sealed class PropertiesPanel : ScrollViewer
     public void Refresh()
     {
         bool locked = workspace.State == RunState.Running;
-        var now = (workspace.Doc, view.Selected, view.SelectedExit, locked);
+        var now = (workspace.Doc, view.Selected, view.SelectedExit, locked, view.SelectedGroupCount, view.SelectedNote);
         if (now != shown && !typing)
         {
             string? focused = inputs.FirstOrDefault(i => i.Value.IsKeyboardFocusWithin).Key;
-            bool same = shown.Item2 == view.Selected;
+            bool same = shown.Item2 == view.Selected && shown.Item6 == view.SelectedNote;
             building = true;
             Build();
             building = false;
@@ -58,6 +61,9 @@ public sealed class PropertiesPanel : ScrollViewer
 
     private void ShowFaults()
     {
+        if (trip != null)
+            trip.Text = workspace.Doc.Find(view.Selected) is { } route && RouteBlock.Seconds(route) is { } seconds
+                ? $"Takes {Value.ShowNumber(Math.Round(seconds, 6), CultureInfo.CurrentCulture)} s per trip" : "";
         var faults = workspace.Problems.FirstOrDefault(p => p.Id != null && p.Id == view.Selected)?.Faults ?? [];
         foreach (var (key, message) in messages)
         {
@@ -76,9 +82,27 @@ public sealed class PropertiesPanel : ScrollViewer
     {
         inputs.Clear();
         messages.Clear();
+        trip = null;
         var doc = workspace.Doc;
         var panel = new StackPanel();
         Content = panel;
+        if (doc.FindNote(view.SelectedNote) is { } note)
+        {
+            panel.Children.Add(Ui.Heading("Model note"));
+            var body = TextField("noteText", note.Text, 230, ModelNote.MaxTextLength, text =>
+            {
+                if (workspace.Doc.FindNote(note.Id) is { } current)
+                    workspace.Editor.UpdateModelNote(current with { Text = text }, "text");
+            });
+            body.AcceptsReturn = true;
+            body.TextWrapping = TextWrapping.Wrap;
+            body.MinHeight = 128;
+            body.MaxHeight = 380;
+            body.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
+            AddInput(panel, "noteText", "Title and text", body);
+            panel.Children.Add(Ui.Say("The first line is the title. Drag the note on the canvas to move it.", 12, Ui.Muted).With(new(0, 6, 0, 0)));
+            return;
+        }
         if (view.Selected == Editor.SettingsId)
         {
             panel.Children.Add(Ui.Heading("Run settings"));
@@ -89,6 +113,12 @@ public sealed class PropertiesPanel : ScrollViewer
         }
         if (doc.Find(view.Selected) is not { } e)
         {
+            if (view.SelectedGroupCount > 0)
+            {
+                panel.Children.Add(Ui.Heading($"{view.SelectedGroupCount} blocks selected"));
+                panel.Children.Add(Ui.Say("Drag a selected block to move the group. Click a single block to edit its values.").With(new(0, 4, 0, 0)));
+                return;
+            }
             panel.Children.Add(Ui.Heading("Nothing selected"));
             panel.Children.Add(Ui.Say("Select an element to see and change its values.").With(new(0, 4, 0, 0)));
             return;
@@ -97,6 +127,12 @@ public sealed class PropertiesPanel : ScrollViewer
         panel.Children.Add(Ui.Say(e.Kind.Description, 13, Ui.Muted));
         if (e.Kind.Arena is { } arena) panel.Children.Add(Ui.Say($"In Arena: {arena}", 12, Ui.Muted).With(new(0, 4, 0, 0)));
         AddInput(panel, "name", "Name", TextField("name", e.Name, 200, 40, t => workspace.Editor.Rename(e.Id, t)));
+        if (DefinitionBlocks.IsDefinition(e.Type))
+        {
+            panel.Children.Add(Ui.Button("Edit " + e.Kind.Name.ToLowerInvariant(), () => view.ShowDefinitions(e.Type)).With(new(0, 8, 0, 0)));
+            AddMessage(panel, DefinitionBlocks.Field);
+            return;
+        }
         foreach (var f in e.ShownFields.Where(f => !IsBreakdown(f) && !IsChangeover(f))) AddField(panel, e.Id, f, e[f.Key]);
 
         AddLayout(panel, e);
@@ -243,6 +279,18 @@ public sealed class PropertiesPanel : ScrollViewer
             script.AcceptsReturn = !formula && ModuleTable.TakesLines(f);
             script.MinHeight = script.AcceptsReturn ? 80 : 28;
             script.TextWrapping = TextWrapping.Wrap;
+            if (f.Key == "csvFile")
+            {
+                var browse = Ui.Button("Browse…", () => BrowseOutputFile(script)).With(new(6, 0, 0, 0));
+                var output = new DockPanel();
+                DockPanel.SetDock(browse, Dock.Right);
+                output.Children.Add(browse);
+                script.Width = double.NaN;
+                script.HorizontalAlignment = HorizontalAlignment.Stretch;
+                output.Children.Add(script);
+                AddInput(panel, f.Key, f.Label, script, output);
+                return;
+            }
             AddInput(panel,f.Key,arrivalDistribution ? "Interarrival distribution (s)" : arrivalFormula ? "Time between arrivals, formula (s)"
                 : formula ? f.Label+" formula (s)" : f.Label,script,tip: ArenaTip(f));
             if (arrivalDistribution) return;
@@ -281,7 +329,6 @@ public sealed class PropertiesPanel : ScrollViewer
                 panel.Children.Add(add);
                 return;
             }
-            if (f.Key == "csvFile") return;
             if (f.Key == "declarations")
                 panel.Children.Add(Ui.Say("Examples: attribute Weight number, variable Count number = 0, variable LastType text = \"\", "
                     + "variable Demand(3) number = 10, 20, 30, expression Work = TRIA(5, 8, 12). Put each on its own line. An array has its rows, "
@@ -325,16 +372,19 @@ public sealed class PropertiesPanel : ScrollViewer
         var box = TextField(f.Key, value.Show(culture), 80, 15, t => workspace.Editor.SetValue(id, f.Key, Value.Parse(t, unit, culture)));
         var row = new DockPanel { LastChildFill = true };
         row.Children.Add(box);
-        if (f.Kind == FieldKind.Time)
+        if (f.Units != null)
         {
-            var units = Combo([.. ElementTypes.SecondsPerUnit.Keys.Select(u => new Choice(u, u))], unit, u => workspace.Editor.SetValue(id, f.Key, Value.Parse(box.Text, u, culture)));
-            (units.Width, units.Margin) = (58, new(6, 0, 0, 0));
+            var units = Combo([.. f.Units.Keys.Select(u => new Choice(u, u))], unit, u => workspace.Editor.SetValue(id, f.Key, Value.Parse(box.Text, u, culture)));
+            (units.Width, units.Margin) = (f.Key == RouteBlock.Speed ? 76 : 58, new(6, 0, 0, 0));
             System.Windows.Automation.AutomationProperties.SetName(units, f.Label + ", unit");
             inputs[f.Key + " unit"] = units;
             row.Children.Add(units);
         }
         row.Children.Add(Ui.Say(f.Suffix).With(new(7, 3, 0, 0)));
         AddInput(panel, f.Key, f.Key == "count" ? "Always available" : f.Label, box, row, ArenaTip(f));
+        if (f.Key == RouteBlock.Speed) panel.Children.Add((trip = Ui.Say("")).With(new(0, 8, 0, 0)));
+        if (f.Key == ElementTypes.BatchMaximumWait)
+            panel.Children.Add(Ui.Say("Leave blank to wait for a full batch. The time starts with the first part in each group. A part arriving at the deadline can complete a full batch.", 12, Ui.Muted));
         if (f.Key == "hourEnd") panel.Children.Add(Ui.Say("End before start to wrap through midnight. For example, 22 to 6 covers 22:00 through 05:59.", 12, Ui.Muted));
 
         void SaveChoice(string choice) => workspace.Editor.SetValue(id, f.Key, Value.Choice(choice));
@@ -353,6 +403,37 @@ public sealed class PropertiesPanel : ScrollViewer
             picker.IsEnabled = choices.Length > 0;
             AddInput(panel, f.Key, f.Label, picker, tip: ArenaTip(f));
         }
+    }
+
+    private void BrowseOutputFile(TextBox field)
+    {
+        var dialog = new SaveFileDialog
+        {
+            Title = "Choose Data Collection output file",
+            Filter = "CSV files (*.csv)|*.csv",
+            DefaultExt = ".csv",
+            InitialDirectory = workspace.CsvDirectory,
+            CheckPathExists = true
+        };
+        try
+        {
+            var path = field.Text.Trim();
+            if (path.Length > 0)
+            {
+                var fullPath = Path.GetFullPath(path, workspace.CsvDirectory);
+                dialog.FileName = Path.GetFileName(fullPath);
+                var directory = Path.GetDirectoryName(fullPath);
+                if (Directory.Exists(directory)) dialog.InitialDirectory = directory;
+            }
+        }
+        catch (Exception e) when (e is ArgumentException or IOException or NotSupportedException)
+        {
+            // Let users replace an invalid manually typed destination using the picker.
+        }
+        if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;
+        workspace.Editor.EndMerge();
+        field.Text = dialog.FileName;
+        workspace.Editor.EndMerge();
     }
 
     /// Arena's name for a field, for people who know Arena.

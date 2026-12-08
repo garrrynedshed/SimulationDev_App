@@ -44,7 +44,8 @@ public enum MeasureKind { ScrapPerHour, NotCountedPerHour, PartsInBuffer, WaitSe
     /// Parts on a conveyor, from their Access until their Exit, at any moment.
     ConveyorParts,
     /// The share of a conveyor's cells that parts take, on average.
-    ConveyorUse }
+    ConveyorUse,
+    BatchesReleasedBySize, BatchesReleasedByMaximumWait }
 public sealed record Measure(MeasureKind Kind, string Key, Estimate Value);
 /// What Record elements collected, as Arena reports counters and tallies.
 /// <param name="Value">A counter's count per repeat, or a tally's average observation per repeat. Null if nothing was observed.</param>

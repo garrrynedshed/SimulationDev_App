@@ -63,8 +63,9 @@ internal static partial class Program
             Pump();
             var tabs = Controls<TabControl>(view).Single();
             var items = tabs.Items.Cast<TabItem>().ToArray();
-            Must(items.Select(i => i.Header?.ToString()).SequenceEqual(new[] { "Model", "Resources", "Sets", "Result details", "Report analyzer" }), "Model tab order");
-            tabs.SelectedItem = items[1];
+            Must(items.Select(i => i.Header?.ToString()).SequenceEqual(new[] { "Model", "Spreadsheet", "Resources", "Sets", "Saved Distributions", "Variables and Formulas", "Result details", "Report analyzer" }), "Model tab order");
+            var resourcesTab = items.Single(tab => Equals(tab.Header, "Resources"));
+            tabs.SelectedItem = resourcesTab;
             Pump();
 
             var table = Controls<DataGrid>(view).Single(g => AutomationProperties.GetName(g) == "Model resources");
@@ -89,10 +90,10 @@ internal static partial class Program
             Must(Cell(table.SelectedItem, "Capacity") == "2", "Undo from resource editing refreshes the table");
 
             view.ShowDetails();
-            Must(tabs.SelectedItem == items[3], "Result details shortcut");
+            Must(Equals(((TabItem)tabs.SelectedItem).Header, "Result details"), "Result details shortcut");
             tabs.SelectedItem = items[0];
             Must(view.Selected == "e2", "Switching workspaces preserves selection");
-            tabs.SelectedItem = items[1];
+            tabs.SelectedItem = resourcesTab;
             Pump();
             Must(Cell(table.SelectedItem, "Id") == "e2", "Resource row selection preserved");
 
@@ -110,13 +111,13 @@ internal static partial class Program
             Must(run.IsCompletedSuccessfully && !workspace.Editor.Locked && add.IsEnabled, "Stopping restores resource editing");
 
             workspace.New();
-            tabs.SelectedItem = items[1];
+            tabs.SelectedItem = resourcesTab;
             Pump();
             Must(Controls<TextBlock>(view).Any(t => t.IsVisible && t.Text.StartsWith("No resources in this model")), "Empty resources guidance");
             Must(add.IsEnabled, "Add resource available");
             add.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Pump();
-            Must(tabs.SelectedItem == items[1] && table.Items.Count == 1 && Cell(table.SelectedItem, "Id") == view.Selected, "Add selects the new resource in the Resources tab");
+            Must(tabs.SelectedItem == resourcesTab && table.Items.Count == 1 && Cell(table.SelectedItem, "Id") == view.Selected, "Add selects the new resource in the Resources tab");
             Console.WriteLine("PASS Resources tab order, Year 5 ED inventory and rosters, edit and undo, selection, Result details, run locks, empty state, and Add resource.");
         }
         finally

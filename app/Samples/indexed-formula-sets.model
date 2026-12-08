@@ -1,0 +1,323 @@
+{
+  "format": "line-simulator-model",
+  "version": 1,
+  "simulation": {
+    "run": {
+      "declarations": "attribute JobNumber number\nattribute ArrivalStamp number",
+      "hours": 0.005,
+      "warmup": 0,
+      "repeats": 2,
+      "seed": 1
+    },
+    "elements": [
+      {
+        "id": "e1",
+        "type": "create",
+        "name": "Orders",
+        "x": 55,
+        "y": 270,
+        "values": {
+          "arrivals": "formula",
+          "firstArrival": "zero",
+          "interval": {
+            "value": 5,
+            "unit": "s"
+          },
+          "maxArrivals": "2"
+        },
+        "to": [
+          "e2"
+        ]
+      },
+      {
+        "id": "e2",
+        "type": "assign",
+        "name": "Select service mode",
+        "x": 215,
+        "y": 270,
+        "values": {
+          "lines": "JobsStarted = JobsStarted + 1\nJobNumber = JobsStarted\nMode = IF(JobNumber == 2, 2, Mode)\nArrivalStamp = TNOW"
+        },
+        "to": [
+          "e3"
+        ]
+      },
+      {
+        "id": "e3",
+        "type": "process",
+        "name": "Service",
+        "x": 400,
+        "y": 270,
+        "values": {
+          "action": "delay",
+          "resourceMode": "single",
+          "resource": null,
+          "resourceMembers": null,
+          "work": {
+            "value": "ServiceTime(Mode)",
+            "unit": "s"
+          },
+          "workVaries": "formula"
+        },
+        "to": [
+          "e5"
+        ]
+      },
+      {
+        "id": "e5",
+        "type": "collection",
+        "name": "Record orders",
+        "x": 755,
+        "y": 270,
+        "values": {
+          "csvFile": "formula-set-timing.csv",
+          "columns": "JobNumber | Job\nArrivalStamp | Arrival | s\nTNOW | Exit | s\nTNOW - ArrivalStamp | Service | s\nMode | Mode at exit",
+          "csvRepeats": "all",
+          "csvStyle": "standard"
+        },
+        "to": [
+          "e6"
+        ]
+      },
+      {
+        "id": "e6",
+        "type": "dispose",
+        "name": "Shipped",
+        "x": 935,
+        "y": 270,
+        "values": {
+          "countAs": "output"
+        },
+        "to": []
+      },
+      {
+        "id": "e7",
+        "type": "variables",
+        "name": "Variables",
+        "x": 55,
+        "y": 165,
+        "values": {
+          "definitions": "[{\"name\":\"Mode\",\"type\":\"number\",\"value\":\"1\"},{\"name\":\"JobsStarted\",\"type\":\"number\",\"value\":\"0\"}]"
+        },
+        "to": []
+      },
+      {
+        "id": "e8",
+        "type": "formulas",
+        "name": "Formulas",
+        "x": 255,
+        "y": 165,
+        "values": {
+          "definitions": "[{\"name\":\"Regular\",\"type\":\"\",\"value\":\"10\"},{\"name\":\"Express\",\"type\":\"\",\"value\":\"2\"},{\"name\":\"ServiceTime\",\"type\":\"set\",\"value\":\"Regular\\nExpress\"}]"
+        },
+        "to": []
+      }
+    ]
+  },
+  "animation": {
+    "modelNotes": [
+      {
+        "id": "formula-set-goal",
+        "x": 44,
+        "y": 30,
+        "width": 650,
+        "text": "Two jobs arrive at 0 and 5 s. Assign switches Mode from 1 to 2 for the second job. ServiceTime(Mode) selects Regular (10 s) or Express (2 s). The second job exits first at 7 s. The first job still exits at 10 s. Repeat 2 starts back at Mode 1. Compare the rows in formula-set-timing.csv."
+      }
+    ],
+    "workspace2d": {
+      "Version": 1,
+      "Items": [
+        {
+          "Id": "e1",
+          "Label": "Orders",
+          "Symbol": "Part",
+          "Position": {
+            "X": 6,
+            "Y": 25
+          },
+          "ElementId": "e1",
+          "Image": "iVBORw0KGgoAAAANSUhEUgAAAIIAAAA6CAYAAAB8moHlAAABe0lEQVR42u3csVHDMBSAYTuXko5QMwN3jEDBACySLk0qN0yQKRiAghG4YwZqoKN3ShpC7iwkS8/f39uy5P+enuQndx0AAAAAAAAAAACQSJ/rxlc392PEAft4e+4j9mtFAn3LIkJkCSL3cWWA9DXb1ID2WJdq6PXlqamBub17KNreZr8bP4fHPnREaE2C0s+82e/G8FPDuQHdDoduOxwm3Tv3tSVkqEECOcLM1CJB0RwBdQogIpBARKhVghRJUlccIsLCIwERSEAEEsgRCCAikIAIJCACCYhQnDm/HhKBDEQgAxGakKElIYggOhCBDEQgQ5fxpNOpEu8Waxa77nwB65RTT3/tNYQvXi1dEVzzM9caGdZRy8NbmCZq2omUI8gbiEAGIpAh9/8RlnIQNtp/EpI78/71PS4tMax1OXx9edHPMjX8JkHL+watn+M89T6yRoSURlFfZFiRIB5T3o9VA4gAIuA/REhZpiBQskiGWBIkTw1kiLOhBAA/HAHCrpIImaV26QAAAABJRU5ErkJggg=="
+        },
+        {
+          "Id": "e2",
+          "Label": "Select service mode",
+          "Symbol": "Station",
+          "Position": {
+            "X": 50,
+            "Y": 25
+          },
+          "ElementId": "e2",
+          "Image": "iVBORw0KGgoAAAANSUhEUgAAAIIAAAA6CAYAAAB8moHlAAABr0lEQVR42u3cv0rDQBzA8aY4OLhJZ19BwVUEEXRwFHwORxcHHXwD30FwdFAQQVwFfYXO0q2DW5wqtX9Mk6a5JPf5Li1cGy75ffP73V2u7XQAAAAAAACAHCShO9DbOU7rdlG+Ph4TIkQsQMxCrIXuQHqyXb+74+EzutLQDZkN6ijBeL+akLUaLUKp6fvqZql2tECEUZDnBTurHYEHi2WUhlnB7V1eLNy+6Dgh74Dx++ms1HKyfnSXyAj/yZQjqEU+X4SyJVjVMVtXGiaDO68UVCGBMUJNZSBBZCKACJl3vWwQYUYYBX3yFRGWBhIQAUQAEdBsEUbLtnV93Ft0eXkVy8FVLTHbmGJjiq1qBFiRCDFt5GibsAkBCGHWgPJEkA3CU0YMZAQQAUQAEUAEEAFEABFABBABRAAREFSEGDdxdDyGnqY/GHr6GJj+YJguG4ekTAl2D09/3+/tH2R+/+31RRQnyHPd3p/vp9q2NjeSSv9Ma5aB4x07v77NPMasE4mdZa9bfzBMi8jQVQ7aWSrMGmD6CCIghAhFR6aohsoGi2RolwSl/MDFDKL5EgDAX34Ae16fvAllYssAAAAASUVORK5CYII="
+        },
+        {
+          "Id": "e3",
+          "Label": "Service",
+          "Symbol": "Station",
+          "Position": {
+            "X": 94,
+            "Y": 25
+          },
+          "ElementId": "e3",
+          "Image": "iVBORw0KGgoAAAANSUhEUgAAAIIAAAA6CAYAAAB8moHlAAAB6UlEQVR42u2cu07DMBRA44oRJsrML4DoipAQAwMT4kPKgjrQqR0QUye+AjExMCAkYAXBL2SGMGU3E4i2Ji87ia9zztjakROf3Osbp40iAAAAAAAAAIBiKF8Hdjy81L6O7WZ2pkIToce9AN5FBJ+jQOjRYYV7IZ+nta/gzxERLCe/Px79RrHPyYVijUAEmJOCiCA8D9tOZn880hIjA6mhgASvw/N/++zMpkHIgAgZEmQJsNhmUQhpMrBGsJAgr72kNQMilEwFdfRDBEAEQARABBmYSsI6+yGCJ5jKvLKTampP+RiQDHlCZLWRVD6K2IaW9Ii5qGREBIGRwba/hMiACA5l+OknUQZSg2W6yJLG1M/XNIEILUjkowxOB7SxfWgV/nb39o2fPz8+iE41+mhr+cLfvlsf9+PtTnklgq0AXaAuGVwJwWKxqdBrmHSTHGKrBqJBdRlcRQQXc0BEaEkGVxLwHCGwNIEIgAiACIAIgAiACIAIgAiACNAtEVxuhYLg3cc4Sdl0apk4SbXtPCiXEgwOTqK8l0yigF44qYMy1+3l/nrpu831VdXo/yOYDPw7sNPJVe4xTCfSdWyvW5ykuooMPdJBmKmCqgEoHwERoA0Rqq5MoRkaWywiQ1gSOPldAxWEfAkAAOb5Bi7Iz/gfyqj8AAAAAElFTkSuQmCC"
+        },
+        {
+          "Id": "e5",
+          "Label": "Record orders",
+          "Symbol": "Buffer",
+          "Position": {
+            "X": 94,
+            "Y": 76
+          },
+          "ElementId": "e5",
+          "Image": "iVBORw0KGgoAAAANSUhEUgAAAIIAAAA6CAYAAAB8moHlAAAB6UlEQVR42u2cu07DMBRA44oRJsrML4DoipAQAwMT4kPKgjrQqR0QUye+AjExMCAkYAXBL2SGMGU3E4i2Ji87ia9zztjakROf3Osbp40iAAAAAAAAAIBiKF8Hdjy81L6O7WZ2pkIToce9AN5FBJ+jQOjRYYV7IZ+nta/gzxERLCe/Px79RrHPyYVijUAEmJOCiCA8D9tOZn880hIjA6mhgASvw/N/++zMpkHIgAgZEmQJsNhmUQhpMrBGsJAgr72kNQMilEwFdfRDBEAEQARABBmYSsI6+yGCJ5jKvLKTampP+RiQDHlCZLWRVD6K2IaW9Ii5qGREBIGRwba/hMiACA5l+OknUQZSg2W6yJLG1M/XNIEILUjkowxOB7SxfWgV/nb39o2fPz8+iE41+mhr+cLfvlsf9+PtTnklgq0AXaAuGVwJwWKxqdBrmHSTHGKrBqJBdRlcRQQXc0BEaEkGVxLwHCGwNIEIgAiACIAIgAiACIAIgAiACNAtEVxuhYLg3cc4Sdl0apk4SbXtPCiXEgwOTqK8l0yigF44qYMy1+3l/nrpu831VdXo/yOYDPw7sNPJVe4xTCfSdWyvW5ykuooMPdJBmKmCqgEoHwERoA0Rqq5MoRkaWywiQ1gSOPldAxWEfAkAAOb5Bi7Iz/gfyqj8AAAAAElFTkSuQmCC"
+        },
+        {
+          "Id": "e6",
+          "Label": "Shipped",
+          "Symbol": "Part",
+          "Position": {
+            "X": 50,
+            "Y": 76
+          },
+          "ElementId": "e6",
+          "Image": "iVBORw0KGgoAAAANSUhEUgAAAIIAAAA6CAYAAAB8moHlAAABb0lEQVR42u3cMU7DMBSAYSfqyEaZOQMSR2DgAFykW5dOWXqCnoIDMHAEJM7ADGzsYWShrdQkTvz8/Xvi2P717Gc9JyUAAAAAAAAAAABgIM1UL765e+wjDtjn+0sTsV8tCfRtEhEiSxC5j60B0tfJlgaUxypXQ2+vz0UNzP3DU9b21rtt/9Xtm9ARoTQJ5vrm9W7bhxXh3IBuukPadIeL3j31szXJYI+wQOaQgQgLliGnEEQQHfJmDSZt2RmFiCAyEIEMRCADEWQURBAdiEAGIpCBCHUwxhkDEUhABBIkR8wEEBFIQAQSEIEEKdtNp2Ml3iXWLKZ0voB1zFtPp84CchS1thErgiN9c67K5lVtA2spsEcgARFIQAQSzPN/hFouwkb7T8Lgznx8//S1bQyXmg7fXl81sywN/0lQ8rlB6fc4j83HpBFhSKNYXmRoSRCPS+ZH1gAigAgYQ4QhaQoCbRbJEEuCwUsDGeIcKAHAH788U5IWnj9+KwAAAABJRU5ErkJggg=="
+        }
+      ],
+      "Paths": [
+        {
+          "Id": "flow-orders",
+          "Label": "Orders to mode selection",
+          "Points": [
+            {
+              "X": 25,
+              "Y": 25
+            },
+            {
+              "X": 37,
+              "Y": 25
+            },
+            {
+              "X": 34,
+              "Y": 22
+            },
+            {
+              "X": 37,
+              "Y": 25
+            },
+            {
+              "X": 34,
+              "Y": 28
+            }
+          ]
+        },
+        {
+          "Id": "flow-select",
+          "Label": "Selected duration to service",
+          "Points": [
+            {
+              "X": 64,
+              "Y": 25
+            },
+            {
+              "X": 77,
+              "Y": 25
+            },
+            {
+              "X": 74,
+              "Y": 22
+            },
+            {
+              "X": 77,
+              "Y": 25
+            },
+            {
+              "X": 74,
+              "Y": 28
+            }
+          ]
+        },
+        {
+          "Id": "flow-service",
+          "Label": "Service completion to recording",
+          "Points": [
+            {
+              "X": 90,
+              "Y": 45
+            },
+            {
+              "X": 90,
+              "Y": 56
+            },
+            {
+              "X": 87,
+              "Y": 53
+            },
+            {
+              "X": 90,
+              "Y": 56
+            },
+            {
+              "X": 93,
+              "Y": 53
+            }
+          ]
+        },
+        {
+          "Id": "flow-record",
+          "Label": "Recording to dispatch",
+          "Points": [
+            {
+              "X": 76,
+              "Y": 75
+            },
+            {
+              "X": 65,
+              "Y": 75
+            },
+            {
+              "X": 68,
+              "Y": 72
+            },
+            {
+              "X": 65,
+              "Y": 75
+            },
+            {
+              "X": 68,
+              "Y": 78
+            }
+          ]
+        }
+      ],
+      "Areas": [
+        {
+          "Id": "mode-selection",
+          "Name": "ServiceTime(Mode)   |   1: Regular, 10 s   |   2: Express, 2 s",
+          "First": {
+            "X": 2,
+            "Y": 5
+          },
+          "Second": {
+            "X": 98,
+            "Y": 45
+          }
+        },
+        {
+          "Id": "completion",
+          "Name": "Record completions   |   job 2 at 7 s, job 1 at 10 s",
+          "First": {
+            "X": 2,
+            "Y": 52
+          },
+          "Second": {
+            "X": 98,
+            "Y": 95
+          }
+        }
+      ],
+      "SourceImages": {
+        "e1": "iVBORw0KGgoAAAANSUhEUgAAACoAAAAaCAYAAADBuc72AAAEuklEQVR42tWXXWhURxSAv5n7n7hrjCbGplgQW2mt0B+RqLQLpdhACwolb6UvpYIPxfokQqEv0r74LvbnrVBa6Ut/INpiu/aHIAYsEqXxh9JajdGaZKPZ3Htn5vRhExPtrrGYKD1w2WXO3Hu+OefMzDnwPxHVcLxU8h4IUblsAbmLme/q6X/6Pj/1GBp5VAOuq6cr6TvR0s2o9fBQ2AX2ogdYhBbPdj012tt3sK86zVIPVAOuc0N313hVf7y6I3jizedDOooaZ2Vmtsxj0k19S3uKoYrjw6MZZ4fyU4XEvfHXsd6+2bBqFiTrSt0PDQ6r4y+ujZZ/sSPKo1gprICnQKmF8aYI0zbSSZFX96fBdwPp5cfaZf3Jcu/FqVnOB6BU0pTL5vI4u5viYPmeLTqLAhVWRhxJEpCO5+S5QSs1rw51IgSBTxQHVCs5xaJmzxad/XIuWH55PNsNvEWp5FMuT4FOyWQunR1LkHWdvs6rjuamgPO/XeD4zwNkWQ4iiNzZuXPqp0FVDTcMA9ZvXsuqNQ+TV3PWdfq6rWBkaEQ6Z7/n37pKlTtBZTksavL4+8oY5UP9GGMIo5AgitBKYa1rCOJ7GucEkfq+93RtFc6ByVPGRq9TPtRPy9ICS9sKZFWLE5RC5Q1BZ3JW0J7H1eFRjLEoMTzy5Ho2vr6d6yNjLF4Uz2yG234rExlJ5BP4emacmTkTkwZxjkVLWzj60X7O9fdhjOLq8ChtHS2AqXsi6TvlkdY1tTGOJcWEn06NsWnnYawfExUKRE2LZp5CAevHbNr5LeWBUaL2JQRJ8019kDQTdbSy68Cv7DpwgrCjFVEacXKLrYaR+i8bIE0zRipVnDFgNc46lKrlpVYaZwwjlSqTaQbW4oxBeVOhtoK2PuM3JhFnwdqG6XHPoHluGbue3szBaUMiICI4J4xdT8lziyA4EfQUixNBEG5Uc8TV9PMOqhVUc6G0cTVf7ttGsXUxeBpvtiGlKIYJX+3byjNrlqF0TFgIb2ZaKIDS7N3xHOJsTR+GtVXeK6hSCucccVPCn4ODyGf76fDhh1N57fu3bSSloL05ZPC0YcDY2oDMvomE5iQAEb7vgyu/nyVMEiZTg5rjQvEbEGIzQ+fKNpa1tzB86RrViYtcOvcHTsDz6pddAlgLWteiUE+mTzZPgR/7iCjaV7TSubINm5mGh7BfL8yhD846wjDgpW0bOXn8DBPVFM/37zpUc19NCmsMTUnEuvWPEoYBzlpCv/4ibwGNfBiuCCcvWDY/HlCpWKIkpuuFpxe0eDK5oZpaikXNsdM5wxUh8u8A6mlcngnv96Z8vsqnWJw6tCVfUFA/VsSJZiKt2c4tJCGuIWjuiAuxkh/PZGx+b5ztpYiOosLahS2ePA+GKsIH5ZTzVyyFJJTcEDfOUZEjDrU1DrDnr1rv7U8nGjcr804McQhxgHUoH5Ej9Sp8RU+PZnhYLas0feMF4RZMxhy32ryLc4AfYvPs8NXixMu0twsHDzpA1O3QK559JTFi94J6DbH+wgW9ThIoz4B84ivvnUv9X1dnV4aqUYPQuqG7aNNIw+h98mcLXpS6a8d6K9xl46Po6XkwrTIwZVvdbV8/l26Bt9W/5R8IbyWZ5oToMAAAAABJRU5ErkJggg=="
+      }
+    }
+  }
+}

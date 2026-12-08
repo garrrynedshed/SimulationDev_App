@@ -3,9 +3,12 @@ namespace LineSimulator.App;
 // Parameters and observations are in the selected recording's units throughout fitting.
 internal sealed record AnalysisFit(string Family, double[] Parameters, double KS, double BinError)
 {
-    internal string ParameterNames => Family switch
+    internal string[] ParameterNames => Family switch
     {
-        "Fixed" => "value", "Exponential" => "mean", "Uniform" => "min; max", _ => "min; mode; max"
+        "Fixed" => ["Duration"],
+        "Exponential" => ["Mean duration"],
+        "Uniform" => ["Minimum", "Maximum"],
+        _ => ["Minimum", "Most likely", "Maximum"]
     };
     internal static List<AnalysisFit> Rank(double[] sorted)
     {
@@ -28,14 +31,15 @@ internal sealed record AnalysisFit(string Family, double[] Parameters, double KS
     internal static AnalysisFit Score(double[] sorted, string family, double[] parameters)
     {
         var p = parameters;
-        if (p.Any(x => !double.IsFinite(x) || x < 0) || !(family switch
-        {
-            "Fixed" => p.Length == 1,
-            "Exponential" => p.Length == 1 && p[0] > 0,
-            "Uniform" => p.Length == 2 && p[0] < p[1],
-            "Triangular" => p.Length == 3 && p[0] < p[2] && p[0] <= p[1] && p[1] <= p[2],
-            _ => false
-        })) throw new FormatException("Check parameter count, finite nonnegative values, and ordered bounds. The mean and range must be positive for continuous families.");
+        int count = family switch { "Fixed" or "Exponential" => 1, "Uniform" => 2, "Triangular" => 3, _ => 0 };
+        if (count == 0 || p.Length != count || p.Any(x => !double.IsFinite(x) || x < 0))
+            throw new FormatException("Enter a finite, nonnegative number for each parameter.");
+        if (family == "Exponential" && p[0] == 0)
+            throw new FormatException("Mean duration must be greater than zero.");
+        if (count > 1 && p[0] >= p[^1])
+            throw new FormatException("Maximum must be greater than Minimum.");
+        if (count == 3 && (p[1] < p[0] || p[1] > p[2]))
+            throw new FormatException("Most likely must be between Minimum and Maximum.");
 
         var fit = new AnalysisFit(family, p, 0, 0);
         double ks = 0;

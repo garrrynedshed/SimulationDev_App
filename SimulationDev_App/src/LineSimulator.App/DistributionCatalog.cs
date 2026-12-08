@@ -26,6 +26,19 @@ internal static class DistributionCatalog
         window.Height = 380;
         window.MinHeight = 290;
         window.ResizeMode = ResizeMode.CanResizeWithGrip;
+        var close = Ui.Button("Close", window.Close).With(new(16, 0, 16, 10));
+        close.IsCancel = true;
+        close.HorizontalAlignment = HorizontalAlignment.Right;
+        var content = new DockPanel();
+        DockPanel.SetDock(close, Dock.Bottom);
+        content.Children.Add(close);
+        content.Children.Add(Build(workspace));
+        window.Content = content;
+        window.ShowDialog();
+    }
+
+    internal static FrameworkElement Build(Workspace workspace)
+    {
         var list = new ListBox { DisplayMemberPath = nameof(SavedDistribution.Name), MinHeight = 92, MaxHeight = 125 };
         AutomationProperties.SetName(list, "Saved distributions");
         var summary = Ui.Say("", 13, Ui.Muted);
@@ -34,7 +47,7 @@ internal static class DistributionCatalog
         {
             if (list.SelectedItem is not SavedDistribution fit) return;
             long loadRevision = workspace.Editor.LoadRevision;
-            EditName(window, "Rename distribution", "Rename", fit.Name, Describe(fit), name =>
+            EditName(list, "Rename distribution", "Rename", fit.Name, Describe(fit), name =>
                 workspace.Editor.LoadRevision != loadRevision ? "The model changed. Choose a distribution from the current model." :
                     workspace.Editor.RenameDistribution(fit.Id, name));
         });
@@ -43,18 +56,16 @@ internal static class DistributionCatalog
             if (list.SelectedItem is not SavedDistribution fit) return;
             status.Text = workspace.Editor.DeleteDistribution(fit.Id) ?? "";
         });
-        var close = Ui.Button("Close", window.Close);
-        close.IsCancel = true;
-        window.Content = new ScrollViewer
+        var content = new ScrollViewer
         {
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             Content = Ui.Stack(list, summary.With(new(0, 8, 0, 4)), status,
-                Ui.Row(rename, delete.With(new(6, 0, 0, 0)), close.With(new(6, 0, 0, 0))).With(new(0, 8, 0, 0))).With(new(16))
+                Ui.Row(rename, delete.With(new(6, 0, 0, 0))).With(new(0, 8, 0, 0))).With(new(16))
         };
         list.SelectionChanged += (_, _) => ShowSelection();
-        workspace.Changed += Refresh;
-        try { Refresh(); window.ShowDialog(); }
-        finally { workspace.Changed -= Refresh; }
+        content.Loaded += (_, _) => { workspace.Changed += Refresh; Refresh(); };
+        content.Unloaded += (_, _) => workspace.Changed -= Refresh;
+        return content;
 
         void Refresh()
         {

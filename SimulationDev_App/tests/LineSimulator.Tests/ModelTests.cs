@@ -216,7 +216,7 @@ internal static class ModelTests
     private static void Files()
     {
         Check.Title("Files");
-        string sample = ModelFile.Write(ModelFile.OpenSample());
+        string sample = ModelFile.Write(ModelFile.OpenSample() with { Animation = null, Notes = [] });
         Check.That("The sample has no problems", Checker.Check(ModelFile.OpenSample()).Count == 0);
         Check.That("Version number in the file", sample.Contains("\"version\": 1"));
         string? Refused(string text) => Check.Throws<ModelFileException>(() => ModelFile.Read(text))?.Message;

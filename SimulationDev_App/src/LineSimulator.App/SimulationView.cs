@@ -16,11 +16,13 @@ public sealed partial class SimulationView : UserControl
     private readonly Border answer = new() { Padding = new(14, 9, 14, 9), MinHeight = 116, BorderBrush = Ui.Line, BorderThickness = new(0, 0, 0, 1) };
     private readonly ScrollViewer details = new() { Background = Ui.White, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
     private readonly TabControl tabs = new() { BorderThickness = new(0, 1, 0, 0), Padding = new(0), Background = Ui.White };
-    private readonly TabItem resourcesTab, detailsTab;
+    private readonly TabItem resourcesTab, detailsTab, definitionsTab;
+    private readonly DefinitionsPanel definitions;
     private readonly ShiftSetsPanel shiftSets;
     private readonly SpreadsheetPanel spreadsheet;
-    private readonly Button undo, redo, remove, settings, run;
+    private readonly Button undo, redo, remove, settings, run, addNote;
     private readonly StackPanel toolbox = new() { Margin = new(6) };
+    private readonly HashSet<string> selectedBlocks = [];
     private readonly TextBlock elements = Ui.Say("", 12), state = Ui.Say("", 12), setup = Ui.Say("", 12), zoom = Ui.Say("100%"), said = Ui.Say("", 14, Ui.White);
     private readonly Border saidBox, start, legend;
     private (RunState, FinishedRun?, bool) lastShown;
@@ -31,11 +33,14 @@ public sealed partial class SimulationView : UserControl
     public string? Selected { get; private set; }
     /// Set when one of the selected element's connections is selected.
     public int? SelectedExit { get; private set; }
+    internal string? SelectedNote { get; private set; }
     public event Action? SelectionChanged;
     public event Action? AnimationRequested;
     public event Action? WatchRequested;
 
-    public SimulationView(Workspace workspace)
+    public SimulationView(Workspace workspace) : this(workspace, null) { }
+
+    internal SimulationView(Workspace workspace, Panel? toolbarHost)
     {
         this.workspace = workspace;
         Canvas = new(workspace, this);
@@ -44,15 +49,27 @@ public sealed partial class SimulationView : UserControl
         undo = Ui.Button("Undo", workspace.Editor.Undo);
         redo = Ui.Button("Redo", workspace.Editor.Redo);
         remove = Ui.Button("Remove", RemoveSelected);
+        addNote = Ui.Button("Add note", () =>
+        {
+            tabs.SelectedIndex = 0;
+            Canvas.PlaceNote();
+        });
         settings = Ui.Button("Run settings", ShowSettings);
         run = Ui.Button("Run simulation", RunOrStop, "MainButton");
-        var tools = new DockPanel { Margin = new(12, 7, 12, 7), LastChildFill = false };
-        foreach (var b in new[] { undo, redo, remove }) tools.Children.Add(b.With(new(0, 0, 8, 0)));
-        tools.Children.Add(Ui.Button("Animation",() => AnimationRequested?.Invoke()));
-        var watch = Ui.Button("Run & watch",() => WatchRequested?.Invoke());
+        var modelActions = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
+        foreach (var b in new[] { undo, redo, remove, addNote }) modelActions.Children.Add(b.With(new(0, 0, 8, 0)));
+        modelActions.Children.Add(Ui.Button("Animation", () => AnimationRequested?.Invoke()));
+        var watch = Ui.Button("Run & watch", () => WatchRequested?.Invoke());
         watch.ToolTip = "Start a bounded playback of repeat 1. Run simulation calculates all results independently.";
-        tools.Children.Add(watch);
-        foreach (var b in new[] { run, settings }) { DockPanel.SetDock(b, Dock.Right); tools.Children.Add(b.With(new(8, 0, 0, 0))); }
+        modelActions.Children.Add(watch);
+        var runActions = Ui.Row(settings.With(new(8, 0, 0, 0)), run.With(new(8, 0, 0, 0)));
+        runActions.VerticalAlignment = VerticalAlignment.Center;
+        var tools = new Grid { Margin = new(12, 7, 12, 7) };
+        tools.ColumnDefinitions.Add(new() { Width = new(1, GridUnitType.Star) });
+        tools.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
+        Grid.SetColumn(runActions, 1);
+        tools.Children.Add(modelActions);
+        tools.Children.Add(runActions);
 
         BuildToolbox();
 
@@ -61,7 +78,7 @@ public sealed partial class SimulationView : UserControl
         {
             BorderBrush = Ui.Control, BorderThickness = new(2), CornerRadius = new(6), Background = Ui.White, Padding = new(28, 22, 28, 24), MaxWidth = 430, Margin = new(24, 60, 0, 0),
             HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false,
-            Child = Ui.Stack(Ui.Heading("Empty model", 18), Ui.Say("Drag Create here to start. You can also select an element in the toolbox and press Enter. To explore a finished model, open the Year 5 ED example from the File menu."))
+            Child = Ui.Stack(Ui.Heading("Empty model", 18), Ui.Say("Drag Create here to start. You can also select an element in the toolbox and press Enter. Open File → Samples for working examples and their guides."))
         };
         legend = new() { Background = Ui.White, Padding = new(6, 2, 6, 3), Margin = new(8), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Child = Ui.Row([.. Ui.TimeKinds.Select(k => Key(k, 12))]) };
         var model = new Grid { ClipToBounds = true };
@@ -75,6 +92,10 @@ public sealed partial class SimulationView : UserControl
         tabs.Items.Add(resourcesTab);
         shiftSets = new(workspace);
         tabs.Items.Add(new TabItem { Header = "Sets", Content = shiftSets, Padding = new(14, 4, 14, 5) });
+        tabs.Items.Add(new TabItem { Header = "Saved Distributions", Content = DistributionCatalog.Build(workspace), Padding = new(14, 4, 14, 5) });
+        definitions = new(workspace, AddElement);
+        definitionsTab = new() { Header = "Variables and Formulas", Content = definitions, Padding = new(14, 4, 14, 5) };
+        tabs.Items.Add(definitionsTab);
         tabs.Items.Add(detailsTab);
         tabs.Items.Add(reportTab);
         zoom.Width = 46;
@@ -83,7 +104,7 @@ public sealed partial class SimulationView : UserControl
         var zoomIn = Ui.Button("+", () => Canvas.ZoomBy(1.25));
         System.Windows.Automation.AutomationProperties.SetName(zoomOut, "Zoom out");
         System.Windows.Automation.AutomationProperties.SetName(zoomIn, "Zoom in");
-        var zooming = Ui.Row(zoomOut, zoom, zoomIn, Ui.Button("Show all", Canvas.Fit).With(new(8, 0, 0, 0)));
+        var zooming = Ui.Row(zoomOut, zoom, zoomIn, Ui.Button("Show all", () => Canvas.Fit(includeAllNotes: true)).With(new(8, 0, 0, 0)));
         foreach (var b in zooming.Children.OfType<Button>()) b.Padding = new(9, 0, 9, 2);
         (zooming.HorizontalAlignment, zooming.VerticalAlignment, zooming.Margin) = (HorizontalAlignment.Right, VerticalAlignment.Top, new(0, 2, 8, 0));
         tabs.SelectionChanged += (_, e) =>
@@ -106,17 +127,36 @@ public sealed partial class SimulationView : UserControl
         centre.Children.Add(below);
 
         var work = new Grid();
-        foreach (var w in new GridLength[] { new(218), new(1, GridUnitType.Star), new(286) }) work.ColumnDefinitions.Add(new() { Width = w });
+        foreach (var w in new GridLength[] { new(218), new(5), new(1, GridUnitType.Star), new(5), new(286) }) work.ColumnDefinitions.Add(new() { Width = w });
         UIElement[] columns = [new Border { Background = Ui.White, BorderBrush = Ui.Line, BorderThickness = new(0, 1, 1, 0), Child = toolbox }, centre,
             new Border { BorderBrush = Ui.Line, BorderThickness = new(1, 1, 0, 0), Child = properties }];
-        for (int i = 0; i < 3; i++) { Grid.SetColumn(columns[i], i); work.Children.Add(columns[i]); }
+        for (int i = 0; i < 3; i++) { Grid.SetColumn(columns[i], i * 2); work.Children.Add(columns[i]); }
+
+        work.ColumnDefinitions[0].MinWidth = 95;
+        work.ColumnDefinitions[2].MinWidth = 100;
+        work.ColumnDefinitions[4].MinWidth = 110;
+        foreach (int column in new[] { 1, 3 })
+        {
+            var divider = new GridSplitter { HorizontalAlignment = HorizontalAlignment.Stretch,
+                VerticalAlignment = VerticalAlignment.Stretch, Background = Ui.Line,
+                ResizeDirection = GridResizeDirection.Columns, ResizeBehavior = GridResizeBehavior.PreviousAndNext,
+                ToolTip = column == 1 ? "Resize toolbox" : "Resize properties" };
+            Grid.SetColumn(divider, column);
+            work.Children.Add(divider);
+        }
 
         var status = Ui.Row(elements, state.With(new(24, 0, 24, 0)), setup);
         status.Margin = new(12, 3, 12, 4);
         var frame = new DockPanel();
-        DockPanel.SetDock(tools, Dock.Top);
+        if (toolbarHost == null)
+        {
+            DockPanel.SetDock(tools, Dock.Top);
+            frame.Children.Add(tools);
+        }
+        else toolbarHost.Children.Add(tools);
         DockPanel.SetDock(status, Dock.Bottom);
-        foreach (UIElement c in new UIElement[] { tools, status, work }) frame.Children.Add(c);
+        frame.Children.Add(status);
+        frame.Children.Add(work);
         Content = frame;
 
         Say(null);
@@ -194,17 +234,46 @@ public sealed partial class SimulationView : UserControl
     // ---------------------------------------------------------------- selection
     public void Select(string? id, int? exit = null)
     {
+        selectedBlocks.Clear();
+        ApplySelection(id, exit);
+    }
+    private void ApplySelection(string? id, int? exit)
+    {
         workspace.Editor.EndMerge();
+        SelectedNote = null;
         (Selected, SelectedExit) = (id, exit);
         if (id != null) Canvas.Reveal(id);
         Refresh();
         if (exit != null) properties.Input($"to{exit}")?.BringIntoView();
         SelectionChanged?.Invoke();
     }
-    public bool CanRemove => workspace.Doc.Find(Selected) != null;
+    internal void SelectNote(string id)
+    {
+        workspace.Editor.EndMerge();
+        selectedBlocks.Clear();
+        (Selected, SelectedExit, SelectedNote) = (null, null, id);
+        Refresh();
+        SelectionChanged?.Invoke();
+    }
+    internal int SelectedGroupCount => selectedBlocks.Count;
+    internal bool IsBlockSelected(string id) => selectedBlocks.Contains(id) || Selected == id && SelectedExit == null;
+    internal bool IsInSelectedGroup(string id) => selectedBlocks.Contains(id);
+    internal void SelectBlocks(string[] ids)
+    {
+        selectedBlocks.Clear();
+        if (ids.Length > 1) selectedBlocks.UnionWith(ids);
+        ApplySelection(ids.Length == 1 ? ids[0] : null, null);
+    }
+    public bool CanRemove => workspace.Doc.Find(Selected) != null || workspace.Doc.FindNote(SelectedNote) != null;
     public void RemoveSelected()
     {
         if (!CanRemove || workspace.State == RunState.Running) return;
+        if (SelectedNote is { } note)
+        {
+            Select(null);
+            workspace.Editor.RemoveModelNote(note);
+            return;
+        }
         var (id, exit) = (Selected!, SelectedExit);
         if (exit is { } e) { Select(id); workspace.Editor.Connect(id, e, null); }
         else { Select(null); workspace.Editor.Remove(id); }
@@ -213,6 +282,12 @@ public sealed partial class SimulationView : UserControl
     {
         Select(Editor.SettingsId);
         properties.FocusField("hours");
+    }
+    internal void ShowDefinitions(string type)
+    {
+        tabs.SelectedItem = definitionsTab;
+        UpdateLayout();
+        definitions.FocusType(type);
     }
     /// A short message on the canvas, until the next action.
     internal void Say(string? text)
@@ -223,6 +298,7 @@ public sealed partial class SimulationView : UserControl
     internal void Opened()
     {
         tabs.SelectedIndex = 0;
+        Canvas.StopPlacingNote();
         Say(null);
         Select(null);
         UpdateLayout();
@@ -257,17 +333,20 @@ public sealed partial class SimulationView : UserControl
     private void Refresh()
     {
         bool running = workspace.State == RunState.Running;
+        if (workspace.Doc.FindNote(SelectedNote) == null) SelectedNote = null;
+        if (selectedBlocks.Any(id => workspace.Doc.Find(id) == null)) selectedBlocks.Clear();
         if (Selected != Editor.SettingsId && workspace.Doc.Find(Selected) is not { } e) (Selected, SelectedExit) = (null, null);
         else if (SelectedExit is { } x && workspace.Doc.Find(Selected)?.To[x] == null) SelectedExit = null;
         undo.IsEnabled = !running && workspace.Editor.CanUndo;
         redo.IsEnabled = !running && workspace.Editor.CanRedo;
         remove.IsEnabled = !running && CanRemove;
-        settings.IsEnabled = toolbox.IsEnabled = !running;
+        settings.IsEnabled = toolbox.IsEnabled = addNote.IsEnabled = !running;
         RefreshResources();
         shiftSets.Refresh();
         spreadsheet.Refresh();
+        definitions.Refresh();
         run.Content = running ? "Stop run" : "Run simulation";
-        start.Visibility = workspace.Doc.Elements.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        start.Visibility = workspace.Doc.Elements.Count == 0 && workspace.Doc.Notes.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         legend.Visibility = workspace.ResultIsCurrent && workspace.Finished!.Result.Stations.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         properties.Refresh();
         Canvas.InvalidateVisual();

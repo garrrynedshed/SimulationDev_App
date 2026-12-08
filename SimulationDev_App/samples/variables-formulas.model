@@ -1,0 +1,300 @@
+{
+  "format": "line-simulator-model",
+  "version": 1,
+  "simulation": {
+    "run": {
+      "declarations": "attribute JobNumber number\nattribute OrderUnits number\nattribute ArrivalStamp number\nattribute ElapsedSeconds number\nattribute MeetsTarget number",
+      "hours": 0.07,
+      "warmup": 0,
+      "repeats": 2,
+      "seed": 1
+    },
+    "elements": [
+      {
+        "id": "e1",
+        "type": "create",
+        "name": "Orders",
+        "x": 55,
+        "y": 270,
+        "values": {
+          "arrivals": "formula",
+          "firstArrival": "zero",
+          "interval": {
+            "value": 60,
+            "unit": "s"
+          },
+          "maxArrivals": "4"
+        },
+        "to": [
+          "e2"
+        ]
+      },
+      {
+        "id": "e2",
+        "type": "assign",
+        "name": "Stamp order",
+        "x": 215,
+        "y": 270,
+        "values": {
+          "lines": "JobsStarted = JobsStarted + 1\nJobNumber = JobsStarted\nOrderUnits = IF(MOD(JobNumber, 2) == 0, 4, 2)\nArrivalStamp = TNOW"
+        },
+        "to": [
+          "e3"
+        ]
+      },
+      {
+        "id": "e3",
+        "type": "process",
+        "name": "Pack order",
+        "x": 400,
+        "y": 270,
+        "values": {
+          "action": "delay",
+          "resourceMode": "single",
+          "resource": null,
+          "resourceMembers": null,
+          "work": {
+            "value": "WorkSeconds",
+            "unit": "s"
+          },
+          "workVaries": "formula"
+        },
+        "to": [
+          "e4"
+        ]
+      },
+      {
+        "id": "e4",
+        "type": "assign",
+        "name": "Check target",
+        "x": 575,
+        "y": 270,
+        "values": {
+          "lines": "ElapsedSeconds = TNOW - ArrivalStamp\nMeetsTarget = IF(ElapsedSeconds <= TargetSeconds, 1, 0)"
+        },
+        "to": [
+          "e5"
+        ]
+      },
+      {
+        "id": "e5",
+        "type": "collection",
+        "name": "Record orders",
+        "x": 755,
+        "y": 270,
+        "values": {
+          "csvFile": "order-timing.csv",
+          "columns": "JobNumber | Job\nOrderUnits | Order size | items\nArrivalStamp | Arrival | s\nElapsedSeconds | Elapsed | s\nMeetsTarget | Meets target",
+          "csvRepeats": "all",
+          "csvStyle": "standard"
+        },
+        "to": [
+          "e6"
+        ]
+      },
+      {
+        "id": "e6",
+        "type": "dispose",
+        "name": "Shipped",
+        "x": 935,
+        "y": 270,
+        "values": {
+          "countAs": "output"
+        },
+        "to": []
+      },
+      {
+        "id": "e7",
+        "type": "variables",
+        "name": "Variables",
+        "x": 55,
+        "y": 165,
+        "values": {
+          "definitions": "[{\"name\":\"SetupSeconds\",\"type\":\"number\",\"value\":\"5\"},{\"name\":\"SecondsPerItem\",\"type\":\"number\",\"value\":\"4\"},{\"name\":\"TargetSeconds\",\"type\":\"number\",\"value\":\"25\"},{\"name\":\"JobsStarted\",\"type\":\"number\",\"value\":\"0\"}]"
+        },
+        "to": []
+      },
+      {
+        "id": "e8",
+        "type": "formulas",
+        "name": "Formulas",
+        "x": 255,
+        "y": 165,
+        "values": {
+          "definitions": "[{\"name\":\"WorkSeconds\",\"type\":\"\",\"value\":\"SetupSeconds + SecondsPerItem * OrderUnits\"}]"
+        },
+        "to": []
+      }
+    ]
+  },
+  "animation": {
+    "workspace2d": {
+      "Version": 1,
+      "Items": [
+        {
+          "Id": "e1",
+          "Label": "Orders",
+          "Symbol": "Part",
+          "Position": {
+            "X": 5,
+            "Y": 19
+          },
+          "ElementId": "e1",
+          "Image": "iVBORw0KGgoAAAANSUhEUgAAAGAAAABACAYAAADlNHIOAAABRUlEQVR42u2awQnCQBBFZxdr0DYEuxAvYgl24UW82EVIBaIHsQvBNrSJeJB4EEnWdcXZnffOovG/zLDJjEihDNerJofr9FIwOUgoWkAOEpyVwG6braMCqAS7AloJ2kSYEqCxGkwK0CTBrAAtEkwL0HAy8oSPALPhi4gMCJ4KMBu+iMJXEb844WgNP0jAaDJtchTQzMaPP3i8/P1arueTi2pBuYb/vLsUhN+Xoys1fI28qwT3afi7fUWSPSzmy2AJwcdQgg+nzapLBK8icnoO6Lv7q/ogVX0I+kFLnw3pGlQAT8IIAAQgABCAAEAAAgABCAAEIAAQYIOgiRjDGEk2HXudiPlvR2zwXW60IMlkNbG1STtK2zEGv/xy4BSEAIgQ0LXLCJJ0M87HLJRCugVdH7vVC2m2owEAAAAAAAAAAAAAAADK5g6Manu9NTlgHwAAAABJRU5ErkJggg=="
+        },
+        {
+          "Id": "e3",
+          "Label": "Pack order",
+          "Symbol": "Station",
+          "Position": {
+            "X": 50,
+            "Y": 19
+          },
+          "ElementId": "e3",
+          "Image": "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"
+        },
+        {
+          "Id": "e5",
+          "Label": "Record orders",
+          "Symbol": "Part",
+          "Position": {
+            "X": 95,
+            "Y": 74
+          },
+          "ElementId": "e5",
+          "Image": "iVBORw0KGgoAAAANSUhEUgAAAGAAAABACAYAAADlNHIOAAABM0lEQVR42u3cz23CMBiG8cTKDqyB1C0qLtARcmaanhmhcEFsgcQaTJGekECqCggS//s910ix8z12rPc7uGkAALXSTjXQ7ONzyK045+Nh9PoExY877zbVjxgW8/d/7P6U3E4ItRT/lfeOuRNCg6gQEJkuxqA/u82/z1eb72hjfy17O8AvCHUL2PbrrN6b3RmQa7H8gggAAQSAAAJAAAHjM2ZPiIAHi1+6hC61om/79U3RrxPxOzuV97qi1e2Av1Z8De2ILqXez73ip7Jqiz0DLkWvpRGX5CFcU/HlAAJAAAGSsCQsB0jCkrAkLAlLwg5hSRgEEAACJGFJWBKWhCVhSVgSloQlYQJAAAEggACUkgOmvo/BDgABBGB6AVPcOthkfntiKOHqx5znH0q5f9O8AeBpfgEt+oY6o+6zYwAAAABJRU5ErkJggg=="
+        },
+        {
+          "Id": "e6",
+          "Label": "Shipped",
+          "Symbol": "Part",
+          "Position": {
+            "X": 5,
+            "Y": 74
+          },
+          "ElementId": "e6",
+          "Image": "iVBORw0KGgoAAAANSUhEUgAAAGAAAABACAYAAADlNHIOAAABRUlEQVR42u2awQnCQBBFZxdr0DYEuxAvYgl24UW82EVIBaIHsQvBNrSJeJB4EEnWdcXZnffOovG/zLDJjEihDNerJofr9FIwOUgoWkAOEpyVwG6braMCqAS7AloJ2kSYEqCxGkwK0CTBrAAtEkwL0HAy8oSPALPhi4gMCJ4KMBu+iMJXEb844WgNP0jAaDJtchTQzMaPP3i8/P1arueTi2pBuYb/vLsUhN+Xoys1fI28qwT3afi7fUWSPSzmy2AJwcdQgg+nzapLBK8icnoO6Lv7q/ogVX0I+kFLnw3pGlQAT8IIAAQgABCAAEAAAgABCAAEIAAQYIOgiRjDGEk2HXudiPlvR2zwXW60IMlkNbG1STtK2zEGv/xy4BSEAIgQ0LXLCJJ0M87HLJRCugVdH7vVC2m2owEAAAAAAAAAAAAAAADK5g6Manu9NTlgHwAAAABJRU5ErkJggg=="
+        }
+      ],
+      "Areas": [
+        {
+          "Id": "zone1",
+          "Name": "Orders and packing",
+          "First": {
+            "X": 0,
+            "Y": 0
+          },
+          "Second": {
+            "X": 100,
+            "Y": 50
+          }
+        },
+        {
+          "Id": "zone2",
+          "Name": "Record time against the 25 s target",
+          "First": {
+            "X": 0,
+            "Y": 50
+          },
+          "Second": {
+            "X": 100,
+            "Y": 100
+          }
+        }
+      ],
+      "Paths": [
+        {
+          "Id": "flow1",
+          "Label": "Instant transfer",
+          "Points": [
+            {
+              "X": 20,
+              "Y": 20
+            },
+            {
+              "X": 33,
+              "Y": 20
+            },
+            {
+              "X": 31.6,
+              "Y": 17
+            },
+            {
+              "X": 33,
+              "Y": 20
+            },
+            {
+              "X": 31.6,
+              "Y": 23
+            }
+          ]
+        },
+        {
+          "Id": "flow2",
+          "Label": "Instant transfer",
+          "Points": [
+            {
+              "X": 65,
+              "Y": 20
+            },
+            {
+              "X": 95,
+              "Y": 20
+            },
+            {
+              "X": 95,
+              "Y": 60
+            },
+            {
+              "X": 93.5,
+              "Y": 56
+            },
+            {
+              "X": 95,
+              "Y": 60
+            },
+            {
+              "X": 96.5,
+              "Y": 56
+            }
+          ]
+        },
+        {
+          "Id": "flow3",
+          "Label": "Instant transfer",
+          "Points": [
+            {
+              "X": 78,
+              "Y": 75
+            },
+            {
+              "X": 21,
+              "Y": 75
+            },
+            {
+              "X": 22.4,
+              "Y": 72
+            },
+            {
+              "X": 21,
+              "Y": 75
+            },
+            {
+              "X": 22.4,
+              "Y": 78
+            }
+          ]
+        }
+      ]
+    },
+    "modelNotes": [
+      {
+        "id": "variables-formulas-goal",
+        "x": 44,
+        "y": 30,
+        "width": 650,
+        "text": "Packing target: finish each order within 25 s.\nFour orders arrive per repeat, alternating between two and four items. Run the baseline at 4 s per item, then change SecondsPerItem to 6 in Variables and Formulas. Compare Elapsed (s) and Meets target in order-timing.csv. Variables and Formulas are shared model definitions and have no flow connections."
+      }
+    ]
+  }
+}

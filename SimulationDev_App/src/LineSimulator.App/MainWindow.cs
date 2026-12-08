@@ -1,7 +1,11 @@
+using System.ComponentModel;
+using System.Diagnostics;
 using System.IO;
+using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using LineSimulator.Model;
 using Microsoft.Win32;
 
@@ -12,7 +16,8 @@ namespace LineSimulator.App;
 /// The frame: title, menu and file commands. The content is a view of the workspace; a second view can be put beside it later.
 public sealed class MainWindow : Window
 {
-    public const string ProductName = "Line simulator (working title)";
+    public static readonly string Release = typeof(MainWindow).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion;
+    public static readonly string ProductName = $"Line simulator (working title) {Release}";
     private const string Filter = "Line simulator models (*.model)|*.model";
     private readonly Workspace workspace;
     private readonly MenuItem undo, redo, remove, run, settings;
@@ -23,7 +28,18 @@ public sealed class MainWindow : Window
     public MainWindow(Workspace workspace)
     {
         this.workspace = workspace;
-        Simulation = new(workspace);
+        var header = new DockPanel { Background = Ui.White };
+        var brand = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        brand.Children.Add(new Image
+        {
+            Source = CreateBrandMark(),
+            Width = 28, Height = 28, Margin = new Thickness(12, 4, 8, 4)
+        });
+        brand.Children.Add(new TextBlock { Text = "Line Simulator", FontFamily = new FontFamily("Bahnschrift"),
+            FontSize = 19, VerticalAlignment = VerticalAlignment.Center });
+        DockPanel.SetDock(brand, Dock.Left);
+        header.Children.Add(brand);
+        Simulation = new(workspace, header);
         var animation = new AnimationHost(this,Simulation,workspace);
         Simulation.AnimationRequested += () => animation.Show(AnimationMode.Split,Dock.Right);
         Simulation.WatchRequested += animation.Watch;
@@ -34,7 +50,7 @@ public sealed class MainWindow : Window
 
         fileItems = [Item("_New", "Ctrl+N", New), Item("_Open...", "Ctrl+O", Open),
             Item($"Open example: _{StudentExample.FittedTitle}", "", OpenStudentExample),
-            Item($"Open replay: {StudentExample.CurrentTitle}", "", OpenReplayExample)];
+            Item($"Open replay: {StudentExample.CurrentTitle}", "", OpenReplayExample), SamplesMenu()];
         MenuItem[] save = [Item("_Save", "Ctrl+S", () => Save()), Item("Save _as...", "", () => SaveAs())];
         undo = Item("_Undo", "Ctrl+Z", workspace.Editor.Undo);
         redo = Item("_Redo", "Ctrl+Y", workspace.Editor.Redo);
@@ -56,6 +72,8 @@ public sealed class MainWindow : Window
         var frame = new DockPanel();
         DockPanel.SetDock(menu, Dock.Top);
         frame.Children.Add(menu);
+        DockPanel.SetDock(header, Dock.Top);
+        frame.Children.Add(header);
         frame.Children.Add(animation);
         Content = frame;
 
@@ -64,6 +82,23 @@ public sealed class MainWindow : Window
         workspace.Changed += Refresh;
         Simulation.SelectionChanged += Refresh;
         Refresh();
+    }
+
+    private static DrawingImage CreateBrandMark()
+    {
+        // The 64 × 64 geometry and fills of the approved line-simulator-mark.svg.
+        var background = new SolidColorBrush(Color.FromRgb(0x26, 0x34, 0x3c));
+        var route = new SolidColorBrush(Color.FromRgb(0xf7, 0xf9, 0xf9));
+        var end = new SolidColorBrush(Color.FromRgb(0xa5, 0xda, 0xf2));
+        var drawing = new DrawingGroup();
+        drawing.Children.Add(new GeometryDrawing(background, null, new RectangleGeometry(new Rect(0, 0, 64, 64), 14, 14)));
+        drawing.Children.Add(new GeometryDrawing(route, null, Geometry.Parse("M16 16h18v13h16v18h-5V34H29V21H16Z")));
+        drawing.Children.Add(new GeometryDrawing(route, null, new RectangleGeometry(new Rect(9, 9, 15, 15), 2, 2)));
+        drawing.Children.Add(new GeometryDrawing(route, null, new RectangleGeometry(new Rect(25, 25, 14, 14), 2, 2)));
+        drawing.Children.Add(new GeometryDrawing(end, null, new RectangleGeometry(new Rect(40, 40, 15, 15), 2, 2)));
+        var mark = new DrawingImage(drawing);
+        mark.Freeze();
+        return mark;
     }
 
     private static MenuItem Item(string text, string keys, Action action)
@@ -130,6 +165,35 @@ public sealed class MainWindow : Window
 
     public void OpenReplayExample() => OpenExample(StudentExample.CurrentPath, StudentExample.CurrentTitle);
 
+    private MenuItem SamplesMenu()
+    {
+        MenuItem Sample(string title, string file) =>
+            Item(title, "", () => OpenExample(Path.Combine(AppContext.BaseDirectory, "Samples", file), title));
+        return Menu("_Samples", [
+            Item("Five-station production line", "", OpenSample),
+            Sample("Batch and Separate", "batch-separate.model"),
+            Sample("Entity path and blocking", "entity-path.model"),
+            Sample("Arrival recording and analysis", "arrival-analysis.model"),
+            Sample("Data Collection", "data-collection.model"),
+            Sample("Distribution fitting", "distribution-fit.model"),
+            Sample("Fitted Create Arrivals", "Fitted Create Arrivals/fitted-create-arrivals.model"),
+            Sample("Indexed formula sets", "indexed-formula-sets.model"),
+            Sample("Variables and Formulas", "variables-formulas.model"),
+            Item(StudentExample.CurrentTitle, "", OpenReplayExample),
+            Item(StudentExample.FittedTitle, "", OpenStudentExample),
+            Sample(StudentExample.EveningReliefTitle, "ed-shifts-year-5-evening-relief.model"),
+            Item("Open sample guides folder", "", OpenSampleGuides)
+        ]);
+    }
+
+    private void OpenSampleGuides()
+    {
+        string path = Path.Combine(AppContext.BaseDirectory, "Samples", "Guides");
+        if (!Directory.Exists(path)) { Tell("The sample guides are missing from this installation."); return; }
+        try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); }
+        catch (Win32Exception e) { Tell($"The sample guides folder could not be opened.\n\n{e.Message}"); }
+    }
+
     private void OpenExample(string path, string title)
     {
         if (!MayClose()) return;
@@ -140,7 +204,7 @@ public sealed class MainWindow : Window
         }
         catch (Exception e) when (e is ModelFileException or IOException or UnauthorizedAccessException)
         {
-            Tell($"The Year 5 ED example could not be opened.\n\n{e.Message}");
+            Tell($"{title} could not be opened.\n\n{e.Message}");
         }
     }
     private void Open()

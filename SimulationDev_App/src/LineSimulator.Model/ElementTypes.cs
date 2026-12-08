@@ -8,6 +8,8 @@ public sealed record Field(string Key, string Label, FieldKind Kind, string Suff
 {
     public Value? MissingValue { get; init; }
     public string DefaultUnit { get; init; } = "";
+    /// The units the user can choose, each with its size in the base unit. Null for a value without its own unit.
+    public IReadOnlyDictionary<string, double>? Units { get; init; }
     public Option[] Options { get; init; } = [];
     /// For Reference: the element type to choose from.
     public string ReferenceTo { get; init; } = "";
@@ -46,7 +48,8 @@ public static class ElementTypes
         Location = "location", Route = "route", PickStation = "pickStation", Sequence = "sequence", Enter = "enter", Leave = "leave",
         Transporter = "transporter", Request = "request", Transport = "transport", Free = "free",
         Conveyor = "conveyor", Access = "access", Convey = "convey", Exit = "exit", StartConveyor = "startConveyor", StopConveyor = "stopConveyor",
-        Store = "store", Unstore = "unstore", AdjustVariable = "adjustVariable", StateSet = "stateSet", Set = "set";
+        Store = "store", Unstore = "unstore", AdjustVariable = "adjustVariable", StateSet = "stateSet", Set = "set", Variables = "variables", Formulas = "formulas";
+    public const string BatchMaximumWait = "batchMaxWait";
     public const string Same = "same", Random = "random", Always = "always", Output = "output", Scrap = "scrap", Neither = "neither";
 
     public static readonly IReadOnlyDictionary<string, double> SecondsPerUnit =
@@ -66,7 +69,7 @@ public static class ElementTypes
         };
     }
     internal static Field Time(string key, string label, string unit, string suffix = "", Func<Element, bool>? shown = null) =>
-        new(key, label, FieldKind.Time, suffix) { DefaultUnit = unit, Shown = shown ?? (_ => true) };
+        new(key, label, FieldKind.Time, suffix) { DefaultUnit = unit, Units = SecondsPerUnit, Shown = shown ?? (_ => true) };
     private static Field ResourceChoice(string label) => new("resource", label, FieldKind.Reference) { ReferenceTo = Resource, Arena = "Resource Name" };
     private static Field ResourceUnits(Func<Element,bool>? shown = null) => new("units", "Units requested", FieldKind.Whole)
         { MissingValue = new Value(1), Shown = shown ?? (_ => true), Arena = "Quantity" };
@@ -237,6 +240,7 @@ public static class ElementTypes
                 new("batchType", "Batch type", FieldKind.Choice) { Options = [new("temporary", "Temporary", "A Separate can take the parts out again."),
                     new("permanent", "Permanent", "The parts become one for good.")], Arena = "Type: Temporary or Permanent" },
                 new("batchSize", "Parts per batch", FieldKind.Whole, "parts") { Arena = "Batch Size" },
+                Time(BatchMaximumWait, "Maximum wait", "s") with { MissingValue = new Value(null, "", "s"), OmitWhenDefault = true },
                 new("batchRule", "Which parts go together", FieldKind.Choice) { Options = [new("any", "Any, in the order they arrive"),
                     new("attribute", "Only parts with the same value of")], Arena = "Rule: Any Entity or By Attribute" },
                 new("batchBy", "Value that must match (such as Entity.Type)", FieldKind.Script) { MissingValue = Value.Blank, Shown = e => e.Choice("batchRule") == "attribute",
@@ -267,6 +271,20 @@ public static class ElementTypes
         .. EnterLeaveBlocks.Types,
         .. TransporterBlocks.Types,
         .. ConveyorBlocks.Types,
+        new(Variables, "Variables", "Definitions", "Shared starting values. Assign can change them during a repeat.",
+            "M3 5h18M3 12h18M3 19h18M7 2v6M16 9v6M10 16v6")
+        {
+            Arena = "Use the Variable data module for model-wide values.",
+            IsShared = true,
+            Fields = [new(DefinitionBlocks.Field, "Definitions", FieldKind.Script) { MissingValue = Value.Blank, Shown = _ => false }]
+        },
+        new(Formulas, "Formulas", "Definitions", "Named expressions, evaluated when a block reads their names.",
+            "M8 21L13 3h5M6 9h10M16 15l5 5M21 15l-5 5")
+        {
+            Arena = "Use the Expression data module for named formulas.",
+            IsShared = true,
+            Fields = [new(DefinitionBlocks.Field, "Definitions", FieldKind.Script) { MissingValue = Value.Blank, Shown = _ => false }]
+        },
         new(Dispose, "Dispose", "Flow", "Where parts leave the model.", "M17 4v12M3 10h10M9 6l4 4-4 4")
         {
             Fields = [new("countAs", "Count these parts as", FieldKind.Choice) { Options = [new(Output, "Output"), new(Scrap, "Scrap"), new(Neither, "Neither")] }]
@@ -305,12 +323,11 @@ public static class ElementTypes
             Arena = "A Process that seizes, works and releases a resource with a capacity of 1. In Arena, a part moves on even when the next queue is full; "
                 + "to stop the machine, as a Station does, seize space downstream before releasing it. Arena's Station module is different: a place that parts are routed to."
         },
-        new(Travel, "Travel", "Production", "Parts travel independently for the specified time. A part waits at the end until the next element has room.",
+        new(Travel, "Route (time or distance)", "Production", "Moves parts to the next station, each on its own. Enter how long a trip takes, or how far it is and how fast parts move. A part waits at the end until the next element has room.",
             "M2 14h5l5-8h6M14 3l4 3-4 3")
         {
             Exits = [""],
-            Fields = [Time("travelTime", "Travel time", "s", "per trip") with { Arena = "Route Time of a Route" },
-                Varying("travelTimeVaries", "That time is", "The same for every trip") with { MissingValue = Value.Choice(Same), OmitWhenDefault = true }],
+            Fields = RouteBlock.Fields(),
             Arena = "A Route between stations, from the Advanced Transfer panel, or a Delay. Its time is the Route Time."
         },
         new(Buffer, "Buffer", "Production", "Space for a limited number of waiting parts. When it is full, the element before it has to stop.",

@@ -1,4 +1,4 @@
-﻿namespace LineSimulator.Engine;
+namespace LineSimulator.Engine;
 
 /// Parts travel independently, each for its own trip time. A part waits at the end until the next element has room.
 public sealed class Travel : Element
@@ -21,7 +21,7 @@ public sealed class Travel : Element
         (this.time, this.formulaTime, rng) = (time, formulaTime, sim.Stream(key + "/travel"));
         if (formulaTime != null) return;
         if (!double.IsFinite(time.MeanSeconds) || time.MeanSeconds < 1e-6 || time.MeanSeconds >= long.MaxValue / 1e6)
-            throw new ArgumentOutOfRangeException(nameof(time), "Travel time must be at least one microsecond and within the simulation clock range.");
+            throw new ArgumentOutOfRangeException(nameof(time), "The trip time must be at least one microsecond and within the simulation clock range.");
         if (!time.IsRandom) DurationMicroseconds = Simulation.ToMicroseconds(time.MeanSeconds);
     }
 

@@ -76,6 +76,8 @@ public static class ResultsWorkbook
             new("Resources", ["Resource", "Busy unit-hours", "Staffed unit-hours", "Utilization (%)"],
                 [.. ResourceUtilization.Summarize(result.HourlyResources).Select(r => new object?[] { Name(r.Key), r.BusyUnitHours, r.StaffedUnitHours,
                     ResourceUtilization.Percent(r.BusyUnitHours, r.StaffedUnitHours) })]),
+            new("Routes", ["Route", "Moves by", "Setting", "Time per trip (s)"],
+                [.. RouteBlock.List(doc, System.Globalization.CultureInfo.CurrentCulture).Select(r => new object?[] { r.Name, r.MoveBy, r.Setting, r.Seconds })]),
             new("Recorded statistics", ["Statistic", "Kind", "Average", "Half width", "Minimum", "Maximum", "Observations", "Repeats"],
                 [.. result.Statistics.Select(s => new object?[] { s.Name, KindOf(s), s.Value?.Mean, HalfWidth(s.Value),
                     s.Minimum, s.Maximum, s.IsCounter || s.Kind != StatisticKind.Record ? null : s.Observations, s.Repeats })]),
@@ -118,6 +120,8 @@ public static class ResultsWorkbook
         MeasureKind.SpaceWaitSeconds => "Wait for space on a conveyor (s)",
         MeasureKind.ConveyorParts => "Parts on it, at any moment",
         MeasureKind.ConveyorUse => "Use, share of its cells",
+        MeasureKind.BatchesReleasedBySize => "Batches released by size per repeat",
+        MeasureKind.BatchesReleasedByMaximumWait => "Batches released by maximum wait per repeat",
         _ => kind.ToString()
     };
 

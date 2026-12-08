@@ -13,6 +13,7 @@ data/
 *.xlsx
 *.xlsm
 *.csv
+!samples/fitted-create-arrivals/arrival-gaps.csv
 *.accdb
 
 # Published copy of the application

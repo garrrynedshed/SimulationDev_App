@@ -103,5 +103,261 @@
         "to": []
       }
     ]
+  },
+  "animation": {
+    "workspace2d": {
+      "Version": 1,
+      "Items": [
+        {
+          "Id": "e1",
+          "Label": "Demand",
+          "Symbol": "Part",
+          "Position": {
+            "X": 5,
+            "Y": 19
+          },
+          "ElementId": "e1",
+          "Image": "iVBORw0KGgoAAAANSUhEUgAAAGAAAABACAYAAADlNHIOAAABRUlEQVR42u2awQnCQBBFZxdr0DYEuxAvYgl24UW82EVIBaIHsQvBNrSJeJB4EEnWdcXZnffOovG/zLDJjEihDNerJofr9FIwOUgoWkAOEpyVwG6braMCqAS7AloJ2kSYEqCxGkwK0CTBrAAtEkwL0HAy8oSPALPhi4gMCJ4KMBu+iMJXEb844WgNP0jAaDJtchTQzMaPP3i8/P1arueTi2pBuYb/vLsUhN+Xoys1fI28qwT3afi7fUWSPSzmy2AJwcdQgg+nzapLBK8icnoO6Lv7q/ogVX0I+kFLnw3pGlQAT8IIAAQgABCAAEAAAgABCAAEIAAQYIOgiRjDGEk2HXudiPlvR2zwXW60IMlkNbG1STtK2zEGv/xy4BSEAIgQ0LXLCJJ0M87HLJRCugVdH7vVC2m2owEAAAAAAAAAAAAAAADK5g6Manu9NTlgHwAAAABJRU5ErkJggg=="
+        },
+        {
+          "Id": "e2",
+          "Label": "Admitted arrivals",
+          "Symbol": "Part",
+          "Position": {
+            "X": 50,
+            "Y": 19
+          },
+          "ElementId": "e2",
+          "Image": "iVBORw0KGgoAAAANSUhEUgAAAGAAAABACAYAAADlNHIOAAABM0lEQVR42u3cz23CMBiG8cTKDqyB1C0qLtARcmaanhmhcEFsgcQaTJGekECqCggS//s910ix8z12rPc7uGkAALXSTjXQ7ONzyK045+Nh9PoExY877zbVjxgW8/d/7P6U3E4ItRT/lfeOuRNCg6gQEJkuxqA/u82/z1eb72hjfy17O8AvCHUL2PbrrN6b3RmQa7H8gggAAQSAAAJAAAHjM2ZPiIAHi1+6hC61om/79U3RrxPxOzuV97qi1e2Av1Z8De2ILqXez73ip7Jqiz0DLkWvpRGX5CFcU/HlAAJAAAGSsCQsB0jCkrAkLAlLwg5hSRgEEAACJGFJWBKWhCVhSVgSloQlYQJAAAEggACUkgOmvo/BDgABBGB6AVPcOthkfntiKOHqx5znH0q5f9O8AeBpfgEt+oY6o+6zYwAAAABJRU5ErkJggg=="
+        },
+        {
+          "Id": "e3",
+          "Label": "Inspect part",
+          "Symbol": "Station",
+          "Position": {
+            "X": 95,
+            "Y": 19
+          },
+          "ElementId": "e3",
+          "Image": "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"
+        },
+        {
+          "Id": "e4",
+          "Label": "Completed inspections",
+          "Symbol": "Part",
+          "Position": {
+            "X": 95,
+            "Y": 74
+          },
+          "ElementId": "e4",
+          "Image": "iVBORw0KGgoAAAANSUhEUgAAAGAAAABACAYAAADlNHIOAAABM0lEQVR42u3cz23CMBiG8cTKDqyB1C0qLtARcmaanhmhcEFsgcQaTJGekECqCggS//s910ix8z12rPc7uGkAALXSTjXQ7ONzyK045+Nh9PoExY877zbVjxgW8/d/7P6U3E4ItRT/lfeOuRNCg6gQEJkuxqA/u82/z1eb72hjfy17O8AvCHUL2PbrrN6b3RmQa7H8gggAAQSAAAJAAAHjM2ZPiIAHi1+6hC61om/79U3RrxPxOzuV97qi1e2Av1Z8De2ILqXez73ip7Jqiz0DLkWvpRGX5CFcU/HlAAJAAAGSsCQsB0jCkrAkLAlLwg5hSRgEEAACJGFJWBKWhCVhSVgSloQlYQJAAAEggACUkgOmvo/BDgABBGB6AVPcOthkfntiKOHqx5znH0q5f9O8AeBpfgEt+oY6o+6zYwAAAABJRU5ErkJggg=="
+        },
+        {
+          "Id": "e5",
+          "Label": "Finished",
+          "Symbol": "Part",
+          "Position": {
+            "X": 50,
+            "Y": 74
+          },
+          "ElementId": "e5",
+          "Image": "iVBORw0KGgoAAAANSUhEUgAAAGAAAABACAYAAADlNHIOAAABRUlEQVR42u2awQnCQBBFZxdr0DYEuxAvYgl24UW82EVIBaIHsQvBNrSJeJB4EEnWdcXZnffOovG/zLDJjEihDNerJofr9FIwOUgoWkAOEpyVwG6braMCqAS7AloJ2kSYEqCxGkwK0CTBrAAtEkwL0HAy8oSPALPhi4gMCJ4KMBu+iMJXEb844WgNP0jAaDJtchTQzMaPP3i8/P1arueTi2pBuYb/vLsUhN+Xoys1fI28qwT3afi7fUWSPSzmy2AJwcdQgg+nzapLBK8icnoO6Lv7q/ogVX0I+kFLnw3pGlQAT8IIAAQgABCAAEAAAgABCAAEIAAQYIOgiRjDGEk2HXudiPlvR2zwXW60IMlkNbG1STtK2zEGv/xy4BSEAIgQ0LXLCJJ0M87HLJRCugVdH7vVC2m2owEAAAAAAAAAAAAAAADK5g6Manu9NTlgHwAAAABJRU5ErkJggg=="
+        },
+        {
+          "Id": "e6",
+          "Label": "Inspector",
+          "Symbol": "Operator",
+          "Position": {
+            "X": 5,
+            "Y": 74
+          },
+          "ElementId": "e6",
+          "Image": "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"
+        }
+      ],
+      "Areas": [
+        {
+          "Id": "zone1",
+          "Name": "Arrival timestamps and inspection",
+          "First": {
+            "X": 0,
+            "Y": 0
+          },
+          "Second": {
+            "X": 100,
+            "Y": 50
+          }
+        },
+        {
+          "Id": "zone2",
+          "Name": "Completed service observations",
+          "First": {
+            "X": 0,
+            "Y": 50
+          },
+          "Second": {
+            "X": 100,
+            "Y": 100
+          }
+        }
+      ],
+      "Paths": [
+        {
+          "Id": "flow1",
+          "Label": "Instant transfer",
+          "Points": [
+            {
+              "X": 20,
+              "Y": 20
+            },
+            {
+              "X": 33,
+              "Y": 20
+            },
+            {
+              "X": 31.6,
+              "Y": 17
+            },
+            {
+              "X": 33,
+              "Y": 20
+            },
+            {
+              "X": 31.6,
+              "Y": 23
+            }
+          ]
+        },
+        {
+          "Id": "flow2",
+          "Label": "Instant transfer",
+          "Points": [
+            {
+              "X": 66,
+              "Y": 20
+            },
+            {
+              "X": 79,
+              "Y": 20
+            },
+            {
+              "X": 77.6,
+              "Y": 17
+            },
+            {
+              "X": 79,
+              "Y": 20
+            },
+            {
+              "X": 77.6,
+              "Y": 23
+            }
+          ]
+        },
+        {
+          "Id": "flow3",
+          "Label": "Instant transfer",
+          "Points": [
+            {
+              "X": 95,
+              "Y": 37
+            },
+            {
+              "X": 95,
+              "Y": 60
+            },
+            {
+              "X": 93.5,
+              "Y": 56
+            },
+            {
+              "X": 95,
+              "Y": 60
+            },
+            {
+              "X": 96.5,
+              "Y": 56
+            }
+          ]
+        },
+        {
+          "Id": "flow4",
+          "Label": "Instant transfer",
+          "Points": [
+            {
+              "X": 78,
+              "Y": 75
+            },
+            {
+              "X": 64,
+              "Y": 75
+            },
+            {
+              "X": 65.4,
+              "Y": 72
+            },
+            {
+              "X": 64,
+              "Y": 75
+            },
+            {
+              "X": 65.4,
+              "Y": 78
+            }
+          ]
+        }
+      ]
+    },
+    "modelNotes": [
+      {
+        "id": "sample-goal",
+        "x": 40,
+        "y": -112,
+        "width": 650,
+        "text": "Example problem\nWhich service-time distribution fits inspection data? Run 8 h, three repeats, seed 1. Fit Inspection service (s) from fit-service.csv. The generating distribution is triangular with 15 s minimum, 35 s mode and 70 s maximum."
+      },
+      {
+        "id": "sample-e1",
+        "x": 40,
+        "y": 433,
+        "width": 315,
+        "text": "Demand\nStarts inspection arrivals; the exponential input represents gaps rather than service.\nParts arrive: At random times\nFirst arrival: After the first interval\nOne part every: 60 s"
+      },
+      {
+        "id": "sample-e2",
+        "x": 375,
+        "y": 433,
+        "width": 315,
+        "text": "Admitted arrivals\nUse the recorded admission timestamps to calculate within-repeat gaps.\nOutput file (.csv): fit-arrivals.csv\nColumns: LineEntry | Admission time | s\nRepeats to record: all\nCSV style: standard"
+      },
+      {
+        "id": "sample-e3",
+        "x": 710,
+        "y": 433,
+        "width": 315,
+        "text": "Inspect part\nApplies work or a delay and manages resources per the action.\nResource mode: single\nResource: Inspector\nWork takes: TRIANGULAR(15,35,70) s\nWork time varies: formula"
+      },
+      {
+        "id": "sample-e4",
+        "x": 40,
+        "y": 686,
+        "width": 315,
+        "text": "Completed inspections\nUse the recorded service, queue or elapsed time for the question being studied.\nOutput file (.csv): fit-service.csv\nColumns: WorkingTime | Inspection service | s\nWaitingTime | Queue wait | s\nElapsedInLine | Time in line | s\nRepeats to record: all\nCSV style: standard"
+      },
+      {
+        "id": "sample-e5",
+        "x": 375,
+        "y": 686,
+        "width": 315,
+        "text": "Finished\nCounts good output completed within the run.\nCount as: output"
+      },
+      {
+        "id": "sample-e6",
+        "x": 710,
+        "y": 686,
+        "width": 315,
+        "text": "Inspector\nProvides shared capacity or scheduled staffing to requesting blocks.\nCapacity: 1"
+      }
+    ]
   }
 }

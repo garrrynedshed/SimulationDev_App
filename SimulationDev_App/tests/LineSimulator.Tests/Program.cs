@@ -27,6 +27,7 @@ internal static class Program
                 FormulaTimeTests.Run();
                 ArenaNamesTests.Run();
                 BasicProcessTests.Run();
+                MaximumWaitTests.Run();
                 RunSetupTests.Run();
                 ReportTests.Run();
                 AdvancedProcessTests.Run();

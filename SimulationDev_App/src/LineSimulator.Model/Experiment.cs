@@ -99,7 +99,8 @@ public static class Experiment
                 T.Batch => new Batch(sim, key, new((int)e.Number("batchSize"), e.Choice("batchType") == "permanent",
                     e.Choice("saveCriterion") switch { "last" => BatchSave.Last, "sum" => BatchSave.Sum, "product" => BatchSave.Product, _ => BatchSave.First },
                     e.Choice("batchRule") == "attribute" ? formulas.Reader(e.Choice("batchBy").Trim()) : null,
-                    e.Choice("batchEntityType").Trim() is { Length: > 0 } entityType ? entityType : null)),
+                    e.Choice("batchEntityType").Trim() is { Length: > 0 } entityType ? entityType : null,
+                    e[T.BatchMaximumWait].IsBlank ? null : Simulation.ToMicroseconds(e.Seconds(T.BatchMaximumWait)))),
                 T.Separate when e.Choice("separateType") == "split" => new Separate(sim, key, e.Choice("memberValues") == "take"),
                 T.Separate => new Separate(sim, key, formulas.Copies(e, key)),
                 T.Create when e.Choice("arrivals") == "distribution" => new Create(sim,key,null,e.Choice("firstArrival") == "zero",
@@ -141,6 +142,7 @@ public static class Experiment
                 T.Unstore => VariableBlocks.BuildUnstore(sim, e, key),
                 T.AdjustVariable => VariableBlocks.BuildAdjust(sim, e, key, formulas),
                 T.Dispose => new Dispose(sim, key),
+                T.Travel when RouteBlock.UsesDistance(e) => new Travel(sim, key, RouteBlock.Seconds(e)!.Value),
                 T.Travel => new Travel(sim, key, Time("travelTime", "travelTimeVaries"), FormulaTime("travelTime")),
                 T.Location => new Location(sim, key, e.To[0] == null ? 0 : 1),
                 // A place for transporter units only, or on a conveyor's path only, where no part arrives.
@@ -536,6 +538,11 @@ public static class Experiment
                         break;
                     case Batch batch:
                         Measures.Add((MeasureKind.PartsInBuffer, batch.Key, batch.Content.Mean));
+                        if (batch.HasMaximumWait)
+                        {
+                            Measures.Add((MeasureKind.BatchesReleasedBySize, batch.Key, batch.ReleasedBySize));
+                            Measures.Add((MeasureKind.BatchesReleasedByMaximumWait, batch.Key, batch.ReleasedByMaximumWait));
+                        }
                         break;
                     case Create c:
                         if (structure.ByKey(c.Key)!.Choice("arrivals") != T.Always) Measures.Add((MeasureKind.PartsWaitingToEnter, c.Key, c.Content.Mean));

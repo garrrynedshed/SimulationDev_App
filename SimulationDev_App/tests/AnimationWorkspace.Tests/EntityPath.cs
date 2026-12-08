@@ -75,7 +75,7 @@ internal static partial class Program
         string imagePath = Path.Combine(temp,"tote.png");
         string encoded = AnimationLayout.Read(ModelFile.Open(sample).Animation).SourceImages.Single().Value;
         File.WriteAllBytes(imagePath,Convert.FromBase64String(encoded));
-        var expander = Controls<Expander>(workspace).Single(c => Equals(c.Header,"Entity pictures and Travel paths"));
+        var expander = Controls<Expander>(workspace).Single(c => Equals(c.Header,"Entity pictures and Route paths"));
         expander.IsExpanded = true; Pump();
         var sources = Named<ComboBox>(workspace,"Entity picture source");
         sources.SelectedIndex = 0;
@@ -87,7 +87,7 @@ internal static partial class Program
         Click(workspace,"Add point");
         Named<TextBox>(workspace,"Horizontal position percent").Text = "90";
         Click(workspace,"Add point"); Click(workspace,"Finish path");
-        Named<ComboBox>(workspace,"Timed Travel block").SelectedIndex = 1;
+        Named<ComboBox>(workspace,"Timed Route block").SelectedIndex = 1;
         Click(workspace,"Bind path");
         string file = Path.Combine(temp,"authored.model");
         ws.Save(file); File.Delete(imagePath);

@@ -50,8 +50,18 @@ try
         plain.Remove(block.Id);
     }
     var without = Experiment.Run(plain.Doc);
-    Require(JsonSerializer.Serialize(without with { Signature = result.Signature }) == JsonSerializer.Serialize(result),"Recording changed results");
+    Require(JsonSerializer.Serialize(without with { Signature = result.Signature, AnimationTrace = null }) == JsonSerializer.Serialize(result with { AnimationTrace = null }),"Recording changed results");
     Console.WriteLine("File Open sample: 10 S1 rows and 8 finished rows, all expected values; identical simulation results.");
+
+    string customFolder = Directory.CreateDirectory(PathIn("custom recording folder")).FullName;
+    string customFile = Path.Combine(customFolder, "chosen recording.csv");
+    Set(last.Id, "csvFile", customFile);
+    workspace.Save(sample);
+    workspace.Open(sample);
+    var custom = await Run();
+    Require(custom.CsvErrors.Count == 0 && File.ReadLines(customFile).Skip(1).SequenceEqual(ExpectedRows(1, 0)), "Selected absolute output path");
+    Set(last.Id, "csvFile", last.Choice("csvFile"));
+    Console.WriteLine("Selected absolute destination survives save/reopen and receives all 8 finished rows.");
 
     Set(last.Id,"csvRepeats","all");
     editor.SetValue(Editor.SettingsId,"warmup",new(180.0/3600));

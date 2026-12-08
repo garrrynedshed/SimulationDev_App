@@ -5,9 +5,11 @@
     <UseWPF>true</UseWPF>
     <AssemblyName>LineSimulator</AssemblyName>
     <RootNamespace>LineSimulator.App</RootNamespace>
+    <ApplicationIcon>LineSimulator.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
   <ItemGroup>
+    <None Update="LineSimulator.ico" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="../../project/case-study/iise-2026/annual-shifts/fitted-ambulance/ed-shifts-year-5-fitted-ambulance.model" Link="Samples/ed-shifts-year-5-fitted-ambulance.model" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="../../project/case-study/iise-2026/annual-shifts/ed-shifts-year-5.model" Link="Samples/ed-shifts-year-5.model" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="../../project/case-study/iise-2026/evening-shift-comparison/ed-shifts-year-5-evening-relief.model" Link="Samples/ed-shifts-year-5-evening-relief.model" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
@@ -16,6 +18,14 @@
     <Content Include="../../samples/distribution-fit.model" Link="Samples/distribution-fit.model" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../../samples/arrival-analysis.model" Link="Samples/arrival-analysis.model" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../../samples/data-collection.model" Link="Samples/data-collection.model" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../samples/indexed-formula-sets.model" Link="Samples/indexed-formula-sets.model" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="../../samples/variables-formulas.model" Link="Samples/variables-formulas.model" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../project/reference-models/batch-separate.model" Link="Samples/batch-separate.model" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../LineSimulator.Model/Samples/five-station-line.model" Link="Samples/five-station-line.model" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../project/guide/sample-scenarios/*.md" Link="Samples/Guides/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../design/visual-identity/model-designed-animation-objects/*.png" Link="Model-Designed Animation Objects/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../samples/fitted-create-arrivals/*" Link="Samples/Fitted Create Arrivals/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="../../project/guide/sample-scenarios/Artwork/**/*" Link="Samples/Guides/Artwork/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <ProjectReference Include="..\LineSimulator.Model\LineSimulator.Model.csproj" />
     <!-- Puts LineSimulator.Worker.exe next to the application. The application starts it as a separate process. -->
     <ProjectReference Include="..\LineSimulator.Worker\LineSimulator.Worker.csproj" />

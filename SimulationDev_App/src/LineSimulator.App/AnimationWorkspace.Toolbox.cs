@@ -31,12 +31,28 @@ internal sealed partial class AnimationWorkspace
     private void InstallToolbox(DockPanel frame)
     {
         frame.Children.Add(toolbox);
+        var divider = new System.Windows.Controls.Primitives.Thumb { Background = Ui.Line, ToolTip = "Resize animation toolbox" };
+        frame.Children.Add(divider);
+        double preferredWidth = 176;
+        double? preferredHeight = null;
+        divider.DragDelta += (_, change) =>
+        {
+            if (ActualWidth < 560)
+                preferredHeight = Math.Clamp(toolbox.ActualHeight - change.VerticalChange, 80, Math.Max(80, ActualHeight / 2));
+            else
+                preferredWidth = Math.Clamp(toolbox.ActualWidth + change.HorizontalChange, 95, ActualWidth / 2);
+            ArrangePalette();
+        };
         void ArrangePalette()
         {
             bool narrow = ActualWidth < 560;
             DockPanel.SetDock(toolbox, narrow ? Dock.Bottom : Dock.Left);
-            toolbox.Width = narrow ? double.NaN : 176;
-            toolbox.Height = narrow ? Math.Clamp(ActualHeight * .25, 115, 180) : double.NaN;
+            DockPanel.SetDock(divider, narrow ? Dock.Bottom : Dock.Left);
+            divider.Width = narrow ? double.NaN : 5;
+            divider.Height = narrow ? 5 : double.NaN;
+            divider.Cursor = narrow ? Cursors.SizeNS : Cursors.SizeWE;
+            toolbox.Width = narrow ? double.NaN : Math.Min(preferredWidth, ActualWidth / 2);
+            toolbox.Height = narrow ? Math.Min(preferredHeight ?? Math.Clamp(ActualHeight * .25, 115, 180), Math.Max(80, ActualHeight / 2)) : double.NaN;
         }
         ArrangePalette();
         SizeChanged += (_,_) => ArrangePalette();
@@ -68,7 +84,7 @@ internal sealed partial class AnimationWorkspace
                 {
                     motionTools.IsExpanded = true;
                     travelChoice.Focus();
-                    status.Text = scene.Paths.Length == 0 ? "Draw and finish a path first." : "Choose a drawn path and a timed Travel block, then Bind path.";
+                    status.Text = scene.Paths.Length == 0 ? "Draw and finish a path first." : "Choose a drawn path and a Route block, then Bind path.";
                 }
                 return;
             }
@@ -200,11 +216,12 @@ internal sealed partial class AnimationWorkspace
             case AnimationToolKind.Linked: Place(); break;
             case AnimationToolKind.Artwork: symbols.SelectedItem = tool.Key; AddArtwork(); break;
             case AnimationToolKind.Image: ImportImage(false); break;
+            case AnimationToolKind.LibraryImage: ImportImageFile(tool.Key, false); return true;
             case AnimationToolKind.Path:
                 drawing = true;
                 points.Clear();
                 AddPoint(position);
-                status.Text = "Place another vertex or use arrows and Enter. Finish with Ctrl+Enter, then choose Bind to Travel.";
+                status.Text = "Place another vertex or use arrows and Enter. Finish with Ctrl+Enter, then choose Bind to Route.";
                 return true;
             default: return false;
         }
