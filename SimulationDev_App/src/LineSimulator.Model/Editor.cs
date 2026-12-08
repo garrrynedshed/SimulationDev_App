@@ -161,13 +161,15 @@ public sealed partial class Editor
     }
 
     /// Keeps the connections when a value changes the number of exits, as for an N-way Decide: the first exits keep
-    /// their places and the last one (No or Else) stays last.
+    /// their places and the last one (No or Else) stays last. A Match's queues keep theirs.
     private static Element Reconnect(Element before, Element after)
     {
         int n = before.To.Length, m = after.ExitLabels.Length;
         if (n == m) return after;
         var to = new string?[m];
-        if (n >= 2 && m >= 2)
+        // A Match's exits are its queues, in order: each keeps its connection.
+        if (after.Type == ElementTypes.Match) for (int i = 0; i < Math.Min(n, m); i++) to[i] = before.To[i];
+        else if (n >= 2 && m >= 2)
         {
             for (int i = 0; i < Math.Min(n, m) - 1; i++) to[i] = before.To[i];
             to[m - 1] = before.To[n - 1];

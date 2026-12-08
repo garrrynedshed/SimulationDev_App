@@ -81,13 +81,28 @@ public sealed class Part
     public long CreatedAt { get; internal init; }
     /// The parts a temporary batch holds, for a Separate to take out again.
     internal List<Part>? Members { get; set; }
+    /// Arena's Entity.Sequence: the name of the Sequence the part follows when it is routed by sequence.
+    public string Sequence { get; set; } = "";
+    /// Arena's Entity.Jobstep: the step of its sequence the part was last routed to, 0 before the first.
+    public double Jobstep { get; set; }
+    /// Arena's Entity.Station: the location the part reached last or, while a route takes it somewhere, the location it is on its way to.
+    public Location? Station { get; internal set; }
+    /// The location the part is on its way to, while a route takes it there.
+    internal Location? HeadingTo { get; set; }
+    /// The transporter units the part holds, from its Request until its Free. They stay with this part, not its copies.
+    internal List<Transporter.Unit>? Carriers { get; set; }
+    internal Transporter.Unit? Carrier(Transporter transporter) => Carriers?.Find(unit => unit.Owner == transporter);
+    /// The part's place on a conveyor, from its Access until its Exit. It stays with this part, not its copies.
+    internal Conveyor.Ride? Ride { get; set; }
+    /// Arena's storages the part is in, in the order it entered them. Null when it is in none.
+    internal List<string>? Storages { get; set; }
 
     /// A new part with the same entity values, attributes and times. Reservations stay with this part.
     internal Part Clone(long id) => new()
     {
         Id = id, SerialNumber = SerialNumber, CreateKey = CreateKey, CreatedAt = CreatedAt, EntityType = EntityType,
         LineEntry = LineEntry, Waiting = Waiting, Working = Working, BlockedTime = BlockedTime, NonValueAdded = NonValueAdded, Transfer = Transfer,
-        attributes = attributes == null ? null : new(attributes)
+        attributes = attributes == null ? null : new(attributes), Sequence = Sequence, Jobstep = Jobstep, Station = Station
     };
 
     /// Arena's Sum and Product save criteria: each numeric attribute becomes the sum or product over the parts that
@@ -106,6 +121,7 @@ public sealed class Part
     {
         attributes = batch.attributes == null ? null : new(batch.attributes);
         EntityType = batch.EntityType;
+        (Sequence, Jobstep, Station) = (batch.Sequence, batch.Jobstep, batch.Station);
     }
 
     /// Parts held in this batch and, in turn, in the batches it holds.
@@ -187,6 +203,36 @@ public sealed class UserStatistics(Simulation sim)
     }
     public double CounterValue(string name) { ClearAfterWarmup(); return counters.GetValueOrDefault(name); }
     public Observations? Tally(string name) { ClearAfterWarmup(); return tallies.GetValueOrDefault(name); }
+
+    // Arena's Statistic module: time-persistent statistics, and outputs worked out at the end of each repeat.
+    private readonly Dictionary<string, Level> levels = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, Frequency> frequencies = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, Func<double>> outputs = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, double> outputValues = new(StringComparer.OrdinalIgnoreCase);
+    public IReadOnlyDictionary<string, Level> Levels => levels;
+    /// Known once the run has ended.
+    public IReadOnlyDictionary<string, double> Outputs => outputValues;
+    public Level DefineLevel(string name, Func<double> value) => levels[name] = new(sim, name, value);
+    public IReadOnlyDictionary<string, Frequency> Frequencies => frequencies;
+    public Frequency DefineFrequency(string name, Func<double> value) => frequencies[name] = new(sim, name, value);
+    public void DefineOutput(string name, Func<double> value) => outputs[name] = value;
+    public Level? LevelOf(string name) => levels.GetValueOrDefault(name);
+    internal void ObserveLevels()
+    {
+        foreach (var level in levels.Values) level.Observe();
+        foreach (var frequency in frequencies.Values) frequency.Observe();
+    }
+    internal void Finish()
+    {
+        foreach (var level in levels.Values) level.Close();
+        foreach (var frequency in frequencies.Values) frequency.Close();
+        foreach (var (name, value) in outputs)
+        {
+            double v = value();
+            outputValues[name] = double.IsFinite(v) ? v : throw new FormatException($"The statistic {name} came out as {Show(v)} at the end of the run.");
+        }
+    }
+    internal static string Show(double notFinite) => double.IsNaN(notFinite) ? "not a number" : notFinite > 0 ? "infinitely large" : "infinitely small";
 
     /// Done on first use after the warm-up, which gives the same values as clearing at the moment it ends.
     private void ClearAfterWarmup()
@@ -300,7 +346,7 @@ public enum RunEnding { FullTime, StopCondition, NothingLeft }
 public sealed class Simulation(int seed, int replication, ISimulationListener? listener = null, CancellationToken stop = default)
 {
     private const int MaxStepsAtOneTime = 1_000_000;
-    private enum EventKind { Element, Staffing, ShiftClock }
+    private enum EventKind { Element, Staffing, ShiftClock, Failure, Action }
     private readonly PriorityQueue<(EventKind Kind, Element? Element, object? Subject), (long Time, long Sequence)> events = new();
     private PriorityQueue<Resource,long>? staffingShifts;
     private ShiftClock? shiftClock;
@@ -309,6 +355,8 @@ public sealed class Simulation(int seed, int replication, ISimulationListener? l
     private readonly Dictionary<string, Node> nodes = [];
     private readonly List<Node> inOrder = [];
     private readonly List<Resource> resources = [];
+    private readonly List<Transporter> transporters = [];
+    private readonly List<Conveyor> conveyors = [];
     internal ResourceScheduler ResourceRequests { get; } = new();
     private long sequence, mark;
     private int stepsAtThisTime;
@@ -321,6 +369,10 @@ public sealed class Simulation(int seed, int replication, ISimulationListener? l
     public bool Measuring => Now > Warmup;
     public IReadOnlyList<Node> Nodes => inOrder;
     public IReadOnlyList<Resource> Resources => resources;
+    public IReadOnlyList<Transporter> Transporters => transporters;
+    public IReadOnlyList<Conveyor> Conveyors => conveyors;
+    /// Arena's storages, which Store and Unstore keep, for NSTO.
+    public Storages Storages { get; } = new();
     public Node this[string key] => nodes[key];
     public long Created { get; internal set; }
     public Dictionary<string,object> Variables { get; } = new(StringComparer.OrdinalIgnoreCase);
@@ -355,6 +407,41 @@ public sealed class Simulation(int seed, int replication, ISimulationListener? l
         events.Enqueue((EventKind.Element, element, subject), (Now + delayMicroseconds, sequence++));
     }
 
+    /// A failure or a repair of the resource, after the delay.
+    internal void ScheduleFailure(long delayMicroseconds, string resourceKey, Action fire)
+    {
+        if (delayMicroseconds < 0) throw new ArgumentException($"{resourceKey} scheduled a failure in the past.");
+        events.Enqueue((EventKind.Failure, null, (resourceKey, fire)), (Now + delayMicroseconds, sequence++));
+    }
+
+    /// A planned action that can be called off before it happens.
+    internal sealed class Ticket { internal bool Canceled; }
+
+    /// An action of something that is not an element, such as a conveyor, after the delay. Called off, it does not
+    /// happen and does not keep the run going.
+    internal Ticket ScheduleAction(long delayMicroseconds, string key, Action act)
+    {
+        if (delayMicroseconds < 0) throw new ArgumentException($"{key} scheduled an event in the past.");
+        var ticket = new Ticket();
+        events.Enqueue((EventKind.Action, null, (key, act, ticket)), (Now + delayMicroseconds, sequence++));
+        return ticket;
+    }
+
+    /// The next event that has not been called off.
+    private bool NextEvent(out (EventKind Kind, Element? Element, object? Subject) next, out (long Time, long Sequence) key)
+    {
+        while (events.TryPeek(out next, out key))
+        {
+            if (next.Kind == EventKind.Action && ((string, Action, Ticket))next.Subject! is (_, _, { Canceled: true }))
+            {
+                events.Dequeue();
+                continue;
+            }
+            return true;
+        }
+        return false;
+    }
+
     public void ConfigureShiftClock(IReadOnlyList<ClockReading> dailyReadings, int startMinute)
     {
         if (shiftClock != null || Now != 0 || EventCount != 0)
@@ -382,6 +469,8 @@ public sealed class Simulation(int seed, int replication, ISimulationListener? l
         Consumed += members;
         batch.Members = null;
     }
+    internal void Add(Transporter transporter) => transporters.Add(transporter);
+    internal void Add(Conveyor conveyor) => conveyors.Add(conveyor);
     internal void Add(Resource resource)
     {
         resources.Add(resource);
@@ -413,11 +502,13 @@ public sealed class Simulation(int seed, int replication, ISimulationListener? l
         foreach (var node in inOrder) node.CheckConnected();
         if (shiftClock != null) PublishClock();
         ScheduleStaffingChange();
+        foreach (var resource in resources) resource.StartFailures();
         foreach (var element in elements) element.Start();
         Settle();
+        statistics?.ObserveLevels();
         long lastFlowTime = Now;
         bool stopped = StopWhen?.Invoke() == true;
-        while (!stopped && events.TryPeek(out var next, out var key) && key.Time <= end)
+        while (!stopped && NextEvent(out var next, out var key) && key.Time <= end)
         {
             events.Dequeue();
             if (next.Kind != EventKind.ShiftClock && key.Time != lastFlowTime)
@@ -435,6 +526,7 @@ public sealed class Simulation(int seed, int replication, ISimulationListener? l
             {
                 stop.ThrowIfCancellationRequested();
                 PublishClock();
+                statistics?.ObserveLevels();
                 continue;
             }
             EventCount++;
@@ -443,8 +535,21 @@ public sealed class Simulation(int seed, int replication, ISimulationListener? l
                 CountStep(activity);
                 activity.Timer(next.Subject);
             }
+            else if (next.Kind == EventKind.Failure)
+            {
+                var (resourceKey, fire) = ((string, Action))next.Subject!;
+                CountStep(resourceKey);
+                fire();
+            }
+            else if (next.Kind == EventKind.Action)
+            {
+                var (actor, act, _) = ((string, Action, Ticket))next.Subject!;
+                CountStep(actor);
+                act();
+            }
             else ApplyStaffingChanges();
             Settle();
+            statistics?.ObserveLevels();
             stopped = StopWhen?.Invoke() == true;
         }
         trace?.Capture(this, lastFlowTime);
@@ -454,7 +559,10 @@ public sealed class Simulation(int seed, int replication, ISimulationListener? l
         if (Ending == RunEnding.FullTime) Now = end;
         foreach (var element in elements) element.Finish();
         foreach (var resource in resources) resource.Finish();
+        foreach (var transporter in transporters) transporter.Finish();
+        foreach (var conveyor in conveyors) conveyor.Finish();
         Entities.Finish();
+        statistics?.Finish();
         foreach (var e in elements.Where(e => e is not Dispose && e.Inside != e.Entered + e.Produced - e.Left - e.Consumed))
             throw new InvalidOperationException($"{e.Key} holds {e.Inside} parts, but {e.Entered} entered, {e.Produced} were made there, {e.Left} left and {e.Consumed} ended there.");
         if (Created != Disposed + Consumed + Stored + Inside)
@@ -493,15 +601,47 @@ public sealed class Simulation(int seed, int replication, ISimulationListener? l
         ScheduleStaffingChange();
     }
 
+    /// Settles the elements woken, then lets Holds that wait for a condition check it, until nothing more moves.
     private void Settle()
     {
-        while (work.TryDequeue(out var element)) { CountStep(element); element.Settle(); }
+        do
+            while (work.TryDequeue(out var element)) { CountStep(element); element.Settle(); }
+        while (watching != null && ScanHolds());
     }
 
-    private void CountStep(Element element)
+    private bool ScanHolds()
+    {
+        bool released = false;
+        foreach (var hold in watching!) released |= hold.Scan();
+        return released;
+    }
+
+    /// Holds that wait for a signal, and for a condition, in the order of the model.
+    private List<Hold>? listening, watching;
+    internal void Listen(Hold hold) => (listening ??= []).Add(hold);
+    internal void Watch(Hold hold) => (watching ??= []).Add(hold);
+    /// The Hold that a Search or Remove named.
+    internal Hold HoldOf(string key, string user) => nodes.GetValueOrDefault(key) as Hold
+        ?? throw new InvalidOperationException($"{user} names {key}, which is not a Hold.");
+
+    /// Arena's Signal: releases parts that wait for this value, Hold by Hold in the order of the model, up to "most" in
+    /// all. Returns how many it released. A signal that no part waits for is lost.
+    public long SendSignal(long code, long most = long.MaxValue)
+    {
+        long released = 0;
+        foreach (var hold in listening ?? [])
+        {
+            if (released >= most) break;
+            released += hold.Signal(code, most - released);
+        }
+        return released;
+    }
+
+    private void CountStep(Element element) => CountStep(element.Key);
+    private void CountStep(string key)
     {
         stop.ThrowIfCancellationRequested();
-        if (++stepsAtThisTime > MaxStepsAtOneTime) throw new EndlessLoopException(Seconds, element.Key);
+        if (++stepsAtThisTime > MaxStepsAtOneTime) throw new EndlessLoopException(Seconds, key);
     }
 
     /// A waiting part can move one day if, following who waits for whom, we reach something still in progress.
@@ -607,10 +747,12 @@ public abstract class Element : Node
     protected bool SomeoneIsWaiting => waiting.Count > 0;
 
     /// The part is ready to leave: choose its way, then move it or leave it waiting here.
-    protected void Offer(Part part, int exit = 0)
+    protected void Offer(Part part, int exit = 0) => OfferAlong(part, Next(exit));
+
+    /// As Offer, along a way that starts at another element's exit, such as a Remove's for a part it takes out of a Hold.
+    protected void OfferAlong(Part part, Node next)
     {
         part.ReadyAt = Sim.Now;
-        Node next = Next(exit);
         part.Passing.Clear();
         while (next is PassThrough p)
         {
@@ -671,6 +813,12 @@ public abstract class Element : Node
     {
         if (into == null && part.Reservations is { Count: > 0 })
             throw new FormatException($"{Key}: part {part.Id} would end here while still holding a resource. Add a Release before it.");
+        if (into == null && part.Carriers is [var unit, ..])
+            throw new FormatException($"{Key}: part {part.Id} would end here while still holding a unit of {unit.Owner.Key}. Add a Free before it.");
+        if (part.Ride is { } ride)
+            throw new FormatException($"{Key}: part {part.Id} would end here while still on {ride.Owner.Key}. Add an Exit before it.");
+        if (part.Storages is [var storage, ..])
+            throw new FormatException($"{Key}: part {part.Id} would end here while still in the storage {storage}. Add an Unstore before it.");
         Consumed++;
         Content.Add(-1);
         Sim.InLine--;

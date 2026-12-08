@@ -61,6 +61,11 @@ internal sealed record TimeFit(string Family, double[] Seconds)
         double[] parameters = text.Split(',').Select(s =>
             double.TryParse(s, NumberStyles.Float, Invariant, out var n) ? n
             : throw new FormatException("Expected a numeric parameter in seconds. Use a decimal point.")).ToArray();
+        // Arena's stream, an extra last argument, needs a formula.
+        int expected = family.Trim().ToUpperInvariant() switch { "EXPONENTIAL" or "EXPO" => 1, "UNIFORM" or "UNIF" => 2, "TRIANGULAR" or "TRIA" => 3, _ => 0 };
+        if (expected > 0 && parameters.Length == expected + 1)
+            throw new FormatException("A specified distribution has no random number stream. To give one, as in EXPO(30, 5), "
+                + "choose \"Formula (seconds)\" for how parts arrive.");
         return Validate(family,parameters,true,factor);
     }
 

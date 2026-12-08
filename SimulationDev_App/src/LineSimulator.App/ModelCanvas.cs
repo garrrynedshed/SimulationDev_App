@@ -401,6 +401,17 @@ public sealed class ModelCanvas : FrameworkElement
             ElementTypes.Station => Show("cycle", e["cycle"].Unit + " per part"),
             ElementTypes.Batch => Show("batchSize", e.Choice("batchType") == "permanent" ? "per batch, permanent" : "per batch"),
             ElementTypes.Separate => e.Choice("separateType") == "split" ? "Split batches" : e["copies"].IsBlank ? "1 copy" : "Copies",
+            _ when AdvancedBlocks.Uses(e) => AdvancedBlocks.Summary(e),
+            _ when TransferBlocks.Uses(e) => TransferBlocks.Summary(e),
+            _ when TransporterBlocks.Uses(e) => TransporterBlocks.Summary(e),
+            _ when ConveyorBlocks.Uses(e) => ConveyorBlocks.Summary(e),
+            _ when EnterLeaveBlocks.Uses(e) => EnterLeaveBlocks.Summary(e),
+            _ when VariableBlocks.Uses(e) => VariableBlocks.Summary(e),
+            ElementTypes.Statistic => StatisticBlock.Summary(e),
+            ElementTypes.Failure => FailureBlock.Summary(e),
+            ElementTypes.StateSet => StateSetBlock.Summary(e),
+            ElementTypes.Set => SetBlock.Summary(e),
+            ElementTypes.ReadWrite => ReadWriteBlock.Summary(e),
             ElementTypes.Record => e.Choice("recordType") switch { "count" => "Count", "interval" => "Time interval", "between" => "Time between", _ => "Expression" },
             _ => Show("holds", "parts")
         };

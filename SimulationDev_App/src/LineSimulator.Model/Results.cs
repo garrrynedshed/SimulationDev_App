@@ -24,14 +24,55 @@ public enum MeasureKind { ScrapPerHour, NotCountedPerHour, PartsInBuffer, WaitSe
     /// Arena's number waiting: parts in the queue of a Process or Seize, at any moment.
     PartsWaiting,
     /// Arena's number busy: units of a resource in use, at any moment.
-    ResourceBusy }
+    ResourceBusy,
+    /// Arena's waiting time in a Hold's queue: seconds from coming in until released.
+    HeldSeconds,
+    /// Arena's waiting time in a Match's queues: seconds from coming in until matched.
+    MatchSeconds,
+    /// Arena's failed state: the share of the time a resource is down for failures.
+    ResourceDown,
+    /// Failures of a resource that started in the measured time, per repeat.
+    ResourceFailures,
+    /// Arena's waiting time in a Request's queue: seconds until a transporter unit is free.
+    UnitWaitSeconds,
+    /// Arena's number busy: units of a transporter that belong to a part, at any moment.
+    TransporterBusy,
+    /// Arena's utilization of a transporter: the share of its units busy.
+    TransporterInUse,
+    /// Arena's waiting time in an Access's queue: seconds until the cells a part needs are free on the conveyor.
+    SpaceWaitSeconds,
+    /// Parts on a conveyor, from their Access until their Exit, at any moment.
+    ConveyorParts,
+    /// The share of a conveyor's cells that parts take, on average.
+    ConveyorUse }
 public sealed record Measure(MeasureKind Kind, string Key, Estimate Value);
 /// What Record elements collected, as Arena reports counters and tallies.
 /// <param name="Value">A counter's count per repeat, or a tally's average observation per repeat. Null if nothing was observed.</param>
 /// <param name="Minimum">The smallest count, or the smallest single observation in any repeat.</param>
 /// <param name="Observations">Tallies: observations over all repeats. Counters: the number of repeats.</param>
 /// <param name="Repeats">Repeats in Value: for a tally, those that observed anything.</param>
-public sealed record RecordedStatistic(string Name, bool IsCounter, Estimate? Value, double? Minimum, double? Maximum, long Observations, int Repeats);
+public sealed record RecordedStatistic(string Name, bool IsCounter, Estimate? Value, double? Minimum, double? Maximum, long Observations, int Repeats)
+{
+    /// A Record element's counter or tally, which IsCounter tells apart, or one of Arena's Statistic module.
+    public StatisticKind Kind { get; init; }
+}
+public enum StatisticKind
+{
+    Record,
+    /// The average of a formula over the measured time. Minimum and Maximum are the extremes it held in any repeat.
+    TimePersistent,
+    /// A formula's value at the end of each repeat. Minimum and Maximum are the extremes over the repeats.
+    Output
+}
+/// Arena's frequency statistic: the share of the measured time a formula spent at each of its values.
+/// <param name="Values">Each value it held for some measured time in any repeat: from the smallest, or for a resource's
+/// state in Arena's order: idle, busy, inactive, failed.</param>
+public sealed record FrequencyStatistic(string Name, IReadOnlyList<FrequencyValue> Values);
+/// <param name="State">For the state of a resource, Arena's name for it: Idle, Busy, Inactive or Failed. Otherwise null.</param>
+/// <param name="Share">The share of each repeat's measured time at this value, from 0 to 1: none in a repeat without it.</param>
+/// <param name="Stays">How many times per repeat the formula came to this value and stayed for some time.</param>
+/// <param name="AverageSeconds">How long it stayed each time, over all repeats.</param>
+public sealed record FrequencyValue(double Value, string? State, Estimate Share, Estimate Stays, double AverageSeconds);
 /// Arena's entity statistics, over the unchanged model's repeats. Counts and times are after the warm-up.
 /// <param name="Type">The entity type, "" for parts without one, or null for all parts.</param>
 /// <param name="In">Parts per repeat that came into the model: made by a Create, or as a batch or a copy.</param>
@@ -58,8 +99,44 @@ public sealed record HourlyWait(string Key, int Hour, long Count, double TotalWa
 public sealed record CompletedVisits(string Key, long Count, double WaitSeconds, double StaySeconds,
     long FirstContactCount, double FirstContactSeconds);
 
+/// A response's value in each repeat of the unchanged model, as Arena's Output Analyzer reads one from a run, for
+/// comparisons between runs. RunResponses.Name gives the name the results show.
+/// <param name="Key">The same in each scenario of a model: "output", "parts/out", a measure's kind and element key, or a
+/// statistic's kind and name.</param>
+public sealed record RunResponse(string Key, double[] Repeats);
+
+/// The names of a run's responses, as the results show them. Results name elements by key, so that renaming an element
+/// does not change them.
+public static class RunResponses
+{
+    public static string Name(Structure structure, string key)
+    {
+        if (key.StartsWith("measure/", StringComparison.Ordinal) && key.Split('/', 3) is [_, var kind, var element]
+            && Enum.TryParse(kind, out MeasureKind measure))
+            return $"{structure.ByKey(element)?.DisplayName ?? element}: {ResultsWorkbook.Describe(measure)}";
+        foreach (var (prefix, what) in Statistics)
+            if (key.StartsWith(prefix, StringComparison.Ordinal)) return key[prefix.Length..] + what;
+        return key switch
+        {
+            "output" => "Output, good parts per hour",
+            "parts/in" => "All parts: in per repeat",
+            "parts/out" => "All parts: out per repeat",
+            "parts/inside" => "All parts: in the model at any moment",
+            "parts/time" => "All parts: time in the model (s)",
+            "parts/waiting" => "All parts: waiting (s)",
+            _ => key
+        };
+    }
+
+    private static readonly (string Prefix, string What)[] Statistics =
+        [("counter/", ": count per repeat"), ("tally/", ": average"), ("level/", ": average over time"), ("end/", ": at the end")];
+}
+
 public sealed record RunResult
 {
+    /// Output, the parts' figures, each measure and each statistic, with a value in every repeat. A measure that some
+    /// repeat did not observe, such as a wait where nothing waited, is left out. Empty in results from earlier versions.
+    public IReadOnlyList<RunResponse> Responses { get; init; } = [];
     public HourlyResource[] HourlyResources { get; init; } = [];
     public HourlyWait[] HourlyWaits { get; init; } = [];
     public CompletedVisits[] Visits { get; init; } = [];
@@ -69,6 +146,8 @@ public sealed record RunResult
     public Dictionary<string,long[]> ResourceSeizures { get; init; } = [];
     /// Counters and tallies of Record elements, counters first, each group by name.
     public IReadOnlyList<RecordedStatistic> Statistics { get; init; } = [];
+    /// Frequency statistics of Statistic elements, by name.
+    public IReadOnlyList<FrequencyStatistic> Frequencies { get; init; } = [];
     /// All parts first, then each entity type by name if any part had one.
     public IReadOnlyList<EntityStatistic> Entities { get; init; } = [];
     public required string Signature { get; init; }

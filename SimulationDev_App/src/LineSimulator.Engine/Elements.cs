@@ -123,6 +123,12 @@ public sealed class Dispose(Simulation sim, string key) : Element(sim, key, 0)
     {
         if (part.Reservations is { Count: > 0 })
             throw new FormatException($"{Key}: part {part.Id} left while still holding a resource. Add a Release on this route.");
+        if (part.Carriers is [var unit, ..])
+            throw new FormatException($"{Key}: part {part.Id} left while still holding a unit of {unit.Owner.Key}. Add a Free on this route.");
+        if (part.Ride is { } ride)
+            throw new FormatException($"{Key}: part {part.Id} left while still on {ride.Owner.Key}. Add an Exit on this route.");
+        if (part.Storages is [var storage, ..])
+            throw new FormatException($"{Key}: part {part.Id} left while still in the storage {storage}. Add an Unstore on this route.");
         Sim.InLine--;
         Sim.Disposed++;
         Sim.Entities.Left(part, disposed: true);
@@ -138,7 +144,18 @@ public enum StationState { Waiting, Working, Down, Changeover, Blocked }
 /// <param name="ChangeoverEveryParts">0 means no changeovers.</param>
 /// <param name="Allocation">Which of a part's times its cycle time adds to, as Arena's allocation.</param>
 public sealed record StationData(Duration Cycle, double MeanWorkingSecondsToBreakdown = 0, Duration Repair = default,
-    int ChangeoverEveryParts = 0, Duration Changeover = default, TimeAllocation Allocation = TimeAllocation.ValueAdded);
+    int ChangeoverEveryParts = 0, Duration Changeover = default, TimeAllocation Allocation = TimeAllocation.ValueAdded)
+{
+    /// The working time to each breakdown is always the mean, instead of varying at random around it.
+    public bool RegularBreakdowns { get; init; }
+    /// A formula for the working time to each breakdown, in microseconds, in place of the mean. It breaks down only with
+    /// one or the other.
+    public Func<long>? TimeToBreakdown { get; init; }
+    /// A formula for each repair time, in microseconds, in place of Repair.
+    public Func<long>? RepairTime { get; init; }
+    /// A formula for each changeover time, in microseconds, in place of Changeover. It gets the part that just left.
+    public Func<Part, long>? ChangeoverTime { get; init; }
+}
 
 /// One machine, one part at a time. Breakdowns use up working time only, and the interrupted part continues after
 /// the repair. A changeover starts once the Nth part has left.
@@ -160,8 +177,16 @@ public sealed class Station(Simulation sim, string key, StationData data, Func<P
 
     protected internal override void Start() => workingTimeToBreakdown = DrawTimeToBreakdown();
     protected internal override void Finish() { AddTime(); base.Finish(); }
-    private long DrawTimeToBreakdown() => data.MeanWorkingSecondsToBreakdown > 0
-        ? breakdownRng.NextMicroseconds(Duration.Random(data.MeanWorkingSecondsToBreakdown)) : long.MaxValue;
+    private long DrawTimeToBreakdown()
+    {
+        if (data.TimeToBreakdown is { } formula)
+        {
+            long time = formula();
+            return time > 0 ? time : throw new FormatException($"{Key}: the working time to a breakdown came out as {time / 1e6:0.###} s. It must be more than 0.");
+        }
+        return data.MeanWorkingSecondsToBreakdown > 0
+            ? breakdownRng.NextMicroseconds(new Duration(data.MeanWorkingSecondsToBreakdown, !data.RegularBreakdowns)) : long.MaxValue;
+    }
 
     private void AddTime()
     {
@@ -198,7 +223,7 @@ public sealed class Station(Simulation sim, string key, StationData data, Func<P
                 if (workLeft > 0)
                 {
                     Set(StationState.Down);
-                    Sim.Schedule(repairRng.NextMicroseconds(data.Repair), this, null);
+                    Sim.Schedule(data.RepairTime?.Invoke() ?? repairRng.NextMicroseconds(data.Repair), this, null);
                     return;
                 }
                 completed++;
@@ -223,7 +248,7 @@ public sealed class Station(Simulation sim, string key, StationData data, Func<P
         if (data.ChangeoverEveryParts > 0 && completed % data.ChangeoverEveryParts == 0)
         {
             Set(StationState.Changeover);
-            Sim.Schedule(changeoverRng.NextMicroseconds(data.Changeover), this, null);
+            Sim.Schedule(data.ChangeoverTime?.Invoke(part) ?? changeoverRng.NextMicroseconds(data.Changeover), this, null);
         }
         else { Set(StationState.Waiting); Sim.Wake(this); }
     }

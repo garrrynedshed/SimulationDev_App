@@ -16,12 +16,19 @@ public sealed class Structure
     public IReadOnlyList<Element> InOrder { get; }
     public string Signature { get; }
     public string KeyOf(string id) => keyOf[id];
-    public Element? ByKey(string key) => byKey.GetValueOrDefault(key);
+    /// The element of a key. An element built as several engine elements, such as an Enter, names the others after its own
+    /// key, as in "enter 1/unload".
+    public Element? ByKey(string key) => byKey.GetValueOrDefault(key)
+        ?? (key.IndexOf('/') is > 0 and var slash ? byKey.GetValueOrDefault(key[..slash]) : null);
 
     public Structure(ModelDoc doc)
     {
-        IEnumerable<string?> Next(Element e) => e.To.Concat(e.ShownFields.Where(f => f.Kind == FieldKind.Reference)
-            .Select(f => doc.Find(e[f.Key].Text)?.Id)).Concat(e.Cyclic ? e.MemberIds : []).Concat(ResourceFields.AdditionalIds(e));
+        // A reference left blank that may be blank, as a Resource's state set, leads nowhere.
+        IEnumerable<string?> Next(Element e) => e.To.Concat(e.ShownFields.Where(f => f.Kind == FieldKind.Reference
+                && !(f.MissingValue is { IsBlank: true } && e[f.Key].IsBlank))
+            .Select(f => doc.Find(e[f.Key].Text)?.Id)).Concat(e.Cyclic ? e.MemberIds : []).Concat(ResourceFields.AdditionalIds(e))
+            .Concat(TransferBlocks.NamedLocations(doc, e)).Concat(TransporterBlocks.NamedLocations(doc, e))
+            .Concat(ConveyorBlocks.NamedLocations(doc, e));
 
         // Counting what leads to each element tells apart models whose Creates look alike from where they stand.
         var leadIn = doc.Elements.SelectMany(Next).OfType<string>().CountBy(id => id).ToDictionary();
@@ -78,10 +85,34 @@ public sealed class Structure
         else creates = creates.OrderBy(e => Walk(e, []), StringComparer.Ordinal).ToList();
         cameFrom.Clear();
         foreach (var create in creates) signature.Append(Walk(create, order));
+        // Sequences list the locations that parts are routed to, and parts name their sequence, so its name counts.
+        foreach (var sequence in doc.Elements.Where(e => e.Type == ElementTypes.Sequence)
+                     .OrderBy(e => Walk(e, []), StringComparer.Ordinal).ThenBy(e => e.Name.Trim(), StringComparer.OrdinalIgnoreCase))
+            signature.Append(Walk(sequence, order)).Append("name:").Append(sequence.Name.Trim().ToUpperInvariant());
+        // Formulas name sets, and read their members by place.
+        foreach (var set in doc.Elements.Where(e => e.Type == ElementTypes.Set)
+                     .OrderBy(e => Walk(e, []), StringComparer.Ordinal).ThenBy(e => e.Name.Trim(), StringComparer.OrdinalIgnoreCase))
+            signature.Append(Walk(set, order)).Append("name:").Append(set.Name.Trim().ToUpperInvariant());
+        // Locations that only a formula sends parts to.
+        foreach (var location in doc.Elements.Where(e => ElementTypes.IsPlace(e.Type) && !order.Contains(e))
+                     .OrderBy(e => Walk(e, []), StringComparer.Ordinal))
+            signature.Append(Walk(location, order));
+        // A Route can send parts to a location by its name, and formulas can read Entity.Station.
+        foreach (var location in order.Where(e => ElementTypes.IsPlace(e.Type)))
+            signature.Append("|location:").Append(location.Name.Trim().ToUpperInvariant());
         // Standalone resources also have scheduled capacity and measurable idle time.
         foreach (var resource in doc.Elements.Where(e => e.Type == ElementTypes.Resource && !order.Contains(e))
                      .OrderBy(e => Walk(e, []), StringComparer.Ordinal))
             signature.Append(Walk(resource, order));
+        // Statistics stand alone too. Their names are what the results call them.
+        foreach (var statistic in doc.Elements.Where(e => e.Type == ElementTypes.Statistic)
+                     .OrderBy(e => Walk(e, []), StringComparer.Ordinal).ThenBy(StatisticBlock.NameOf, StringComparer.OrdinalIgnoreCase))
+            signature.Append(Walk(statistic, order)).Append("name:").Append(StatisticBlock.NameOf(statistic).ToUpperInvariant());
+        // Failures, in the order of the resources they fail.
+        foreach (var failure in doc.Elements.Where(e => e.Type == ElementTypes.Failure)
+                     .OrderBy(e => doc.Find(e.Choice(FailureBlock.Resource)) is { } resource ? order.IndexOf(resource) : -1)
+                     .ThenBy(e => Walk(e, []), StringComparer.Ordinal))
+            signature.Append(Walk(failure, order));
         foreach (var f in ElementTypes.SettingsFields)
         {
             var value = doc.Settings.GetValueOrDefault(f.Key,f.MissingValue ?? Value.Blank);
@@ -98,8 +129,13 @@ public sealed class Structure
                 : e.Choice("cycleVaries") == "formula" ? e.Choice("cycle")
                 : e.Choice("workVaries") == "formula" ? e.Choice("work") : "";
             formula += "\n" + e.Choice("priority");
+            foreach (var f in e.ShownFields.Where(f => f.Kind == FieldKind.Time && f.Key is not ("work" or "cycle") && e.Choice(f.Key + "Varies") == "formula"))
+                formula += "\n" + e.Choice(f.Key);
             foreach (string field in new[] { "value", "expression", "since", "copies", "batchBy", CreateArrivals.PerArrival, CreateArrivals.Max })
                 formula += "\n" + e.Choice(field);
+            if (AdvancedBlocks.Uses(e) || TransferBlocks.Uses(e) || TransporterBlocks.Uses(e) || ConveyorBlocks.Uses(e) || VariableBlocks.Uses(e)
+                || EnterLeaveBlocks.Uses(e) || e.Type is ElementTypes.Statistic or ElementTypes.Failure)
+                foreach (var f in e.ShownFields.Where(f => f.Kind == FieldKind.Script)) formula += "\n" + e.Choice(f.Key);
             SignElementReferences(formula);
             if (e.Type == CollectionBlock.Key) formula += "\n" + e.Choice("columns");
             SignUtilizationReferences(formula);
