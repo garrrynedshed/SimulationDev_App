@@ -1,0 +1,523 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agent Studio mockup</title>
+<style>
+:root{color-scheme:dark;--bg:#0d1018;--panel:#141925;--line:#272f40;--muted:#98a5bb;--text:#edf2fc;--accent:#79e0c6;--amber:#efb978;--red:#f3a99d;--raised:#1d2636;--mono:"IBM Plex Mono",Consolas,monospace}
+*{box-sizing:border-box}
+html{scroll-padding:64px 0 110px}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 "DM Sans","Segoe UI",system-ui,sans-serif}
+button{font:inherit;color:inherit;cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1,h2,h3,p,ul{margin:0;padding:0}
+h1{font-size:20px}h2{font-size:15px}h3{font-size:13px}
+svg{display:block}.m{overflow:visible;flex:none}
+small,.muted{color:var(--muted);font-size:12.5px}
+.amber{color:var(--amber)}
+
+.mock{background:#1a2130;color:#c4ccda;font-size:12px;padding:5px 16px}
+.top{position:sticky;top:0;z-index:6;min-height:52px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 6px;padding:8px 16px;background:#111520;border-bottom:1px solid var(--line)}
+.brand{font-size:19px;font-weight:700;margin-right:22px}.brand span{color:var(--accent)}
+.live{margin-left:auto;font-size:12.5px;color:var(--accent)}.live.off{color:var(--red)}
+.btn{border:1px solid #3a465c;background:#1a2130;border-radius:6px;padding:5px 12px;min-height:32px;font-size:13px}
+.btn:hover:not(:disabled){background:#263248}
+.btn[aria-pressed=true],.btn[aria-current]{border-color:#487c70;color:var(--accent);background:#203332}
+.btn.main:not(:disabled){background:var(--accent);border-color:var(--accent);color:#0d1018;font-weight:700}
+.btn.main:hover:not(:disabled){background:#9aebd6}
+main{max-width:1448px;margin:auto;padding:14px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;min-width:0}
+.intro{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 14px;margin:0 2px 12px}
+
+.studio{display:grid;grid-template-columns:290px minmax(0,1fr) 360px;gap:12px;align-items:start}
+.types{padding:8px;display:grid;gap:2px}
+.row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:none;border:1px solid transparent;border-radius:7px;padding:8px}
+button.row:hover{background:var(--raised)}
+.row[aria-pressed=true]{background:var(--raised);border-color:#52677b}
+.row b,.row small{display:block}.row b{font-size:13.5px}.row small{line-height:1.35}
+.row small.amber{color:var(--amber)}
+.row>span{min-width:0}
+
+.badge{padding:14px 16px 0}
+.preview{display:flex;gap:24px;margin:12px 0 14px}
+.preview>div{flex:1;min-width:0}
+.b{flex:none}
+.workers{display:grid;grid-template-columns:repeat(auto-fit,minmax(176px,1fr));gap:1px;margin:4px 0 10px -8px}
+.workers .row{padding:4px 8px;gap:12px}
+.workers b{font-size:13px}.workers b i{font-style:normal;font-weight:400;color:#c4ccda;white-space:nowrap}
+.strip{display:flex;flex-wrap:wrap;gap:8px 22px;background:#303c50;border-radius:7px;padding:10px 14px 8px;margin-top:5px}
+.strip div{display:flex;align-items:center;gap:13px;font-size:12px}
+fieldset{border:0;margin:0 0 12px;padding:0;min-width:0}
+legend{font-size:13px;font-weight:700;padding:0;margin-bottom:6px}legend small{font-weight:400;margin-left:6px}
+.opts{display:flex;flex-wrap:wrap;gap:6px}
+.opt{position:relative;display:grid;justify-items:center;gap:5px;min-width:82px;padding:8px 6px 5px;border:1px solid var(--line);border-radius:8px;font-size:12.5px;cursor:pointer}
+.opt:hover{background:var(--raised)}
+.opt input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
+.opt:has(:checked){border-color:#f4f7ff;box-shadow:inset 0 0 0 1px #f4f7ff;background:var(--raised)}
+.opt:has(:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
+.pair{display:flex;flex-wrap:wrap;gap:0 24px}
+.save.open{position:sticky;bottom:0}
+.save{margin:0 -16px;padding:10px 16px 12px;background:#101622;border-top:1px solid var(--line);border-radius:0 0 10px 10px}
+.save p{font-size:13px;min-height:19px;margin-bottom:8px}
+.save p.bad{color:var(--red)}
+.save div{display:flex;flex-wrap:wrap;gap:8px}
+.save #find{margin-left:auto}
+
+.skills{padding:14px 16px}
+.skills h3{margin:11px 0 2px}.skills h3 small{font-weight:400}
+.skills p,.skills li{font-size:13.5px;color:#d5deec}
+.skills ul{list-style:none}
+.skills li{position:relative;padding-left:20px;margin-bottom:3px}
+.skills li svg{position:absolute;left:1px;top:5px}
+.src{display:block;font:11.5px var(--mono);color:var(--accent)}
+.note{border:1px solid #7a6038;background:#33291c;color:var(--amber)!important;border-radius:7px;padding:8px 10px;margin-top:10px;font-size:13px}
+.foot{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+.foot small{flex:1 1 150px}
+
+.waiting{display:block;width:100%;text-align:left;background:#33291c;border:1px solid #7a6038;color:var(--amber);border-radius:8px;padding:7px 14px;font-weight:700;margin-bottom:10px}
+.office{display:grid;grid-template-columns:minmax(0,1fr) clamp(330px,29vw,420px);gap:12px;align-items:start}
+.office .side{display:grid;gap:12px;min-width:0}
+.head{padding:10px 14px;display:flex;justify-content:space-between}
+.view{overflow:auto;padding:0 6px 6px}
+.map{position:relative;container-type:inline-size}
+.map>svg{width:100%;height:auto}
+.marker{position:absolute;transform:translate(-50%,-50%);background:none;border:0;padding:0;width:clamp(22px,3.245cqw,40px);aspect-ratio:1;border-radius:7px}
+.marker>svg{width:100%;height:100%}
+.marker[aria-pressed=true],.marker:hover{box-shadow:0 0 0 3px #f4f7ff}
+.marker:focus-visible{outline:3px solid var(--accent);outline-offset:4px}
+.marker:hover,.marker:focus-visible{z-index:5}
+.git{width:auto;aspect-ratio:auto;background:#141923;border:1px solid #6c7d91;border-radius:2px;color:#cbd7e6;font:11px/1 var(--mono);padding:4px 6px;white-space:nowrap;cursor:default}
+.tag,.tip{position:absolute;left:50%;bottom:calc(100% + 11px);transform:translateX(-50%);background:#101824;color:var(--text);border:1px solid #52677b;border-radius:5px;pointer-events:none;width:max-content;font:12px/1.4 "DM Sans","Segoe UI",sans-serif}
+.tag{padding:2px 7px;font-weight:700}
+.tip{display:none;padding:6px 9px;max-width:210px;text-align:left;white-space:normal}.tip b{display:block}
+.marker:hover .tip,.marker:focus-visible .tip{display:block}.marker:hover .tag,.marker:focus-visible .tag{display:none}
+.office .types{padding-top:3px;max-height:290px;overflow:auto;position:relative}.office .types .row{padding:5px 8px}
+.details{padding:14px}
+.details .preview{gap:16px;margin:0 0 10px}
+.details h2{font-size:17px}.details h3{margin-top:10px}
+.details p{font-size:13.5px;color:#d5deec}
+
+dialog{background:var(--panel);color:var(--text);border:1px solid #52677b;border-radius:10px;padding:18px;max-width:430px}
+dialog::backdrop{background:#05070cb0}
+dialog p{margin:6px 0 14px;color:#c4ccda}dialog div{display:flex;flex-wrap:wrap;gap:8px}
+footer{max-width:1448px;margin:auto;padding:0 16px 14px;font-size:12px;color:var(--muted)}
+footer summary{cursor:pointer;width:max-content}
+footer div{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+
+@media(max-width:1120px){.studio{grid-template-columns:250px minmax(0,1fr)}.skills{grid-column:2}}
+@media(max-width:820px){.office{grid-template-columns:minmax(0,1fr)}.details{order:-1}.map{min-width:580px}}
+@media(max-width:700px){
+  .studio{grid-template-columns:minmax(0,1fr)}.skills{grid-column:auto}
+  .studio .types{grid-template-columns:1fr 1fr}.studio .types small:not(.amber){display:none}
+  .top .btn:disabled{display:none}.btn{min-height:40px}.brand{margin-right:10px}
+}
+@media(max-width:480px){.badge .preview{flex-direction:column;align-items:center}.badge .preview>div{width:100%}.opt{min-width:76px}}
+</style>
+</head>
+<body>
+<!-- The visual designer's version 2 files, unchanged. -->
+<template id="art">
+<div data-art="designer"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 22 22" width="220" height="220">
+  <rect id="tile" width="22" height="22" rx="5" fill="#f5a25d"/>
+  <g id="icon" fill="#141923">
+    <path fill-rule="evenodd" d="M3 5H19V19H3ZM5 9H9V17H5ZM11 9H17V12H11ZM11 14H17V17H11Z"/>
+  </g>
+  <g id="detail" fill="#f5a25d"><circle cx="5.7" cy="7" r="0.7"/><circle cx="8.1" cy="7" r="0.7"/></g>
+</svg></div>
+<div data-art="fallback"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 22 22" width="220" height="220">
+  <rect id="tile" width="22" height="22" rx="5" fill="#98a5bb"/>
+  <g id="icon" fill="#141923">
+    <circle cx="11" cy="7" r="4"/>
+    <path d="M3.5 19C3.5 14.5 6.5 12.5 11 12.5C15.5 12.5 18.5 14.5 18.5 19Z"/>
+  </g>
+  <g id="detail" fill="#98a5bb"><rect x="12.8" y="15.2" width="2.8" height="1.8"/></g>
+</svg></div>
+<div data-art="github"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 22 22" width="220" height="220">
+  <rect id="tile" width="22" height="22" rx="5" fill="#c9d3e4"/>
+  <g id="icon" fill="#141923">
+    <circle cx="7" cy="4.8" r="2.8"/><circle cx="7" cy="17.2" r="2.8"/><circle cx="15.5" cy="8.5" r="2.8"/>
+    <path fill="none" stroke="#141923" stroke-width="2" d="M7 5V17M15.5 8.5V9.5C15.5 12 14 12.5 12 12.5H10C8 12.5 7 13.5 7 15"/>
+  </g>
+  <g id="detail" fill="#c9d3e4"><circle cx="7" cy="4.8" r="1.1"/><circle cx="7" cy="17.2" r="1.1"/><circle cx="15.5" cy="8.5" r="1.1"/></g>
+</svg></div>
+<div data-art="programmer"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 22 22" width="220" height="220">
+  <rect id="tile" width="22" height="22" rx="5" fill="#89c9f0"/>
+  <g id="icon" fill="#141923">
+    <path fill="none" stroke="#141923" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M7 6.5L2.8 11L7 15.5M15 6.5L19.2 11L15 15.5M12.6 5L9.4 17"/>
+  </g>
+  <g id="detail" fill="#89c9f0"></g>
+</svg></div>
+<div data-art="project-lead"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 22 22" width="220" height="220">
+  <rect id="tile" width="22" height="22" rx="5" fill="#f2d16b"/>
+  <g id="icon" fill="#141923">
+    <rect x="5" y="3" width="2" height="16.5" rx="1"/>
+    <path d="M7 4H17.5L14.5 8.5L17.5 13H7Z"/>
+  </g>
+  <g id="detail" fill="#f2d16b"></g>
+</svg></div>
+<div data-art="project-manager"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 22 22" width="220" height="220">
+  <rect id="tile" width="22" height="22" rx="5" fill="#c7a6fa"/>
+  <g id="icon" fill="#141923">
+    <rect x="8" y="2" width="6" height="4" rx="1"/>
+    <path fill-rule="evenodd" d="M6 4H7V7H15V4H16Q17 4 17 5V19Q17 20 16 20H6Q5 20 5 19V5Q5 4 6 4ZM7.3 13.7L8.7 12.3L10.4 14L13.6 10.1L15 11.4L10.5 16.9Z"/>
+  </g>
+  <g id="detail" fill="#c7a6fa"><circle cx="11" cy="4" r="0.8"/></g>
+</svg></div>
+<div data-art="status-awaiting-response"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" width="100" height="100">
+  <circle cx="5" cy="5" r="5" fill="#0d1018"/><circle cx="5" cy="5" r="4.2" fill="#efb978"/>
+  <path fill="#0d1018" d="M4 2H6V6H4ZM4 7H6V8.3H4Z"/>
+</svg></div>
+<div data-art="status-collaborating"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" width="100" height="100">
+  <circle cx="5" cy="5" r="5" fill="#0d1018"/>
+  <g fill="#efb978"><circle cx="2.6" cy="5" r="1.7"/><circle cx="7.4" cy="5" r="1.7"/></g>
+</svg></div>
+<div data-art="status-disconnected"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" width="100" height="100">
+  <circle cx="5" cy="5" r="5" fill="#0d1018"/>
+  <path fill="none" stroke="#c4ccda" stroke-width="1.6" d="M2.6 2.6L7.4 7.4M7.4 2.6L2.6 7.4"/>
+</svg></div>
+<div data-art="status-idle"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" width="100" height="100">
+  <circle cx="5" cy="5" r="5" fill="#0d1018"/>
+  <rect x="2" y="4" width="6" height="2" fill="#c4ccda"/>
+</svg></div>
+<div data-art="status-no-recent-activity"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" width="100" height="100">
+  <circle cx="5" cy="5" r="5" fill="#0d1018"/>
+  <circle cx="5" cy="5" r="2.4" fill="none" stroke="#c4ccda" stroke-width="1.4"/>
+</svg></div>
+<div data-art="status-working"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" width="100" height="100">
+  <circle cx="5" cy="5" r="5" fill="#0d1018"/>
+  <path fill="#79e0c6" d="M3 2L8.2 5L3 8Z"/>
+</svg></div>
+<div data-art="student"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 22 22" width="220" height="220">
+  <rect id="tile" width="22" height="22" rx="5" fill="#a8dc8a"/>
+  <g id="icon" fill="#141923">
+    <path d="M11 4L20.5 8.5L11 13L1.5 8.5Z"/>
+    <path d="M5.5 12L11 14.6L16.5 12V15.5C16.5 17 14 18.2 11 18.2C8 18.2 5.5 17 5.5 15.5Z"/>
+    <rect x="18" y="9" width="1.6" height="7"/>
+  </g>
+  <g id="detail" fill="#a8dc8a"><circle cx="11" cy="8.5" r="0.8"/></g>
+</svg></div>
+<div data-art="visual-designer"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 22 22" width="220" height="220">
+  <rect id="tile" width="22" height="22" rx="5" fill="#f29bd0"/>
+  <g id="icon" fill="#141923">
+    <path fill-rule="evenodd" d="M11 3C6 3 2.5 6.8 2.5 11.3C2.5 15.9 6 19.5 10.6 19.5C12.4 19.5 13.2 18.4 12.9 17C12.5 15.3 13.4 14 15.2 14H16.6C18.4 14 19.5 12.8 19.5 11C19.5 6.4 15.8 3 11 3ZM5 12.5A1.5 1.5 0 0 0 8 12.5A1.5 1.5 0 0 0 5 12.5ZM6 7.5A1.5 1.5 0 0 0 9 7.5A1.5 1.5 0 0 0 6 7.5ZM12 6.5A1.5 1.5 0 0 0 15 6.5A1.5 1.5 0 0 0 12 6.5Z"/>
+  </g>
+  <g id="detail" fill="#f29bd0"><circle cx="16.6" cy="10.8" r="1.1"/></g>
+</svg></div>
+</template>
+
+<p class="mock"><b>Mockup.</b> Workers, names, statuses and times are sample data. Nothing here changes the real Hub.</p>
+<header class="top">
+  <span class="brand">Agent<span>Hub</span></span>
+  <button class="btn" id="tab-office" data-act="tab" data-v="office">Live office</button>
+  <button class="btn" id="tab-studio" data-act="tab" data-v="studio">Agent Studio</button>
+  <button class="btn" disabled title="Not part of this mockup">Management</button>
+  <span class="live" id="live"></span>
+</header>
+<main id="app"></main>
+<footer>
+  <details><summary>Mockup: other states</summary>
+    <div>
+      <button class="btn" data-act="state" data-v="fail">Save failed</button>
+      <button class="btn" data-act="state" data-v="norole">No role file</button>
+      <button class="btn" id="st-stale" data-act="state" data-v="stale">Summary out of date</button>
+      <button class="btn" id="st-off" data-act="state" data-v="off">Hub disconnected</button>
+      <button class="btn" id="st-web" data-act="state" data-v="web">Web page, view only</button>
+      <button class="btn" data-act="state" data-v="restart">Start over</button>
+    </div>
+  </details>
+</footer>
+<dialog id="ask" aria-labelledby="ask-title"><h2 id="ask-title"></h2><p>The office still shows the old badge.</p>
+  <div><button class="btn main" data-act="ask" data-v="save">Save badge</button><button class="btn" data-act="ask" data-v="drop">Don't save</button><button class="btn" data-act="ask" data-v="stay">Keep editing</button></div>
+</dialog>
+<p id="say" role="status" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)"></p>
+
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+
+// ---------- Sample data ----------
+// Worker: personal name, short session code, app, status, current work, since, question for the customer, role alias.
+const TYPES = [
+  { id: "project-lead", name: "Project lead", many: "project leads", room: 0, workers: [["", "", "Codex", "No recent activity"]] },
+  { id: "project-manager", name: "Project manager", many: "project managers", room: 0, workers: [["Gibbs", "", "Codex", "Awaiting response", "Preparing the Agent Studio review.", "18:31", "Is the badge wording right?"]] },
+  { id: "programmer", name: "Programmer", many: "programmers", room: 2, workers: [
+    ["Dalton", "", "Codex", "Working", "Testing how badge settings are saved.", "18:20"], ["Plato", "", "Codex", "Idle"],
+    ["", "3e8d", "Claude", "Working", "Fixing the results table.", "18:34", "", "Assistant programmer"],
+    ["", "a264", "Claude", "Idle", "", "", "", "Video programmer"]] },
+  { id: "designer", name: "Designer", many: "designers", room: 1, workers: [["Gauss", "", "Codex", "Working", "Drawing the Agent Studio screens.", "18:40"]] },
+  { id: "visual-designer", name: "Visual designer", many: "visual designers", room: 4, workers: [["Aristotle", "", "Codex", "Collaborating", "Going through the badge icons with Meitner.", "18:36"]] },
+  { id: "student", name: "Student", many: "students", room: 4, workers: [["Meitner", "", "Codex", "Collaborating", "Going through the badge icons with Aristotle.", "18:36"], ["Peirce", "", "Codex", "Idle"]] },
+  { id: "github", name: "GitHub", many: "GitHub workers", room: 5, workers: [["", "41fd", "Claude", "Idle"]] },
+  { id: "fallback", name: "Any other type", worker: "General purpose", many: "workers without one of the seven types above", room: 5, workers: [["", "e19b", "Claude", "Idle"]] }
+];
+const STATUSES = ["Awaiting response", "Collaborating", "Working", "No recent activity", "Idle", "Disconnected"];
+const COLORS = { "#f2d16b": "Gold", "#c7a6fa": "Lavender", "#89c9f0": "Sky blue", "#f5a25d": "Orange", "#f29bd0": "Pink", "#a8dc8a": "Green", "#c9d3e4": "Silver", "#98a5bb": "Slate", "#5fd6c4": "Turquoise", "#f47c74": "Coral", "#a8a04f": "Olive", "#8a9bff": "Periwinkle" };
+const LANYARDS = ["Solid", "Striped", "Clip only"], BACKS = ["Plain", "Dots", "Corner"];
+
+// Text from student-notes/skill-cards.md. Each statement has its line in .claude/agents/<role>.md as saved on 2026-12-06.
+const KINDS = ["What it does", "When to ask", "What it delivers", "What it can use", "What it must not do"];
+const SKILLS = {
+  "project-manager": [
+    [["Finds out what you need, plans the work and checks the results.", "7, 64, 68, 70"]],
+    [["You have a new request, feedback or a question about progress.", "3, 79"]],
+    [["Written requirements, assignments for the team, and short status reports with a confidence score.", "31, 34, 68, 97-102"]],
+    [["Project files, commands on this PC, questions to you, and the other five roles.", "4, 21"]],
+    [["Write product code or make designs.", "19"], ["Decide requirements for you.", "19"], ["Allow full building below 70% confidence, unless you say yes after hearing the risk.", "50, 56"], ["Have anything uploaded without your yes.", "75"]]],
+  programmer: [
+    [["Tests whether an idea can work, builds approved features and fixes defects.", "3"]],
+    [["You want to know if something is possible, or something needs building or fixing.", "3"], ["The project manager sends the assignment.", "7"]],
+    [["A prototype or working software, test results, an estimate and the risks.", "15-16, 47-48, 50"]],
+    [["Project files, commands on this PC, web search and a browser.", "4"]],
+    [["Add features nobody asked for.", "26"], ["Start full building below 70% confidence without your recorded decision.", "15"], ["Send commands to real equipment.", "43"], ["Say a test passed without seeing it pass.", "53"]]],
+  designer: [
+    [["Plans how people use the software, designs screens and checks built screens against the design.", "3, 40"]],
+    [["You need a new screen, want a design changed, or want a built screen checked against its design.", "3"], ["Ask the project manager, who assigns the designer.", "7"]],
+    [["One recommended design as a mockup you can open, notes for the programmer, and up to three questions for you.", "19, 20, 24, 47"]],
+    [["Project files, web search and a browser.", "4"]],
+    [["Change product code.", "11"], ["Call a design approved before you do.", "13"], ["Add controls for real equipment without an approved requirement.", "36"]]],
+  "visual-designer": [
+    [["Draws original logos and the moving artwork for the simulation.", "3, 7"]],
+    [["You need a logo, or pictures of equipment and how it moves.", "3"], ["The project manager sends the assignment.", "7"]],
+    [["A preview you can open on this PC, artwork that can be edited, the checks it made, and decisions left for you.", "7"]],
+    [["Project files. It cannot run commands or open a browser.", "4"]],
+    [["Use other people's artwork without a clear license.", "8"], ["Treat a name or logo as final before you choose.", "7"], ["Show a machine's state by color alone.", "8"], ["Pass off sample motion as real results.", "8"]]],
+  student: [
+    [["Brings industrial engineering course knowledge and tries the software as a new user.", "7, 15, 17"]],
+    [["You need a worked example, a test with a known answer, or a first-time user's opinion.", "3, 15-17"]],
+    [["A short answer with its source, how sure it is, and what it means for the software.", "71"]],
+    [["Course files and commands on this PC.", "4, 7"]],
+    [["Approve work for you.", "9"], ["Open personal files, or company files you have not cleared.", "45-48"], ["Change course files.", "54"], ["Share grades or classmates' names.", "50"], ["Copy course material into the product.", "68"]]],
+  github: [
+    [["Prepares finished changes, then uploads them to the project's public page.", "3, 9"]],
+    [["A delivery has been checked and is ready to publish.", "3"]],
+    [["First, a list of files, notes on each change and any concerns.", "21"], ["After your approval, a link to the upload.", "30"]],
+    [["Project files, commands on this PC, and a temporary copy of the public project.", "4, 17"]],
+    [["Upload without your own words approving that upload.", "25"], ["Add files that are not on the list.", "18"], ["Continue if it finds passwords or personal or company data.", "19"], ["Erase past versions.", "28"]]]
+};
+
+// ---------- Badge drawing, same rules as hub-badges/build.mjs ----------
+const INK = "#141923";
+const file = id => $("#art").content.querySelector(`[data-art="${id}"] svg`).innerHTML;
+const ICONS = Object.fromEntries(TYPES.map(t => { const s = file(t.id); return [t.id, { s, color: s.match(/id="tile"[^>]*fill="(#\w+)"/)[1] }]; }));
+const MARKS = Object.fromEntries(STATUSES.map(s => [s, file("status-" + s.toLowerCase().replaceAll(" ", "-"))]));
+function art(id, color, status = "Working", detail = false) {
+  const quiet = STATUSES.indexOf(status) > 2;
+  let s = ICONS[id].s.replaceAll(ICONS[id].color, "TILE").replaceAll(INK, "INK");
+  if (!detail) s = s.replace(/<g id="detail"[^]*?<\/g>/, "");
+  return s.replace(/ id="\w+"/g, "").replaceAll("TILE", quiet ? INK : color).replaceAll("INK", quiet ? color : INK)
+    + (quiet ? `<rect x=".5" y=".5" width="21" height="21" rx="4.5" fill="none" stroke="${color}"${status === "Disconnected" ? ' stroke-dasharray="3 2"' : ""}/>` : "");
+}
+const marker = (id, px, color, status) => `<svg class="m" aria-hidden="true" width="${px}" height="${px}" viewBox="0 0 22 22">${art(id, color, status)}${status ? `<g transform="translate(16 -4)">${MARKS[status]}</g>` : ""}</svg>`;
+const strap = (color, lanyard) => (lanyard === "Clip only" ? "" : `<rect x="73" width="14" height="20" fill="${color}"/>${lanyard === "Striped" ? `<rect x="78" width="4" height="20" fill="${INK}"/>` : ""}`) + '<rect x="70" y="16" width="20" height="9" rx="2" fill="#c4ccda"/>';
+function backing(back) {
+  if (back === "Corner") return '<path d="M159 70V150L79 190H159Z" fill="#2a364b"/>';
+  let s = "";
+  if (back === "Dots") for (let y = 62; y < 138; y += 12) for (let x = 14; x < 150; x += 12) s += `<circle cx="${x}" cy="${y}" r="1" fill="#46556f"/>`;
+  return s;
+}
+function badge(t, w, look) {
+  const type = t.worker || t.name, name = w[0], end = w[1] && "ID " + w[1], status = statusOf(w);
+  return `<svg class="b" width="160" height="232" viewBox="0 0 160 232" role="img" aria-label="ThatAI badge: ${[name, type, end, status, COLORS[look.color].toLowerCase(), look.lanyard.toLowerCase() + " lanyard", look.back.toLowerCase() + " background"].filter(Boolean).join(", ")}">
+<rect x="1" y="14" width="158" height="217" rx="11" fill="#1d2636" stroke="#52627c"/>${backing(look.back)}
+<rect x="62" y="21" width="36" height="7" rx="3.5" fill="#0d1018"/>${strap(look.color, look.lanyard)}
+<g font-family="'DM Sans','Segoe UI',sans-serif" text-anchor="middle"><text x="80" y="49" font-size="16" font-weight="700" fill="#edf2fc">ThatAI</text>
+<g transform="translate(42 59) scale(3.4545)">${art(t.id, look.color, "Working", true)}</g>
+<text x="80" y="${name || end ? 157 : 166}" font-size="17" font-weight="700" fill="#edf2fc">${name || type}</text>${name || end ? `<text x="80" y="176" font-size="13" fill="${name ? look.color : "#c4ccda"}">${name ? type : end}</text>` : ""}</g>
+<path d="M1 190H159V220Q159 231 148 231H12Q1 231 1 220Z" fill="#101622"/><g transform="translate(12 202) scale(1.7)">${MARKS[status]}</g>
+<text x="36" y="215" font-family="'DM Sans','Segoe UI',sans-serif" font-size="13" fill="#edf2fc">${status}</text></svg>`;
+}
+
+// ---------- State ----------
+const defaults = id => ({ color: ICONS[id].color, lanyard: "Solid", back: "Plain" });
+const same = (a, b) => a.color === b.color && a.lanyard === b.lanyard && a.back === b.back;
+const type = id => TYPES.find(t => t.id === id);
+let saved, draft, sel, tab, who, message, failNext, sources, stale, off, web, next;
+function restart() {
+  saved = Object.fromEntries(TYPES.map(t => [t.id, defaults(t.id)]));
+  who = {}; sel = "programmer"; tab = "studio"; message = null; next = null;
+  failNext = sources = off = web = false; stale = "";
+  draft = { ...saved[sel] };
+}
+const dirty = () => !same(draft, saved[sel]);
+const owner = color => TYPES.find(t => t.id !== sel && saved[t.id].color === color);
+const statusOf = w => off ? "Disconnected" : w[3];
+const groupStatus = t => STATUSES[Math.min(...t.workers.map(w => STATUSES.indexOf(statusOf(w))))];
+const groupLabel = (t, status) => t.workers.length > 1
+  ? `${t.workers.filter(w => statusOf(w) === status).length} ${status.toLowerCase()} · ${t.workers.length} workers` : status;
+const worker = t => t.workers[who[t.id] || 0];
+const noSkills = "Skills are unavailable because the Hub has no instructions for this role.";
+const staleWarning = '<p class="note"><b>This summary may be out of date.</b> The instructions changed after it was written.</p>';
+function warnBeforeClose(event) { event.preventDefault(); event.returnValue = ""; }
+// The default color may now belong to another type. Then the color stays and the rest is reset.
+const resetLook = () => { const d = defaults(sel); return owner(d.color) ? { ...d, color: draft.color } : d; };
+
+function save() {
+  const taken = owner(draft.color);
+  if (failNext || taken) {
+    failNext = false;
+    message = { bad: true, text: taken ? `Not saved. ${COLORS[draft.color]} is used by ${taken.name}. Choose another color.` : "Not saved. The Hub could not write its badge settings. The office still shows the old badge, and your choices are still here." };
+    return false;
+  }
+  saved[sel] = { ...draft };
+  console.assert(new Set(Object.values(saved).map(l => l.color)).size === TYPES.length, "two types share a color");
+  message = { text: `Saved. This is now the badge for all ${type(sel).many}.` };
+  return true;
+}
+const pick = id => { sel = id; draft = { ...saved[id] }; message = null; };
+function focus(id) { const e = document.getElementById(id); if (e) e.focus(); }
+function go(id, to) {  // Runs "to" and focuses id now, or after the customer decides about unsaved changes.
+  next = () => { draft = { ...saved[sel] }; message = null; to(); render(); focus(id); };
+  if (!dirty()) return next();
+  $("#ask-title").textContent = `Save your changes to the badge for ${type(sel).many}?`;
+  $("#ask").showModal();
+}
+
+// ---------- Screens ----------
+function workerRows(t, look) {
+  if (t.workers.length < 2) return "";
+  return `<h3>${t.workers.length} workers, same badge</h3><div class="workers" role="group" aria-label="${t.name} workers">${t.workers.map((w, i) => `<button class="row" id="w${i}" data-act="who" data-v="${i}" aria-pressed="${w === worker(t)}">${marker(t.id, 24, look.color, statusOf(w))}<span><b>${w[0] || t.name}${w[1] ? ` <i>ID ${w[1]}</i>` : ""}</b><small>${w[2]} · ${statusOf(w)}</small>${w[7] ? `<small>${w[7]}</small>` : ""}</span></button>`).join("")}</div>`;
+}
+const option = (group, value, label, picture) => `<label class="opt"><input type="radio" name="${group}" id="${group}-${label.replace(" ", "")}" value="${value}"${draft[group] === value ? " checked" : ""}>${picture}${label}</label>`;
+
+function studio() {
+  const t = type(sel), n = t.workers.length, changed = dirty(), taken = owner(ICONS[sel].color);
+  const list = TYPES.map(x => `<button class="row" id="t-${x.id}" data-act="type" data-v="${x.id}" aria-pressed="${x === t}">${marker(x.id, 32, saved[x.id].color)}<span><b>${x.name}</b><small>${SKILLS[x.id] ? SKILLS[x.id][0][0][0] : x.worker ? "For example, General purpose." : "Skills unavailable."}</small>${x === t && changed ? '<small class="amber">Unsaved changes</small>' : ""}${stale === x.id ? '<small class="amber">Summary may be out of date</small>' : ""}</span></button>`).join("");
+  const colors = Object.keys(COLORS).filter(c => !owner(c));
+  const controls = web ? '<p class="note" style="margin-bottom:16px">View only. To change this badge, open Agent Studio in the desktop app.</p>' : `
+    <fieldset><legend>Color <small>Colors used by other types are not shown.</small></legend><div class="opts">${colors.map(c => option("color", c, COLORS[c], marker(sel, 32, c))).join("")}</div></fieldset>
+    <div class="pair"><fieldset><legend>Lanyard <small>Full badge only</small></legend><div class="opts">${LANYARDS.map(l => option("lanyard", l, l, `<svg aria-hidden="true" width="60" height="34" viewBox="50 0 60 34"><rect x="51" y="14" width="58" height="40" rx="6" fill="#1d2636" stroke="#52627c"/><rect x="62" y="21" width="36" height="7" rx="3.5" fill="#0d1018"/>${strap(draft.color, l)}</svg>`)).join("")}</div></fieldset>
+    <fieldset><legend>Background <small>Full badge only</small></legend><div class="opts">${BACKS.map(b => option("back", b, b, `<svg aria-hidden="true" width="50" height="34" viewBox="89 ${b === "Dots" ? 64 : 136} 70 48" style="border-radius:4px;background:#1d2636">${backing(b).replaceAll('r="1"', 'r="1.6"')}</svg>`)).join("")}</div></fieldset></div>
+    <div class="save${changed ? " open" : ""}"><p class="${message && message.bad ? "bad" : changed ? "amber" : ""}">${message ? message.text : changed ? "Unsaved changes. The office still shows the old badge." : same(draft, defaults(sel)) ? "This is the default badge." : "This is the saved badge." + (taken ? ` Its default color, ${COLORS[ICONS[sel].color].toLowerCase()}, is now used by ${taken.name}.` : "")}</p><div>
+      <button class="btn main" id="save" data-act="save"${changed ? "" : " disabled"}>${message && message.bad ? "Try again" : "Save badge"}</button><button class="btn" id="cancel" data-act="cancel"${changed ? "" : " disabled"}>Cancel</button>
+      <button class="btn" id="reset" data-act="reset"${same(draft, resetLook()) ? " disabled" : ""}>Reset to default</button><button class="btn" id="find" data-act="find"${changed ? " disabled" : ""}>Find on the office floor</button></div></div>`;
+  const src = l => sources ? `<a class="src" href="notes.md#${sel}" target="_blank" rel="noopener">${sel}.md, line${/[-,]/.test(l) ? "s" : ""} ${l}</a>` : "";
+  const cross = '<svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10"><path d="M1 1L9 9M9 1L1 9" stroke="#f3a99d" stroke-width="2"/></svg>';
+  const skills = !SKILLS[sel] ? `<p class="note">${noSkills}</p>` : `${stale === sel ? staleWarning : ""}
+    ${KINDS.map((k, i) => `<h3>${k}${i === 3 ? " <small>(Claude)</small></h3><small>This list applies to Claude sessions.</small>" : "</h3>"}` + (i === 4
+      ? `<ul>${SKILLS[sel][i].map(([s, l]) => `<li>${cross}${s}${src(l)}</li>`).join("")}</ul>`
+      : `<p>${SKILLS[sel][i].map(([s, l]) => s + src(l)).join(" ")}</p>`)).join("")}
+    <div class="foot"><small>Summary written Dec 7, 2026. View only.</small><button class="btn" id="sources" data-act="sources" aria-pressed="${sources}">Show sources</button></div>`;
+  return `<div class="intro"><h1>Agent Studio</h1><p class="muted">Pick a worker type to see what it can do${web ? "" : " or change its badge"}.</p></div>
+  <div class="studio"><nav class="panel types" aria-label="Worker types">${list}</nav>
+  <section class="panel badge" aria-labelledby="bh"><h2 id="bh">${t.worker ? "Badge for any other type" : t.name + " badge"}</h2><p class="muted">One badge for all ${t.many}, on every floor.${sel === "programmer" ? " Includes Assistant programmer and Video programmer." : ""}</p>
+    <div class="preview">${badge(t, worker(t), draft)}<div>${workerRows(t, draft)}
+      <h3>On the office floor</h3><div class="strip">${[["Busy", "Working"], ["Quiet", "Idle"]].map(([l, s]) => `<div>${marker(sel, 22, draft.color, s)}${marker(sel, 40, draft.color, s)}${l}</div>`).join("")}</div>
+      <small>Smallest and largest size.${n > 1 ? ` One marker stands for all ${n}.` : ""}</small></div></div>
+    ${controls}</section>
+  <section class="panel skills" aria-labelledby="sh"><h2 id="sh">${t.worker ? "Skills" : t.name + " skills"}</h2>${skills}</section></div>`;
+}
+
+const ROOMS = [[28, 30, 242, 172, "PROJECT MANAGEMENT", "385264"], [290, 30, 252, 172, "DESIGN STUDIO", "4b4568"], [562, 30, 242, 172, "ENGINEERING", "355965"], [28, 289, 242, 177, "STUDENT OFFICE", "3a5554"], [290, 289, 252, 177, "MEETING ROOM", "5a4c58"], [562, 289, 242, 177, "OPERATIONS", "3f4e66"]];
+// The Hub's floor plan (desktop/main.cpp, drawOffice), without its smallest details.
+const PLAN = (() => {
+  let s = "";
+  const px = (x, y, w, h, c) => { s += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#${c}"/>`; };
+  const text = (x, y, t, c) => { s += `<text x="${x}" y="${y}" fill="#${c}" font-family="Consolas,monospace" font-size="12">${t}</text>`; };
+  const plant = (x, y) => { px(x, y + 6, 19, 15, "795d59"); px(x + 6, y, 7, 16, "52957a"); px(x + 2, y + 5, 15, 7, "70b591"); };
+  const chair = (x, y, c = "667a99") => { px(x + 2, y, 16, 16, c); px(x, y + 4, 20, 9, c); px(x + 3, y + 14, 14, 4, "344258"); };
+  const desk = (x, y, c) => { px(x + 4, y + 6, 94, 38, "17212d"); px(x, y, 94, 39, "9a7464"); px(x, y, 94, 4, "c39a81"); px(x + 29, y + 4, 34, 17, "182331"); px(x + 35, y + 9, 19, 2, c); px(x + 35, y + 28, 22, 3, "d2c0ae"); chair(x + 37, y + 45); };
+  const shelf = (x, y) => { px(x, y, 49, 21, "6e5961"); px(x + 3, y + 4, 43, 12, "373247"); ["aa826c", "6e9d99", "8477a0", "c0a181", "79a0bd", "a47687"].forEach((c, i) => px(x + 5 + i * 7, y + 6, 5, 9, c)); };
+  px(24, 27, 784, 444, "0b101a"); px(28, 32, 776, 432, "222c3c");
+  for (const [x, y, w, h, name, wall] of ROOMS) {
+    px(x, y, w, h, wall); px(x + 6, y + 6, w - 12, h - 12, "303c50"); px(x + w / 2 - 17, y < 200 ? y + h - 6 : y, 34, 6, "6c7d91");
+    px(x + 13, y + 15, w - 26, 22, "222b3c"); px(x + 13, y + 15, 3, 22, wall); text(x + 22, y + 30, name, "cbd7e6"); plant(x + w - 33, y + h - 38);
+  }
+  desk(71, 91, "efbe85"); shelf(194, 84); desk(318, 91, "cfaaf3"); desk(430, 91, "bf9df3"); desk(581, 91, "77d9b8"); desk(691, 91, "77d9b8"); desk(56, 352, "84c6df"); shelf(190, 353); desk(580, 352, "e9a88f"); shelf(723, 351);
+  px(342, 349, 147, 91, "55475a"); px(355, 371, 116, 42, "a17d68"); px(355, 371, 116, 4, "c3a088");
+  for (const x of [367, 401, 435]) { chair(x, 350, "7b718e"); chair(x, 416, "7b718e"); }
+  plant(45, 235); plant(768, 235); text(204, 250, "MAIN HALL", "8294ac");
+  return `<svg aria-hidden="true" viewBox="0 0 832 496" shape-rendering="crispEdges">${s}</svg>`;
+})();
+
+function office() {
+  const t = type(sel), w = worker(t), label = x => x.worker || x.name, seats = {};
+  // At least 28 px between markers, so a status mark is never covered by its neighbor.
+  const spot = room => { const i = seats[room] = (seats[room] ?? -1) + 1; return `left:calc(${(ROOMS[room][0] + 40) / 8.32}% + ${i} * max(4.81cqw, 28px));top:${(ROOMS[room][1] + 104) / 4.96}%`; };
+  const markers = TYPES.map(x => {
+    const s = groupStatus(x), lead = x.workers.find(v => statusOf(v) === s), group = groupLabel(x, s);
+    const name = x.workers.length === 1 && x.workers[0][0];
+    const room = off && x.room === 4 ? (x.id === "student" ? 3 : 1) : x.room;
+    return `<button class="marker" id="m-${x.id}" data-act="agent" data-v="${x.id}" aria-pressed="${x === t}" aria-label="${label(x)}, ${group}${room === 4 ? ", in the meeting room" : ""}" style="${spot(room)}">${marker(x.id, 22, saved[x.id].color, s)}${x === t ? `<span class="tag">${label(x)}</span>` : ""}<span class="tip"><b>${label(x)}</b>${group}${name ? " · " + name : ""}${room === 4 ? "<br>In the meeting room" : ""}${!off && lead[4] ? "<br>" + lead[4] : ""}</span></button>`;
+  }).join("");
+  const list = TYPES.map(x => {
+    const status = groupStatus(x);
+    return `<button class="row" id="a-${x.id}" data-act="agent" data-v="${x.id}" aria-pressed="${x === t}">${marker(x.id, 28, saved[x.id].color, status)}<span><b>${label(x)}</b><small>${groupLabel(x, status)}${!off && x.room === 4 ? " · In the meeting room" : ""}</small></span></button>`;
+  }).join("");
+  let now = "No current work.";
+  if (off) now = "Not known while the Hub is disconnected.";
+  else if (w[3] === "Collaborating" && t.room === 4) now = `In the meeting room since ${w[5]}. ${w[4]}`;
+  else if (w[4]) now = `${w[4]} Since ${w[5]}.`;
+  const git = off ? "Disconnected" : "Up to date";
+  return `${off ? "" : '<button class="waiting" id="waiting" data-act="agent" data-v="project-manager">Project manager is waiting for your response</button>'}
+  <div class="office"><section class="panel"><div class="head"><h2>Floor plan</h2><small>SimulationDev_App</small></div><div class="view"><div class="map">${PLAN}${markers}<button class="marker git" id="m-git" style="${spot(5)};transform:translate(-10px,-50%)" aria-label="GitHub status, ${git}. Automatic check, not a worker.">Git check<span class="tip"><b>GitHub status</b>${git}<br>Automatic check, not a worker.</span></button></div></div></section>
+  <div class="side"><section class="panel"><div class="head"><h2>Agents</h2><small>${TYPES.length}</small></div><div class="types">${list}</div></section>
+    <section class="panel details" aria-labelledby="dh"><div class="preview">${badge(t, w, saved[sel])}<div><h2 id="dh">${w[0] || label(t)}</h2><small>${w[0] ? label(t) + " · " : w[1] ? `ID ${w[1]} · ` : ""}${statusOf(w)}</small>${w[7] ? `<br><small>${w[7]}</small>` : ""}
+      <h3>Now</h3><p>${now}</p>${!off && w[6] ? `<p class="note"><b>Waiting for you</b><br>${w[6]}</p>` : ""}</div></div>
+      ${workerRows(t, saved[sel])}
+      ${SKILLS[sel] ? `${stale === sel ? staleWarning : ""}<h3>What it does</h3><p>${SKILLS[sel][0][0][0]}</p>` : `<p class="note">${noSkills}</p>`}
+      <button class="btn" style="margin-top:10px" id="open" data-act="tab" data-v="studio">Skills and badge</button></section></div></div>`;
+}
+
+function render() {
+  const had = document.activeElement && document.activeElement.id, left = $(".view") ? $(".view").scrollLeft : 0, down = $(".office .types") ? $(".office .types").scrollTop : 0, page = window.scrollY;
+  $("#app").innerHTML = tab === "studio" ? studio() : office();
+  for (const v of ["office", "studio"]) tab === v ? $("#tab-" + v).setAttribute("aria-current", "page") : $("#tab-" + v).removeAttribute("aria-current");
+  $("#live").textContent = off ? "● Disconnected" : "● Live"; $("#live").classList.toggle("off", off);
+  $("#st-stale").setAttribute("aria-pressed", !!stale); $("#st-off").setAttribute("aria-pressed", off); $("#st-web").setAttribute("aria-pressed", web);
+  if ($(".view")) {
+    const list = $(".office .types"), row = $("#a-" + sel);
+    $(".view").scrollLeft = left;
+    list.scrollTop = Math.min(row.offsetTop - 4, Math.max(down, row.offsetTop + row.offsetHeight + 4 - list.clientHeight));
+  }
+  const e = had && document.getElementById(had);
+  if (e && e !== document.activeElement) e.focus({ preventScroll: true });
+  if (tab === "office") window.scrollTo(0, page);
+  if (dirty()) window.addEventListener("beforeunload", warnBeforeClose);
+  else window.removeEventListener("beforeunload", warnBeforeClose);
+  $("#say").textContent = tab === "studio" && message ? message.text : "";
+}
+function trySave() { const ok = save(); render(); focus(ok ? "find" : "save"); }
+
+const ACTIONS = {
+  tab: v => { if (v !== tab) go(v === "studio" ? "t-" + sel : "tab-office", () => { tab = v; }); },
+  type: v => { if (v !== sel) go("t-" + v, () => pick(v)); },
+  agent: v => { pick(v); render(); },
+  who: v => { who[sel] = +v; render(); },
+  save: trySave,
+  cancel: () => { draft = { ...saved[sel] }; message = null; render(); focus("find"); },
+  reset: () => {
+    const t = owner(ICONS[sel].color);
+    draft = resetLook();
+    message = t && dirty() ? { text: `Lanyard and background are back to default. ${COLORS[ICONS[sel].color]} is now used by ${t.name}, so the color stays. Not saved yet.` } : null;
+    render(); focus(dirty() ? "save" : "find");
+  },
+  find: () => { tab = "office"; render(); const m = $("#m-" + sel); m.scrollIntoView({ block: "center", inline: "center" }); m.focus(); },
+  sources: () => { sources = !sources; render(); },
+  ask: v => {
+    $("#ask").close();
+    if (v === "stay") return;
+    if (v === "save" && !save()) { render(); focus("save"); return; }
+    next();
+  },
+  state: v => {
+    if (v === "restart") { restart(); return render(); }
+    if (v === "off") { off = !off; return render(); }
+    if (v === "web") return go("st-web", () => { tab = "studio"; web = !web; });
+    if (v === "norole") return go("t-fallback", () => { tab = "studio"; pick("fallback"); });
+    if (v === "stale" && !SKILLS[sel]) return go("t-programmer", () => { tab = "studio"; pick("programmer"); stale = "programmer"; });
+    tab = "studio";
+    if (v === "stale") stale = stale === sel ? "" : sel;
+    if (v === "fail") { web = false; if (!dirty()) draft.color = Object.keys(COLORS).find(c => c !== draft.color && !owner(c)); failNext = true; return trySave(); }
+    render();
+  }
+};
+document.addEventListener("click", e => { const b = e.target.closest("[data-act]"); if (b) ACTIONS[b.dataset.act](b.dataset.v); });
+document.addEventListener("change", e => { if (e.target.name in draft) { draft[e.target.name] = e.target.value; message = null; render(); } });
+restart();
+render();
+</script>
+</body>
+</html>
