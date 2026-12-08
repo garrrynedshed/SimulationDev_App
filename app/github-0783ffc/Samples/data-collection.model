@@ -1,0 +1,206 @@
+{
+  "format": "line-simulator-model",
+  "version": 1,
+  "simulation": {
+    "run": {
+      "declarations": "variable Count number = 0\nattribute Serial number\nattribute EnterTime number\nattribute LeftS1 number\nattribute StartS2 number\nattribute Blocked number\nattribute BufferWait number\nattribute TimeInLine number",
+      "hours": 0.12,
+      "warmup": 0,
+      "repeats": 2,
+      "seed": 1
+    },
+    "elements": [
+      {
+        "id": "e1",
+        "type": "create",
+        "name": "In",
+        "x": 30,
+        "y": 60,
+        "values": {
+          "arrivals": "always",
+          "interval": {
+            "value": null,
+            "unit": "min"
+          }
+        },
+        "to": [
+          "e2"
+        ]
+      },
+      {
+        "id": "e2",
+        "type": "assign",
+        "name": "Number part",
+        "x": 170,
+        "y": 60,
+        "values": {
+          "lines": "Count = Count + 1\nSerial = Count\nEnterTime = TimeNow"
+        },
+        "to": [
+          "e3"
+        ]
+      },
+      {
+        "id": "e3",
+        "type": "station",
+        "name": "S1",
+        "x": 310,
+        "y": 60,
+        "values": {
+          "cycle": {
+            "value": 30,
+            "unit": "s"
+          },
+          "cycleVaries": "same",
+          "breakdownEvery": {
+            "value": null,
+            "unit": "h"
+          },
+          "repair": {
+            "value": null,
+            "unit": "min"
+          },
+          "changeoverEvery": null,
+          "changeover": {
+            "value": null,
+            "unit": "min"
+          },
+          "changeoverVaries": "same"
+        },
+        "to": [
+          "e4"
+        ],
+        "breakdowns": false,
+        "changeovers": false
+      },
+      {
+        "id": "e4",
+        "type": "assign",
+        "name": "Stamp departure",
+        "x": 450,
+        "y": 60,
+        "values": {
+          "lines": "LeftS1 = TimeNow"
+        },
+        "to": [
+          "e5"
+        ]
+      },
+      {
+        "id": "e5",
+        "type": "collection",
+        "name": "S1 departures",
+        "x": 590,
+        "y": 60,
+        "values": {
+          "csvFile": "s1-departures.csv",
+          "columns": "Serial\nLeftS1 | Left S1 | s",
+          "csvRepeats": "first",
+          "csvStyle": "standard"
+        },
+        "to": [
+          "e6"
+        ]
+      },
+      {
+        "id": "e6",
+        "type": "buffer",
+        "name": "Rack",
+        "x": 730,
+        "y": 60,
+        "values": {
+          "holds": 1
+        },
+        "to": [
+          "e7"
+        ]
+      },
+      {
+        "id": "e7",
+        "type": "assign",
+        "name": "Stamp start",
+        "x": 590,
+        "y": 230,
+        "values": {
+          "lines": "StartS2 = TimeNow"
+        },
+        "to": [
+          "e8"
+        ]
+      },
+      {
+        "id": "e8",
+        "type": "station",
+        "name": "S2",
+        "x": 450,
+        "y": 230,
+        "values": {
+          "cycle": {
+            "value": 50,
+            "unit": "s"
+          },
+          "cycleVaries": "same",
+          "breakdownEvery": {
+            "value": null,
+            "unit": "h"
+          },
+          "repair": {
+            "value": null,
+            "unit": "min"
+          },
+          "changeoverEvery": null,
+          "changeover": {
+            "value": null,
+            "unit": "min"
+          },
+          "changeoverVaries": "same"
+        },
+        "to": [
+          "e9"
+        ],
+        "breakdowns": false,
+        "changeovers": false
+      },
+      {
+        "id": "e9",
+        "type": "assign",
+        "name": "Calculate times",
+        "x": 310,
+        "y": 230,
+        "values": {
+          "lines": "Blocked = LeftS1 - EnterTime - 30\nBufferWait = StartS2 - LeftS1\nTimeInLine = TimeNow - EnterTime"
+        },
+        "to": [
+          "e10"
+        ]
+      },
+      {
+        "id": "e10",
+        "type": "collection",
+        "name": "Finished parts",
+        "x": 170,
+        "y": 230,
+        "values": {
+          "csvFile": "finished-parts.csv",
+          "columns": "Serial\nCount\nEnterTime\nBlocked\nBufferWait\nTimeInLine | Time in line | s",
+          "csvRepeats": "first",
+          "csvStyle": "standard"
+        },
+        "to": [
+          "e11"
+        ]
+      },
+      {
+        "id": "e11",
+        "type": "dispose",
+        "name": "Out",
+        "x": 30,
+        "y": 230,
+        "values": {
+          "countAs": "output"
+        },
+        "to": []
+      }
+    ]
+  }
+}

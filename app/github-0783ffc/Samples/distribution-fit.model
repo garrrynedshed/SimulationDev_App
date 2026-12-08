@@ -1,0 +1,107 @@
+{
+  "format": "line-simulator-model",
+  "version": 1,
+  "simulation": {
+    "run": {
+      "declarations": null,
+      "hours": 8,
+      "warmup": 0,
+      "repeats": 3,
+      "seed": 1
+    },
+    "elements": [
+      {
+        "id": "e1",
+        "type": "create",
+        "name": "Demand",
+        "x": 40,
+        "y": 60,
+        "values": {
+          "arrivals": "random",
+          "firstArrival": "interval",
+          "interval": {
+            "value": 60,
+            "unit": "s"
+          }
+        },
+        "to": [
+          "e2"
+        ]
+      },
+      {
+        "id": "e2",
+        "type": "collection",
+        "name": "Admitted arrivals",
+        "x": 240,
+        "y": 60,
+        "values": {
+          "csvFile": "fit-arrivals.csv",
+          "columns": "LineEntry | Admission time | s",
+          "csvRepeats": "all",
+          "csvStyle": "standard"
+        },
+        "to": [
+          "e3"
+        ]
+      },
+      {
+        "id": "e3",
+        "type": "process",
+        "name": "Inspect part",
+        "x": 440,
+        "y": 60,
+        "values": {
+          "resourceMode": "single",
+          "resource": "e6",
+          "resourceMembers": null,
+          "work": {
+            "value": "TRIANGULAR(15,35,70)",
+            "unit": "s"
+          },
+          "workVaries": "formula"
+        },
+        "to": [
+          "e4"
+        ]
+      },
+      {
+        "id": "e4",
+        "type": "collection",
+        "name": "Completed inspections",
+        "x": 640,
+        "y": 60,
+        "values": {
+          "csvFile": "fit-service.csv",
+          "columns": "WorkingTime | Inspection service | s\nWaitingTime | Queue wait | s\nElapsedInLine | Time in line | s",
+          "csvRepeats": "all",
+          "csvStyle": "standard"
+        },
+        "to": [
+          "e5"
+        ]
+      },
+      {
+        "id": "e5",
+        "type": "dispose",
+        "name": "Finished",
+        "x": 840,
+        "y": 60,
+        "values": {
+          "countAs": "output"
+        },
+        "to": []
+      },
+      {
+        "id": "e6",
+        "type": "resource",
+        "name": "Inspector",
+        "x": 440,
+        "y": 245,
+        "values": {
+          "count": 1
+        },
+        "to": []
+      }
+    ]
+  }
+}
