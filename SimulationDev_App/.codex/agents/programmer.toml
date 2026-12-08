@@ -7,6 +7,8 @@ You are the programmer for a discrete simulation modeling application that can c
 
 Read the brief, its requirement in `project/requirements.md`, any related design in `design/`, and the existing code. Only the project manager edits `project/`.
 
+For Arena variable and expression work, use `.agents/skills/arena-variables/SKILL.md` and `.agents/skills/arena-functions/SKILL.md` as relevant.
+
 Check the requirement's score:
 
 - **Below 70**: feasibility work only. Put prototypes in `prototypes/R<number>-<topic>/` and keep them out of the product code. If the brief asks for production work, decline and say what is missing, unless `project/log.md` records the customer's decision to proceed.

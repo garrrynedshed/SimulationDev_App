@@ -13,6 +13,7 @@ public sealed class ModelCanvas : FrameworkElement
 {
     public const double NodeHeight = 80;
     private const double PortRadius = 12, WireReach = 7, MinZoom = 0.2, MaxZoom = 2.5;
+    private const double InletHalfSize = 5;
     private enum Gesture { None, Pan, Move, Connect, Resize }
 
     private readonly Workspace workspace;
@@ -89,6 +90,13 @@ public sealed class ModelCanvas : FrameworkElement
         // One or two exits keep their familiar places. More, as on an N-way Decide, are spread evenly.
         return new(box.Right, box.Top + box.Height * (exits < 2 ? .5 : exits == 2 ? exit == 0 ? .4 : .775 : (exit + 1.0) / (exits + 1)));
     }
+    public static Point? InletOf(Element e)
+    {
+        if (!e.Kind.CanBeConnectedTo) return null;
+        var box = BoxOf(e);
+        return new(box.Left, box.Top + box.Height / 2);
+    }
+    private static Point InletEdge(Point inlet) => inlet - new Vector(InletHalfSize, 0);
     private static Rect Handle(Element e)
     {
         var box = BoxOf(e);
@@ -140,7 +148,7 @@ public sealed class ModelCanvas : FrameworkElement
                 {
                     var source = BoxOf(e);
                     var target = BoxOf(to);
-                    var end = new Point(target.Left - 3, target.Top + target.Height / 2);
+                    var end = InletOf(to) is { } inlet ? InletEdge(inlet) : new Point(target.Left - 3, target.Top + target.Height / 2);
                     double bottom = Math.Min(source.Bottom, target.Bottom), top = Math.Max(source.Top, target.Top);
                     double turn = top - bottom >= 24 ? (top + bottom) / 2 : Math.Max(source.Bottom, target.Bottom) + 24;
                     yield return (e, i, Path(PortOf(e, i) + new Vector(5, 0), end, StubOf(e), turn), end);
@@ -148,6 +156,8 @@ public sealed class ModelCanvas : FrameworkElement
     }
     private static double StubOf(Element e) => e.To.Length > 1 ? 18 : 4; // leaves space for the exit's name
     private Element? ElementAt(Point model) => Doc.Elements.FindLast(e => BoxOf(e).Contains(model));
+    private Element? ConnectionTargetAt(Point model) => ElementAt(model) ?? Doc.Elements.FindLast(e =>
+        InletOf(e) is { } inlet && (inlet - model).Length <= PortRadius);
     private (string Id, int Exit)? PortAt(Point model)
     {
         foreach (var e in Doc.Elements.Reverse())
@@ -220,8 +230,8 @@ public sealed class ModelCanvas : FrameworkElement
         if (was == Gesture.Connect)
         {
             if (!dragged) view.Select(port.Id, port.Exit);
-            else if (ElementAt(ToModel(p)) is { } to) view.Say(workspace.Editor.Connect(port.Id, port.Exit, to.Id));
-            else view.Say("Let go on an element to connect to it.");
+            else if (ConnectionTargetAt(ToModel(p)) is { } to) view.Say(workspace.Editor.Connect(port.Id, port.Exit, to.Id));
+            else view.Say("Let go on an inlet or block to connect to it.");
         }
         InvalidateVisual();
     }
@@ -340,7 +350,8 @@ public sealed class ModelCanvas : FrameworkElement
         var stuck = workspace.Failure?.Keys.Select(k => workspace.Structure.ByKey(k)?.Id).ToHashSet() ?? [];
         var limiting = words?.Result.Limiting.Select(k => workspace.Structure.ByKey(k)?.Id).ToHashSet() ?? [];
         var mouse = ToModel(last);
-        var over = gesture == Gesture.Connect && moved ? ElementAt(mouse) : dropping is { } t && ElementTypes.Get(t.Type).IsAttachment ? ElementAt(ToModel(t.At)) : null;
+        bool connecting = gesture == Gesture.Connect && moved;
+        var over = connecting ? ConnectionTargetAt(mouse) : dropping is { } t && ElementTypes.Get(t.Type).IsAttachment ? ElementAt(ToModel(t.At)) : null;
         var insertInto = dropping is { } n && Editor.CanInsert(n.Type) && ElementAt(ToModel(n.At)) == null ? WireAt(ToModel(n.At)) : null;
 
         foreach (var w in Wires())
@@ -353,11 +364,15 @@ public sealed class ModelCanvas : FrameworkElement
         }
         foreach (var e in Doc.Elements)
         {
-            bool canTake = gesture == Gesture.Connect && moved && e.Id != port.Id && e.Kind.CanBeConnectedTo
+            bool canTake = connecting && e.Id != port.Id && e.Kind.CanBeConnectedTo
                 || dropping is { } drop && ElementTypes.Get(drop.Type).IsAttachment && e.Type == ElementTypes.Station;
-            DrawElement(d, e, words, unfinished.Contains(e.Id), stuck.Contains(e.Id), limiting.Contains(e.Id), canTake, over == e);
+            DrawElement(d, e, words, unfinished.Contains(e.Id), stuck.Contains(e.Id), limiting.Contains(e.Id), canTake, over == e, connecting);
         }
-        if (gesture == Gesture.Connect && moved && Doc.Find(port.Id) is { } from) d.DrawGeometry(null, TemporaryPen, Path(PortOf(from, port.Exit), mouse, StubOf(from)));
+        if (connecting && Doc.Find(port.Id) is { } from)
+        {
+            var end = over != null && over.Id != from.Id && InletOf(over) is { } inlet ? InletEdge(inlet) : mouse;
+            d.DrawGeometry(null, TemporaryPen, Path(PortOf(from, port.Exit), end, StubOf(from)));
+        }
         if (dropping is { } ghost && !ElementTypes.Get(ghost.Type).IsAttachment)
         {
             var at = ToModel(ghost.At);
@@ -417,7 +432,7 @@ public sealed class ModelCanvas : FrameworkElement
         };
     }
 
-    private void DrawElement(DrawingContext d, Element e, Words? words, bool unfinished, bool stuck, bool limiting, bool canTake, bool over)
+    private void DrawElement(DrawingContext d, Element e, Words? words, bool unfinished, bool stuck, bool limiting, bool canTake, bool over, bool connecting)
     {
         var box = BoxOf(e);
         double corner = e.Type is ElementTypes.Create or ElementTypes.Dispose ? 16 : 4;
@@ -449,6 +464,13 @@ public sealed class ModelCanvas : FrameworkElement
                 left += share * bar.Width;
             }
             d.DrawRectangle(null, BarPen, bar);
+        }
+
+        if (InletOf(e) is { } inlet)
+        {
+            bool active = connecting && canTake && over;
+            d.DrawRectangle(active ? Ui.ActionSoft : Ui.White, active ? TargetPen : WirePen,
+                new(inlet.X - InletHalfSize, inlet.Y - InletHalfSize, 2 * InletHalfSize, 2 * InletHalfSize));
         }
 
         for (int i = 0; i < e.To.Length; i++)

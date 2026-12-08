@@ -35,6 +35,15 @@ internal static class Program
                 foreach (var glyph in Glyphs(child)) yield return glyph;
     }
 
+    private static IEnumerable<Rect> Rectangles(Drawing drawing)
+    {
+        if (drawing is GeometryDrawing { Geometry: RectangleGeometry rectangle }) yield return rectangle.Rect;
+        if (drawing is DrawingGroup group)
+            foreach (var child in group.Children)
+                foreach (var rect in Rectangles(child))
+                    yield return rect;
+    }
+
     [STAThread]
     private static void Main()
     {
@@ -120,8 +129,18 @@ internal static class Program
             var port = ModelCanvas.PortOf(Current(), 0);
             Check(port == new Point(Bounds().Right, Bounds().Top + Bounds().Height / 2), "Port follows resized edge.");
             var sink = ModelCanvas.BoxOf(workspace.Doc.Find(target)!);
+            var inlet = new Point(sink.Left, sink.Top + sink.Height / 2);
+            Check(ModelCanvas.InletOf(workspace.Doc.Find(target)!) == inlet && ModelCanvas.InletOf(Current()) == null,
+                "Dispose has a left inlet and Create has none.");
+            Pump();
+            var socket = new Rect(inlet - new Vector(5, 5), new Size(10, 10));
+            Check(Rectangles(VisualTreeHelper.GetDrawing(canvas)).Count(r => r == socket) == 1,
+                "Canvas renders the square socket at the eligible inlet.");
+            Drag(port, inlet - new Vector(8, 0));
+            Check(Current().To[0] == target, "Native mouse drag connects within the inlet halo outside the block.");
+            workspace.Editor.Undo();
             Drag(port, sink.TopLeft + new Vector(20, 20));
-            Check(Current().To[0] == target, "Native mouse drag connects from resized port at zoom.");
+            Check(Current().To[0] == target, "Native mouse drag still connects to the block body at zoom.");
             var b = Bounds();
             var point = new Point(b.Right - 25, b.Bottom - 8);
             view.Select(target);
@@ -140,7 +159,7 @@ internal static class Program
                 Check(Bounds() == b && ModelCanvas.PortOf(Current(), 0) == port && Current().To[0] == target,
                     "Saving and reopening the file restores block bounds, port and destination.");
                 var start = port + new Vector(5, 0);
-                var end = new Point(sink.Left - 3, sink.Top + sink.Height / 2);
+                var end = inlet - new Vector(5, 0);
                 var mid = start + (end - start) / 2;
                 Mouse(0x201, 1, mid);
                 Mouse(0x202, 0, mid);
