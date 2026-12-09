@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shiftloom · Visual identity draft</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f4ec;color:#20342d;font:16px/1.5 "Segoe UI",Arial,sans-serif}main,header{max-width:1120px;margin:auto;padding:0 clamp(18px,5vw,70px)}header{display:flex;justify-content:space-between;gap:1em;padding-top:25px;padding-bottom:16px;border-bottom:1px solid #b8c2b5;font:600 13px/1.4 Consolas,monospace}.hero{display:flex;align-items:center;gap:clamp(16px,4vw,52px);padding:clamp(32px,6vw,72px) 0}.hero svg{width:clamp(64px,13vw,144px);flex:none}.hero h1{font:650 clamp(44px,8vw,98px)/1 Bahnschrift,"Segoe UI",sans-serif;letter-spacing:-.065em;margin:0}.hero p{margin:.6em 0 0;color:#506159}.frame{background:#142f2a;color:#f2f5e8;border:1px solid #133029;border-radius:14px;overflow:hidden}.top,.controls{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 22px;flex-wrap:wrap}.top{border-bottom:1px solid #547168}.tag{color:#ebe4ff;background:#443765;border-radius:5px;padding:3px 10px;font-size:14px}.scene{display:block;width:100%;height:auto;background:radial-gradient(ellipse at 48% 100%,#294940,#142f2a 80%)}.scene text{font:600 16px 'Segoe UI',sans-serif;fill:#e3f0e4}.scene .sub{fill:#b7cec1;font:14px Consolas,monospace}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:#546d61;border-block:1px solid #546d61}.stats div{background:#203d34;padding:10px 20px}.stats span{display:block;color:#c2d2c5;font-size:13px}.stats b{font:600 17px/1.6 Bahnschrift,'Segoe UI',sans-serif}button{font:600 15px 'Segoe UI',sans-serif;border-radius:6px;border:1px solid #91ab9b;padding:8px 18px;background:transparent;color:inherit;cursor:pointer}button:first-child{background:#c8ef87;color:#163326;border-color:#c8ef87}.controls{justify-content:flex-start}.controls label{margin-left:auto}input{min-width:70px;flex:1;accent-color:#c8ef87}button:focus-visible,input:focus-visible{outline:3px solid #ffcc72;outline-offset:3px}h2{font:600 26px Bahnschrift,'Segoe UI',sans-serif;letter-spacing:-.03em;margin:38px 0 14px}.grid{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid #a9b8ac}.item{display:flex;align-items:center;gap:16px;padding:18px 8px;border-bottom:1px solid #bcc5bb}.item svg{width:40px;height:40px;flex:none;color:#275b4b}.item b,.item small{display:block}.item small{color:#4c6055;font-size:13px}.key{display:flex;gap:12px 20px;flex-wrap:wrap}.chip{display:inline-flex;align-items:center;gap:7px}.chip i{width:20px;height:16px;border:1px solid #53635b;border-radius:3px}.working{background:#2b7567}.broken{background:repeating-linear-gradient(90deg,#a3261c 0 4px,#f8b8b0 4px 6px)}.change{background:repeating-linear-gradient(0deg,#356db0 0 4px,#bad5f6 4px 6px)}.waiting{background:white}.blocked{background:repeating-linear-gradient(135deg,#59666e 0 4px,#c8cfd2 4px 6px)}footer{border-top:1px solid #b8c2b5;margin:32px 0;padding:16px 0;color:#526057;font-size:14px}@media(max-width:640px){.grid{grid-template-columns:repeat(2,1fr)}.item{gap:8px}.item svg{width:29px}.stats div{padding:8px}.stats b{font-size:14px}.controls label{margin-left:0}.scene .sub{display:none}}@media(max-width:400px){.grid{grid-template-columns:1fr}}
+</style>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs>
+<symbol id="Station" viewBox="0 0 32 32"><path d="M4 28 H28 M6 28 V6 H24 V10 H11 V24 H26 V28 M17 10 V14 L20 17 L23 14 V10 M15 21 H25" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="Part" viewBox="0 0 32 32"><path d="M4 10 L16 4 L28 10 V23 L16 29 L4 23 Z M4 10 L16 16 L28 10 M16 16 V29 M10 7 L22 13" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="Buffer" viewBox="0 0 32 32"><path d="M3 8 V26 H29 V8 M7 22 V15 H13 V22 Z M17 22 V11 H24 V22 Z M7 29 H10 M22 29 H25" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="Conveyor" viewBox="0 0 32 32"><path d="M7 13 H25 A5 5 0 0 1 25 23 H7 A5 5 0 0 1 7 13 Z M8 23 L6 28 M24 23 L26 28 M7 17 V19 M13 17 V19 M19 17 V19 M25 17 V19" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="Operator" viewBox="0 0 32 32"><path d="M10 9 A6 6 0 0 1 22 9 M8 10 H24 M11 12 A5 5 0 0 0 21 12 M4 28 V25 Q4 20 11 18 L16 23 L21 18 Q28 20 28 25 V28 Z M9 22 V28 M23 22 V28" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="Forklift" viewBox="0 0 32 32"><path d="M2 21 V15 H9 V6 H18 L21 16 V23 H17 M7 23 H11 M10 15 H17 L15 10 M24 4 V23 H31 M27 18 H31 M8 24 A3 3 0 1 1 2 24 A3 3 0 1 1 8 24 Z M17 24 A3 3 0 1 1 11 24 A3 3 0 1 1 17 24 Z" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</defs></svg>
+<header><strong>Process simulation</strong><span>Visual identity draft</span></header>
+<main><section class="hero"><svg viewBox="0 0 62 60" role="img" aria-label="Angular woven shuttle mark"><path d="M8 18 L20 6 H29 L17 18 L35 36 L29 42 L11 24 L8 27 L2 21 Z M24 48 L36 36 L42 42 L30 54 H21 Z" fill="#163f32"/><path d="M17 30 L38 9 H50 L23 36 Z M31 32 L49 14 H58 L58 17 L37 38 Z M40 41 L52 29 L58 35 L46 47 Z" fill="#5e8138"/></svg><div><h1>Shiftloom</h1><p>Working name · A shuttle crossing three process lanes</p></div></section>
+<section class="frame" aria-label="Simulated transfer cell playback"><div class="top"><strong>Transfer cell playback</strong><span class="tag">Simulated · one part</span></div>
+<svg class="scene" viewBox="0 0 720 186" aria-label="Part P-01 travels from the staging buffer to Press A" role="img">
+<defs><pattern id="dots" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#5e7d70"/></pattern></defs>
+<rect width="720" height="186" fill="url(#dots)" opacity=".5"/>
+<rect x="44" y="45" width="116" height="85" rx="7" fill="#23483c" stroke="#a7c3ae" stroke-dasharray="5 4"/>
+<use href="#Buffer" x="78" y="66" width="48" height="48" color="#d0ddcb"/>
+<path d="M160 95 H558" stroke="#acc3ad" stroke-width="2"/><rect x="175" y="104" width="370" height="15" rx="7" fill="#2f5346" stroke="#809d8a"/>
+<circle cx="185" cy="111" r="3" fill="#b8c6ad"/><circle cx="208" cy="111" r="3" fill="#b8c6ad"/><circle cx="231" cy="111" r="3" fill="#b8c6ad"/><circle cx="254" cy="111" r="3" fill="#b8c6ad"/><circle cx="277" cy="111" r="3" fill="#b8c6ad"/><circle cx="300" cy="111" r="3" fill="#b8c6ad"/><circle cx="323" cy="111" r="3" fill="#b8c6ad"/><circle cx="346" cy="111" r="3" fill="#b8c6ad"/><circle cx="369" cy="111" r="3" fill="#b8c6ad"/><circle cx="392" cy="111" r="3" fill="#b8c6ad"/><circle cx="415" cy="111" r="3" fill="#b8c6ad"/><circle cx="438" cy="111" r="3" fill="#b8c6ad"/><circle cx="461" cy="111" r="3" fill="#b8c6ad"/><circle cx="484" cy="111" r="3" fill="#b8c6ad"/><circle cx="507" cy="111" r="3" fill="#b8c6ad"/><circle cx="530" cy="111" r="3" fill="#b8c6ad"/>
+<rect x="558" y="45" width="116" height="85" rx="7" fill="#214338" stroke="#afc5af"/><use href="#Station" x="588" y="59" width="58" height="58" color="#e0ebd7"/>
+<g id="piece"><rect x="-17" y="-17" width="34" height="34" rx="7" fill="#c8ef87"/><use href="#Part" x="-14" y="-14" width="28" height="28" color="#1e4132"/></g>
+<text x="102" y="153" text-anchor="middle">Buffer B</text><text x="360" y="153" text-anchor="middle">Conveyor C</text><text x="616" y="153" text-anchor="middle">Press A</text>
+</svg>
+<div class="stats"><div><span>Part P-01</span><b id="location"></b></div><div><span>Buffer B occupancy</span><b id="count"></b></div><div><span>Press A</span><b><i id="stateMark"></i><span id="state" style="display:inline;color:inherit;font:inherit"></span></b></div></div>
+<div class="controls"><button id="play" type="button">Play</button><button id="step" type="button">Step 1 s</button><label for="time">Simulation time</label><input id="time" type="range" min="0" max="8" step="0.1" value="0"><output id="clock" for="time"></output></div></section>
+<h2>Element library</h2><div class="grid"><div class="item"><svg aria-hidden="true"><use href="#Station"/></svg><div><b>Station</b><small>Press frame and die</small></div></div><div class="item"><svg aria-hidden="true"><use href="#Part"/></svg><div><b>Part</b><small>Serialized workpiece</small></div></div><div class="item"><svg aria-hidden="true"><use href="#Buffer"/></svg><div><b>Buffer</b><small>Two-slot staging rack</small></div></div><div class="item"><svg aria-hidden="true"><use href="#Conveyor"/></svg><div><b>Conveyor</b><small>Roller transfer bed</small></div></div><div class="item"><svg aria-hidden="true"><use href="#Operator"/></svg><div><b>Operator</b><small>Shared labor resource</small></div></div><div class="item"><svg aria-hidden="true"><use href="#Forklift"/></svg><div><b>Forklift</b><small>Mast and lift carriage</small></div></div></div>
+<h2>Station states</h2><div class="key"><span class="chip"><i class="working"></i>Working</span><span class="chip"><i class="broken"></i>Broken down</span><span class="chip"><i class="change"></i>Changeover</span><span class="chip"><i class="waiting"></i>Waiting for parts</span><span class="chip"><i class="blocked"></i>Blocked, next buffer full</span></div>
+<footer>Alternate names under consideration · QueueWorks Studio / CycleTrace</footer></main>
+<script>
+const get = id => document.getElementById(id);
+const motion = matchMedia('(prefers-reduced-motion: reduce)');
+let t = 0, frame = 0, origin = 0;
+function render() {
+  const transit = t >= 2 && t < 6, working = t >= 6 && t < 8;
+  get('location').textContent = t < 2 ? 'Buffer B' : transit ? 'Conveyor C' : working ? 'Press A' : 'Completed';
+  get('count').textContent = (t < 2 ? '1' : '0') + ' / 2 parts';
+  get('state').textContent = working ? 'Working' : 'Waiting for parts';
+  get('stateMark').style.cssText = 'display:inline-block;width:10px;height:10px;border:1px solid #b7cec1;margin-right:7px;background:' + (working ? '#2b7567' : 'white');
+  const x = t < 2 ? 102 : transit ? (motion.matches ? 360 : 180 + (t-2)*90) : 616;
+  get('piece').setAttribute('transform','translate('+x+' 78)');
+  get('piece').style.display = t >= 8 ? 'none' : '';
+  get('clock').textContent = t.toFixed(1) + ' s';
+  get('time').value = t.toFixed(1);
+}
+function pause() { cancelAnimationFrame(frame); frame = 0; get('play').textContent = t >= 8 ? 'Replay' : 'Play'; }
+function tick(now) {
+  t = Math.min(8,(now-origin)/1000); render();
+  if (t >= 8) pause(); else frame = requestAnimationFrame(tick);
+}
+get('play').onclick = () => {
+  if (frame) return pause();
+  if (t >= 8) t = 0;
+  origin = performance.now()-1000*t; get('play').textContent = 'Pause'; frame = requestAnimationFrame(tick);
+};
+get('step').onclick = () => { t = Math.min(8,t+1); pause(); render(); };
+get('time').oninput = e => { t = Number(e.target.value); pause(); render(); };
+motion.addEventListener('change',render);
+document.addEventListener('visibilitychange',() => { if (document.hidden) pause(); });
+render();
+</script></html>

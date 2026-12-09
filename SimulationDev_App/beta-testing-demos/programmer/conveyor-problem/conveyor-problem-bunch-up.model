@@ -1,0 +1,649 @@
+{
+  "format": "line-simulator-model",
+  "version": 1,
+  "simulation": {
+    "run": {
+      "hours": 1,
+      "warmup": 0,
+      "repeats": 1,
+      "seed": 1
+    },
+    "elements": [
+      {
+        "id": "e1",
+        "type": "create",
+        "name": "Parts in",
+        "x": 30,
+        "y": 60,
+        "values": {
+          "arrivals": "distribution",
+          "firstArrival": "zero",
+          "interval": {
+            "value": 10,
+            "unit": "s"
+          }
+        },
+        "to": [
+          "e2"
+        ]
+      },
+      {
+        "id": "e2",
+        "type": "location",
+        "name": "Infeed",
+        "x": 180,
+        "y": 60,
+        "values": {},
+        "to": [
+          "e3"
+        ]
+      },
+      {
+        "id": "e3",
+        "type": "access",
+        "name": "Get on roller",
+        "x": 330,
+        "y": 60,
+        "values": {
+          "conveyor": "e21",
+          "cells": "1"
+        },
+        "to": [
+          "e4"
+        ]
+      },
+      {
+        "id": "e4",
+        "type": "convey",
+        "name": "Ride roller",
+        "x": 480,
+        "y": 60,
+        "values": {
+          "conveyor": "e21",
+          "destinationType": "location",
+          "destination": "e5",
+          "destinationFormula": null
+        },
+        "to": []
+      },
+      {
+        "id": "e5",
+        "type": "location",
+        "name": "Pack",
+        "x": 30,
+        "y": 230,
+        "values": {},
+        "to": [
+          "e6"
+        ]
+      },
+      {
+        "id": "e6",
+        "type": "seize",
+        "name": "Wait for packer",
+        "x": 180,
+        "y": 230,
+        "values": {
+          "resource": "e20",
+          "units": 1
+        },
+        "to": [
+          "e7"
+        ]
+      },
+      {
+        "id": "e7",
+        "type": "exit",
+        "name": "Get off roller",
+        "x": 330,
+        "y": 230,
+        "values": {
+          "conveyor": "e21"
+        },
+        "to": [
+          "e8"
+        ]
+      },
+      {
+        "id": "e8",
+        "type": "process",
+        "name": "Packing",
+        "x": 480,
+        "y": 230,
+        "values": {
+          "action": "delay",
+          "resourceMode": "single",
+          "resource": null,
+          "resourceMembers": null,
+          "units": 1,
+          "work": {
+            "value": 8,
+            "unit": "s"
+          },
+          "workVaries": "same"
+        },
+        "to": [
+          "e9"
+        ]
+      },
+      {
+        "id": "e9",
+        "type": "access",
+        "name": "Get on belt",
+        "x": 630,
+        "y": 230,
+        "values": {
+          "conveyor": "e22",
+          "cells": "1"
+        },
+        "to": [
+          "e10"
+        ]
+      },
+      {
+        "id": "e10",
+        "type": "release",
+        "name": "Free packer",
+        "x": 780,
+        "y": 230,
+        "values": {
+          "resource": "e20",
+          "units": 1
+        },
+        "to": [
+          "e11"
+        ]
+      },
+      {
+        "id": "e11",
+        "type": "convey",
+        "name": "Ride belt",
+        "x": 930,
+        "y": 230,
+        "values": {
+          "conveyor": "e22",
+          "destinationType": "location",
+          "destination": "e12",
+          "destinationFormula": null
+        },
+        "to": []
+      },
+      {
+        "id": "e12",
+        "type": "location",
+        "name": "Inspect",
+        "x": 30,
+        "y": 400,
+        "values": {},
+        "to": [
+          "e13"
+        ]
+      },
+      {
+        "id": "e13",
+        "type": "exit",
+        "name": "Get off belt",
+        "x": 180,
+        "y": 400,
+        "values": {
+          "conveyor": "e22"
+        },
+        "to": [
+          "e14"
+        ]
+      },
+      {
+        "id": "e14",
+        "type": "station",
+        "name": "Inspection",
+        "x": 330,
+        "y": 400,
+        "values": {
+          "cycle": {
+            "value": "4 + 18 * (MOD(Entity.SerialNumber, 3) == 0)",
+            "unit": "s"
+          },
+          "cycleVaries": "formula",
+          "changeoverEvery": null,
+          "changeover": {
+            "value": null,
+            "unit": "min"
+          },
+          "changeoverVaries": "same",
+          "breakdownEvery": {
+            "value": null,
+            "unit": "min"
+          },
+          "repair": {
+            "value": null,
+            "unit": "min"
+          }
+        },
+        "to": [
+          "e15"
+        ],
+        "breakdowns": false,
+        "changeovers": false
+      },
+      {
+        "id": "e15",
+        "type": "access",
+        "name": "Get on slat",
+        "x": 480,
+        "y": 400,
+        "values": {
+          "conveyor": "e23",
+          "cells": "1"
+        },
+        "to": [
+          "e16"
+        ]
+      },
+      {
+        "id": "e16",
+        "type": "convey",
+        "name": "Ride slat",
+        "x": 630,
+        "y": 400,
+        "values": {
+          "conveyor": "e23",
+          "destinationType": "location",
+          "destination": "e17",
+          "destinationFormula": null
+        },
+        "to": []
+      },
+      {
+        "id": "e17",
+        "type": "location",
+        "name": "Dispatch",
+        "x": 30,
+        "y": 570,
+        "values": {},
+        "to": [
+          "e18"
+        ]
+      },
+      {
+        "id": "e18",
+        "type": "exit",
+        "name": "Get off slat",
+        "x": 180,
+        "y": 570,
+        "values": {
+          "conveyor": "e23"
+        },
+        "to": [
+          "e19"
+        ]
+      },
+      {
+        "id": "e19",
+        "type": "dispose",
+        "name": "Dispatched",
+        "x": 330,
+        "y": 570,
+        "values": {
+          "countAs": "output"
+        },
+        "to": []
+      },
+      {
+        "id": "e20",
+        "type": "resource",
+        "name": "Packer",
+        "x": 30,
+        "y": 740,
+        "values": {
+          "count": 1
+        },
+        "to": []
+      },
+      {
+        "id": "e21",
+        "type": "conveyor",
+        "name": "Roller conveyor",
+        "x": 180,
+        "y": 740,
+        "values": {
+          "segments": "Infeed | Pack | 5",
+          "speed": 0.5,
+          "cellSize": 1,
+          "conveyorType": "accumulating"
+        },
+        "to": []
+      },
+      {
+        "id": "e22",
+        "type": "conveyor",
+        "name": "Belt conveyor",
+        "x": 330,
+        "y": 740,
+        "values": {
+          "segments": "Pack | Inspect | 6",
+          "speed": 0.5,
+          "cellSize": 1,
+          "conveyorType": "accumulating"
+        },
+        "to": []
+      },
+      {
+        "id": "e23",
+        "type": "conveyor",
+        "name": "Slat conveyor",
+        "x": 480,
+        "y": 740,
+        "values": {
+          "segments": "Inspect | Dispatch | 4",
+          "speed": 0.5,
+          "cellSize": 1,
+          "conveyorType": "nonAccumulating"
+        },
+        "to": []
+      }
+    ]
+  },
+  "animation": {
+    "workspace2d": {
+      "Version": 1,
+      "PlanAspectRatio": 1.5,
+      "Items": [
+        {
+          "Id": "e3",
+          "Label": "Get on roller",
+          "Symbol": "Part",
+          "Position": {
+            "X": 0,
+            "Y": 3
+          },
+          "ElementId": "e3",
+          "AnchorOnly": false
+        },
+        {
+          "Id": "e8",
+          "Label": "Packing",
+          "Symbol": "Operator",
+          "Position": {
+            "X": 100,
+            "Y": 3
+          },
+          "ElementId": "e8",
+          "AnchorOnly": false
+        },
+        {
+          "Id": "e9",
+          "Label": "Get on belt",
+          "Symbol": "Buffer",
+          "Position": {
+            "X": 90,
+            "Y": 50
+          },
+          "ElementId": "e9",
+          "AnchorOnly": true
+        },
+        {
+          "Id": "e14",
+          "Label": "Inspection",
+          "Symbol": "Station",
+          "Position": {
+            "X": 0,
+            "Y": 58
+          },
+          "ElementId": "e14",
+          "AnchorOnly": false
+        },
+        {
+          "Id": "e15",
+          "Label": "Get on slat",
+          "Symbol": "Buffer",
+          "Position": {
+            "X": 22,
+            "Y": 88
+          },
+          "ElementId": "e15",
+          "AnchorOnly": true
+        },
+        {
+          "Id": "e19",
+          "Label": "Dispatched",
+          "Symbol": "Part",
+          "Position": {
+            "X": 100,
+            "Y": 100
+          },
+          "ElementId": "e19",
+          "AnchorOnly": false
+        }
+      ],
+      "Paths": [
+        {
+          "Id": "roller",
+          "Label": "Roller path",
+          "Points": [
+            {
+              "X": 27,
+              "Y": 16
+            },
+            {
+              "X": 75,
+              "Y": 16
+            }
+          ],
+          "Conveyor": {
+            "Id": "e21",
+            "Style": "roller",
+            "Width": 32
+          }
+        },
+        {
+          "Id": "belt",
+          "Label": "Belt path",
+          "Points": [
+            {
+              "X": 85,
+              "Y": 50
+            },
+            {
+              "X": 27,
+              "Y": 50
+            }
+          ],
+          "Conveyor": {
+            "Id": "e22",
+            "Style": "belt",
+            "Width": 32
+          }
+        },
+        {
+          "Id": "slat",
+          "Label": "Slat path",
+          "Points": [
+            {
+              "X": 27,
+              "Y": 88
+            },
+            {
+              "X": 71,
+              "Y": 88
+            }
+          ],
+          "Conveyor": {
+            "Id": "e23",
+            "Style": "slat",
+            "Width": 32
+          }
+        }
+      ]
+    },
+    "modelNotes": [
+      {
+        "id": "sample-goal",
+        "x": 30,
+        "y": -150,
+        "width": 900,
+        "text": "Example problem\nParts ride a roller conveyor to Pack, a belt to Inspect and a slat conveyor to Dispatch. One part arrives every 10 s. Here the belt keeps running and parts bunch up behind one that waits for Inspection. The first hour dispatches 356 parts. The Conveyor problem sample, where the whole belt stops, dispatches 314."
+      },
+      {
+        "id": "sample-e1",
+        "x": 30,
+        "y": 900,
+        "width": 315,
+        "text": "Parts in\nMakes one part every 10 s, the first at 0 s."
+      },
+      {
+        "id": "sample-e2",
+        "x": 365,
+        "y": 900,
+        "width": 315,
+        "text": "Infeed\nWhere the roller conveyor starts."
+      },
+      {
+        "id": "sample-e3",
+        "x": 700,
+        "y": 900,
+        "width": 315,
+        "text": "Get on roller\nWaits for 1 free cell on the roller conveyor."
+      },
+      {
+        "id": "sample-e4",
+        "x": 1035,
+        "y": 900,
+        "width": 315,
+        "text": "Ride roller\nRides to Pack."
+      },
+      {
+        "id": "sample-e5",
+        "x": 30,
+        "y": 1030,
+        "width": 315,
+        "text": "Pack\nWhere the roller conveyor ends and the belt starts."
+      },
+      {
+        "id": "sample-e6",
+        "x": 365,
+        "y": 1030,
+        "width": 315,
+        "text": "Wait for packer\nThe part waits on the roller until the packer is free."
+      },
+      {
+        "id": "sample-e7",
+        "x": 700,
+        "y": 1030,
+        "width": 315,
+        "text": "Get off roller\nGives back its cell on the roller conveyor."
+      },
+      {
+        "id": "sample-e8",
+        "x": 1035,
+        "y": 1030,
+        "width": 315,
+        "text": "Packing\nTakes 8 s."
+      },
+      {
+        "id": "sample-e9",
+        "x": 30,
+        "y": 1160,
+        "width": 315,
+        "text": "Get on belt\nWaits for 1 free cell on the belt. The part keeps the packer while it waits."
+      },
+      {
+        "id": "sample-e10",
+        "x": 365,
+        "y": 1160,
+        "width": 315,
+        "text": "Free packer\nThe packer can take the next part."
+      },
+      {
+        "id": "sample-e11",
+        "x": 700,
+        "y": 1160,
+        "width": 315,
+        "text": "Ride belt\nRides to Inspect."
+      },
+      {
+        "id": "sample-e12",
+        "x": 1035,
+        "y": 1160,
+        "width": 315,
+        "text": "Inspect\nWhere the belt ends and the slat conveyor starts."
+      },
+      {
+        "id": "sample-e13",
+        "x": 30,
+        "y": 1290,
+        "width": 315,
+        "text": "Get off belt\nThe part waits on the belt until Inspection is free."
+      },
+      {
+        "id": "sample-e14",
+        "x": 365,
+        "y": 1290,
+        "width": 315,
+        "text": "Inspection\nTakes 4 s, and 22 s for every third part."
+      },
+      {
+        "id": "sample-e15",
+        "x": 700,
+        "y": 1290,
+        "width": 315,
+        "text": "Get on slat\nWaits for 1 free cell on the slat conveyor."
+      },
+      {
+        "id": "sample-e16",
+        "x": 1035,
+        "y": 1290,
+        "width": 315,
+        "text": "Ride slat\nRides to Dispatch."
+      },
+      {
+        "id": "sample-e17",
+        "x": 30,
+        "y": 1420,
+        "width": 315,
+        "text": "Dispatch\nWhere the slat conveyor ends."
+      },
+      {
+        "id": "sample-e18",
+        "x": 365,
+        "y": 1420,
+        "width": 315,
+        "text": "Get off slat\nGives back its cell on the slat conveyor."
+      },
+      {
+        "id": "sample-e19",
+        "x": 700,
+        "y": 1420,
+        "width": 315,
+        "text": "Dispatched\nCounts the part as output."
+      },
+      {
+        "id": "sample-e20",
+        "x": 1035,
+        "y": 1420,
+        "width": 315,
+        "text": "Packer\nOne packer."
+      },
+      {
+        "id": "sample-e21",
+        "x": 30,
+        "y": 1550,
+        "width": 315,
+        "text": "Roller conveyor\n5 m at 0.5 m/s, 1 m cells. Parts bunch up."
+      },
+      {
+        "id": "sample-e22",
+        "x": 365,
+        "y": 1550,
+        "width": 315,
+        "text": "Belt conveyor\n6 m at 0.5 m/s, 1 m cells.\nWhen a part stands on it: Parts behind it bunch up."
+      },
+      {
+        "id": "sample-e23",
+        "x": 700,
+        "y": 1550,
+        "width": 315,
+        "text": "Slat conveyor\n4 m at 0.5 m/s, 1 m cells. The whole belt stops."
+      }
+    ]
+  }
+}

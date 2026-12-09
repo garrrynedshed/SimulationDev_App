@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Conveyor style and object size, mockup</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#e9edef;color:#1b252c;font:14px/1.45 "Segoe UI",Arial,sans-serif}
+header{background:#26343c;color:#fff;padding:8px 16px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+h1,h2{font-family:Bahnschrift,"Segoe UI",sans-serif;font-weight:600;margin:0}h1{font-size:18px}h2{font-size:16px}
+button,select,input[type=number]{font:inherit;padding:5px 10px;border:1px solid #75838c;background:#fff;color:#1b252c}
+input[type=number]{width:84px;text-align:right}#play{background:#0b5a86;border-color:#0b5a86;color:#fff;min-width:72px}
+:focus-visible{outline:3px solid #0b5a86;outline-offset:2px}header :focus-visible{outline-color:#fff}
+.mock{border:3px dashed #000;background:#fff;color:#1b252c;padding:5px 8px;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+.tag{background:#f3f1fb;color:#4b3f8f;padding:2px 8px;font-weight:600}
+main{padding:12px 16px;display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start}
+#stage{max-width:100%}#scroll{overflow:auto;border:1px solid #75838c;background:#fff}svg{display:block}
+.bar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:8px 0}
+#say{min-height:2.9em;max-width:800px;margin:8px 0;padding:6px 10px;background:#f7f9f9;border:1px solid #b9c3c9}#say.bad{background:#fdeeec;border-color:#a3261c;color:#a3261c}
+#panel{width:290px;background:#f7f9f9;border:1px solid #b9c3c9;padding:12px}fieldset{border:0;margin:0;padding:0;min-width:0}
+#panel p{margin:6px 0}.small{font-size:12px;color:#4f5d66}.field{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:8px 0}
+legend{padding:0;font-weight:600}.styles{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0 10px}
+.styles label{border:1px solid #75838c;background:#fff;padding:5px;cursor:pointer}.styles label:has(:checked){outline:3px solid #0b5a86;outline-offset:-2px;background:#e2eff6;font-weight:600}
+.styles label:has(:focus-visible){box-shadow:0 0 0 3px #1b252c}.styles input:focus-visible{outline:0}.styles svg{width:100%;height:44px}
+[data-obj]{cursor:pointer}[data-h]{cursor:move}svg [tabindex]:focus{outline:0}svg [tabindex]:focus-visible .ring{stroke:#1b252c;stroke-width:3}.halo{stroke:transparent}svg [tabindex]:focus-visible .halo{stroke:#1b252c}
+details{flex-basis:100%;max-width:1110px;background:#f7f9f9;border:1px solid #b9c3c9;padding:8px 12px}summary{cursor:pointer;font-weight:600}
+table{border-collapse:collapse}th,td{border:1px solid #b9c3c9;padding:4px 8px;text-align:left;vertical-align:top}[hidden]{display:none!important}
+</style>
+<header><h1>Animation</h1><span>Mockup, sample data</span>
+<label>Zoom to area <select id="zoom"><option value="fit">Full floor plan</option><option value="pack">Packing area</option></select></label>
+<button id="undo" type="button">Undo layout</button><button id="redo" type="button">Redo layout</button><button id="save" type="button">Save</button><span id="dirty"></span>
+<div class="mock">Mockup <button id="reopen" type="button">Close and reopen the file</button><button id="reset" type="button">Start over</button></div></header>
+<main>
+<div id="stage">
+<div id="scroll"><svg id="floor" width="800" height="440" viewBox="0 0 800 440" role="group" aria-label="Animation floor plan"></svg></div>
+<div id="say" role="status"></div>
+<div class="bar"><button id="play" type="button">Play</button><button id="step" type="button">Step 1 s</button><button id="rewind" type="button">Back to start</button>
+<label>Time <input id="time" type="range" min="0" max="20" step="0.1" value="0"></label><output id="clock"></output><span class="tag">Sample playback, not a simulation result</span></div>
+<div class="mock"><label>Mockup: conveyor state <select id="mode"><option value="none">Not recorded (today's app)</option><option value="rec">Recorded (needs new work)</option></select></label><span id="modeNote" class="small"></span></div>
+</div>
+<aside id="panel" aria-label="Selected object">
+<div class="field"><label for="object">Object</label><select id="object"></select></div>
+<p id="none">Choose an object on the floor plan or in the list.</p>
+<fieldset id="edit">
+<div data-for="line">
+<fieldset><legend>Conveyor style</legend><div class="styles" id="styles"></div></fieldset>
+<div class="field"><label for="width">Width on screen (px)</label><input id="width" type="number" step="1"></div>
+<p class="small" id="widthNote"></p>
+<div class="field"><label for="length">Length on plan (m)</label><input id="length" type="number" step="0.1"></div>
+<p class="small">A new length moves the end point. The start stays.</p>
+<p>Follows Route: To Packing. Trip time 20 s.</p>
+<p class="small">Style, width and length change the drawing only. The trip time is set in Simulation.</p>
+</div>
+<div data-for="card">
+<div class="field"><label for="cardW">Width on screen (px)</label><input id="cardW" type="number" step="1"></div>
+<div class="field"><label for="cardH">Height on screen (px)</label><input id="cardH" type="number" step="1"></div>
+<p><label><input id="lock" type="checkbox" checked> Keep proportions</label></p>
+<p class="small">112 × 78 to 336 × 234 px. The point where parts stand (+) does not move. Text keeps its size.</p>
+<p class="small" id="cardNote"></p>
+</div>
+<div data-for="part">
+<div class="field"><label for="size">Size on screen (px)</label><input id="size" type="number" step="1"></div>
+<p class="small">12 to 64 px. Proportions are always kept. Every part from Housings uses this size.</p>
+<p class="small" id="partNote"></p>
+</div>
+</fieldset></aside>
+<details><summary>Walkthrough steps</summary><ol>
+<li>Choose the roller conveyor. Pick Belt in the style picker.</li><li>Drag a blue square on the conveyor's edge to widen it. The round end points stay.</li>
+<li>Type 64 in Width on screen and press Enter.</li><li>Undo layout, then Redo layout.</li>
+<li>Choose Press 2. Clear Keep proportions and type 160 and 120.</li><li>Choose the part on the conveyor and drag a corner.</li>
+<li>Save, then close and reopen the file. Zoom to the Packing area: sizes on screen stay the same.</li><li>Play. The part still arrives at 20 s.</li></ol></details>
+<details><summary>Keyboard</summary><table>
+<tr><th>Tab, then Enter or Space</th><td>Choose an object. Its handles come next in Tab order</td></tr>
+<tr><th>Arrow keys on a handle</th><td>Conveyor width: Up is wider. Station and part: Right or Down is larger. Steps: 1 px, with Shift 10 px. Conveyor end point: 0.1 m, with Shift 1 m. Holding a key is one undo step</td></tr>
+<tr><th>Arrow keys in the style picker</th><td>Change the style</td></tr><tr><th>Enter in a number field</th><td>Apply</td></tr>
+<tr><th>Esc</th><td>Cancel a drag. Otherwise clear the selection</td></tr><tr><th>Ctrl+Z, Ctrl+Y</th><td>Undo, redo</td></tr></table></details>
+</main>
+<script src="conveyor-art.js"></script>
+<script>
+const $ = id => document.getElementById(id), KEY = 'r8-conveyor-walkthrough-1', END = 20, F = 20 / 78, PLAN = [20, 11];
+const STYLES = { line: 'Line (today)', belt: 'Belt', roller: 'Roller', slat: 'Slat/chain' };
+const SYMBOL = { station: 'M4 28 H28 M6 28 V6 H24 V10 H11 V24 H26 V28 M17 10 V14 L20 17 L23 14 V10 M15 21 H25',
+  conveyor: 'M7 13 H25 A5 5 0 0 1 25 23 H7 A5 5 0 0 1 7 13 Z M8 23 L6 28 M24 23 L26 28 M7 17 V19 M13 17 V19 M19 17 V19 M25 17 V19' };
+const CARDS = { press: ['Press 2', 'Station', [3, 3]], pack: ['Packing', 'Station', [14, 8]], old: ['Conveyor', 'Loose artwork', [3, 8]] };
+const NAMES = { line: 'Press 2 to Packing (path)', press: 'Press 2', pack: 'Packing', part: 'Housings (part picture)', old: 'Conveyor (loose artwork)' };
+// Points are metres on the plan. Widths and sizes are screen pixels.
+const FIRST = { style: 'roller', width: 32, points: [[5, 3], [14, 3], [14, 7]], part: 22, press: [112, 78], pack: [112, 78], old: [112, 78] };
+const copy = x => JSON.parse(JSON.stringify(x)), clamp = (n, a, b) => Math.min(b, Math.max(a, n)), num = n => +n.toFixed(1);
+let L = copy(FIRST), saved = copy(FIRST), undo = [], redo = [], sel = null, ratio = 78 / 112, drag = null, t = 0, playing = false, last = 0;
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function readSaved() {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY)), pair = p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite);
+    return s && s.style in STYLES && Number.isFinite(s.width) && Number.isFinite(s.part) && s.points.length === 3 && [...s.points, s.press, s.pack, s.old].every(pair) ? s : null;
+  } catch { return null; }
+}
+const view = () => $('zoom').value === 'fit' ? [40, 0, 0] : [56, 7, 2];
+const px = ([x, y]) => { const [k, ox, oy] = view(); return [(x - ox) * k, (y - oy) * k]; };
+const lengthOf = p => p.slice(1).reduce((n, b, i) => n + Math.hypot(b[0] - p[i][0], b[1] - p[i][1]), 0);
+const isCard = id => id in CARDS;
+const changed = () => JSON.stringify(L) !== JSON.stringify(saved);
+function say(text, bad) { $('say').textContent = (bad ? '! ' : '') + text; $('say').classList.toggle('bad', !!bad); }
+function syncRatio() { if (isCard(sel)) ratio = L[sel][1] / L[sel][0]; }
+function record(before) { if (before !== JSON.stringify(L)) { undo.push(before); redo = []; } }
+function commit(edit, text) { const before = JSON.stringify(L); edit(); record(before); draw(); say(text || describe()); }
+function describe() {
+  if (sel === 'line') return `${STYLES[L.style]}${L.style === 'line' ? '' : `, ${L.width} px wide`}, ${num(lengthOf(L.points))} m long. Trip time still 20 s.`;
+  if (isCard(sel)) return `${CARDS[sel][0]} is ${L[sel][0]} × ${L[sel][1]} px.`;
+  return sel ? `Housings parts are ${L.part} px.` : '';
+}
+function select(id) { sel = id; syncRatio(); draw(); say(id ? `${NAMES[id]} selected.` : 'Nothing selected.'); }
+
+// With proportions kept, width decides height.
+function limits() { return $('lock').checked ? [Math.max(112, 78 / ratio), Math.min(336, 234 / ratio)] : [112, 336]; }
+function sizeCard(w, h) {
+  const [a, b] = limits();
+  w = clamp(w, a, b);
+  L[sel] = [Math.round(w), $('lock').checked ? Math.round(w * ratio) : Math.round(clamp(h, 78, 234))];
+}
+function setLength(metres) {
+  const p = L.points, a = p[1], b = p[2], old = Math.hypot(b[0] - a[0], b[1] - a[1]), k = (metres - Math.hypot(a[0] - p[0][0], a[1] - p[0][1])) / old;
+  const end = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
+  if (k * old < .5 - 1e-9 || end.some((v, i) => v < 0 || v > PLAN[i] + 1e-9)) return false;
+  p[2] = end; return true;
+}
+// Distance from the first straight section, doubled: the conveyor widens equally on both sides.
+function widthAt([x, y]) { const [a, b] = L.points.map(px), l = Math.hypot(b[0] - a[0], b[1] - a[1]); return Math.abs((b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0])) / l * 2; }
+function movePoint(i, [x, y]) {
+  const next = [clamp(x, 0, PLAN[0]), clamp(y, 0, PLAN[1])], near = L.points[1];
+  if (Math.hypot(next[0] - near[0], next[1] - near[1]) >= .5) L.points[i] = next;
+}
+function partAt() {
+  const pts = L.points.map(px), all = lengthOf(pts), rec = $('mode').value === 'rec';
+  const ride = rec ? (t < 8 ? t : t < 10 ? 8 : t - 2) / 18 : t / END;
+  return { pts, travelled: all * ride, speed: all / (rec ? 18 : END), state: !rec || (!t && !playing) ? 'none' : t >= 8 && t < 10 ? 'stopped' : 'running',
+    at: conveyorPoint(pts, all * (!t && !playing ? .25 : still && t < END ? .5 : ride)) };
+}
+const handle = (id, x, y, label, value, round) => `<g data-h="${id}" style="touch-action:none" transform="translate(${x} ${y})"${label ? ` tabindex="0" role="slider" aria-label="${label}" aria-valuenow="${parseFloat(value)}" aria-valuetext="${value}"` : ' aria-hidden="true"'}>`
+  + `<circle r="12" fill="transparent"/>${round ? '<circle class="ring" r="6"' : '<rect class="ring" x="-5" y="-5" width="10" height="10"'} fill="#fff" stroke="#0b5a86" stroke-width="2"/></g>`;
+const object = (id, body, box) => `<g data-obj="${id}" tabindex="0" role="button" aria-pressed="${sel === id}" aria-label="${NAMES[id]}">${body}${box ? `<rect class="ring" x="${box[0]}" y="${box[1]}" width="${box[2]}" height="${box[3]}" fill="none"/>` : ''}</g>`;
+
+function card(id) {
+  const [name, kind, at] = CARDS[id], [w, h] = L[id], [x, y] = px(at), top = y - h * F, s = Math.min(h / 3, w / 3) / 32;
+  return object(id, `<rect x="${x - w / 2}" y="${top}" width="${w}" height="${h}" rx="4" fill="#fff" stroke="${sel === id ? '#0b5a86' : '#75838c'}" stroke-width="${sel === id ? 3 : 1}"/>`
+    + `<path transform="translate(${x - 16 * s} ${y - 16 * s}) scale(${s})" d="${SYMBOL[id === 'old' ? 'conveyor' : 'station']}" fill="none" stroke="#275b4b" stroke-width="${1.8 / s}" stroke-linecap="round" stroke-linejoin="round"/>`
+    + `<text x="${x}" y="${top + h * .65}" text-anchor="middle" font-size="12" font-weight="600">${name}</text><text x="${x}" y="${top + h * .65 + 16}" text-anchor="middle" font-size="12" fill="#4f5d66">${kind}</text>`,
+    [x - w / 2 - 4, top - 4, w + 8, h + 8]);
+}
+function drawFloor() {
+  const held = document.activeElement?.closest?.('#floor [tabindex]'), key = held && (held.dataset.h ? `[data-h="${held.dataset.h}"]` : `[data-obj="${held.dataset.obj}"]`);
+  const { pts, travelled, speed, state, at } = partAt(), line = pts.map(p => p.join()).join(' '), W = L.style === 'line' ? 4 : L.width;
+  // A moving surface would claim that the conveyor runs, so it moves only when the state is recorded.
+  // "Running" is the filled mark without a word. "Stopped" is always written.
+  const art = L.style === 'line' ? `<polyline points="${line}" fill="none" stroke="#59666e" stroke-width="4" stroke-linejoin="round"/>`
+    : conveyorArt({ id: 'main', style: L.style, points: pts, width: L.width, state, label: state === 'stopped', travelled: state === 'none' ? 0 : conveyorTexture(L.style, travelled, speed, still) });
+  let out = object('line', `<polyline points="${line}" fill="none" stroke="transparent" stroke-width="${Math.max(24, W)}"/><polyline class="halo" points="${line}" fill="none" stroke-width="${W + 12}"/><polyline points="${line}" fill="none" stroke="#fff" stroke-width="${W + 6}" pointer-events="none"/>${art}`
+    + (sel === 'line' ? `<polyline points="${line}" fill="none" stroke="#0b5a86" stroke-width="2" stroke-dasharray="6 4"/>` : ''));
+  out += card('press') + card('pack') + card('old');
+  const s = L.part, q = s / 2;
+  out += object('part', `<rect x="${at[0] - Math.max(12, q)}" y="${at[1] - Math.max(12, q)}" width="${Math.max(24, s)}" height="${Math.max(24, s)}" fill="transparent"/><g transform="translate(${at}) scale(${s / 22})">${conveyorPart(0, 0)}</g>`
+    + (sel === 'part' ? `<rect x="${at[0] - q}" y="${at[1] - q}" width="${s}" height="${s}" fill="none" stroke="#0b5a86" stroke-width="2"/>` : ''), [at[0] - q - 4, at[1] - q - 4, s + 8, s + 8]);
+  if (!playing && sel === 'line') {
+    const [a, b, c] = pts, l = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = (b[1] - a[1]) / l * W / 2, ny = -(b[0] - a[0]) / l * W / 2, mx = a[0] + (b[0] - a[0]) * 2 / 3, my = a[1] + (b[1] - a[1]) * 2 / 3;
+    if (L.style !== 'line') out += handle('width', mx + nx, my + ny, 'Conveyor width', W + ' px') + handle('width2', mx - nx, my - ny);
+    out += handle('p0', ...a, 'Conveyor start point', L.points[0].map(num).join(' m, ') + ' m', true) + handle('p2', ...c, 'Conveyor end point', L.points[2].map(num).join(' m, ') + ' m', true);
+  } else if (!playing && (isCard(sel) || sel === 'part')) {
+    const [x, y] = sel === 'part' ? at : px(CARDS[sel][2]), [w, h] = sel === 'part' ? [s, s] : L[sel], up = sel === 'part' ? q : h * F;
+    if (isCard(sel)) out += `<path d="M${x - 6} ${y}h12M${x} ${y - 6}v12" stroke="#fff" stroke-width="5"/><path d="M${x - 6} ${y}h12M${x} ${y - 6}v12" stroke="#0b5a86" stroke-width="2"/>`;
+    const gap = sel === 'part' ? 5 : 0;
+    out += handle('nw', x - w / 2 - gap, y - up - gap) + handle('ne', x + w / 2 + gap, y - up - gap) + handle('sw', x - w / 2 - gap, y - up + h + gap)
+      + handle('se', x + w / 2 + gap, y - up + h + gap, NAMES[sel] + ' size', sel === 'part' ? s + ' px' : `${w} by ${h} px`);
+  }
+  $('floor').innerHTML = out;
+  if (key) $('floor').querySelector(key)?.focus({ preventScroll: true });
+}
+function draw() {
+  drawFloor();
+  $('object').value = sel || '';
+  $('none').hidden = !!sel; $('edit').hidden = !sel; $('edit').disabled = playing;
+  document.querySelectorAll('[data-for]').forEach(e => e.hidden = e.dataset.for !== (isCard(sel) ? 'card' : sel));
+  const show = (id, v) => { $(id).value = $(id).dataset.shown = v; };
+  document.querySelector(`[name=style][value=${L.style}]`).checked = true;
+  show('width', L.style === 'line' ? 4 : L.width); $('width').disabled = L.style === 'line';
+  $('widthNote').textContent = L.style === 'line' ? 'A plain line is always 4 px. Choose a style to set a width.' : '32 to 96 px, equally on both sides. The end points stay.';
+  show('length', num(lengthOf(L.points))); show('size', L.part);
+  if (isCard(sel)) { show('cardW', L[sel][0]); show('cardH', L[sel][1]); }
+  $('cardNote').textContent = sel === 'old' ? "Today's Conveyor symbol. It is a picture: parts do not ride on it." : '';
+  $('partNote').textContent = L.style !== 'line' && L.part > L.width ? `Parts are wider than the conveyor (${L.width} px).` : '';
+  $('dirty').textContent = changed() ? 'Not saved' : 'Saved';
+  $('time').value = t; $('clock').textContent = t.toFixed(1) + ' s' + (t >= END ? ', part arrived' : playing ? ', playing' : ', paused');
+  $('play').textContent = playing ? 'Pause' : t >= END ? 'Replay' : 'Play';
+  $('modeNote').textContent = $('mode').value === 'none' ? 'The open arrow shows direction only.' : 'Invented stop from 8 to 10 s. Filled arrow: running.';
+}
+
+$('styles').innerHTML = Object.entries(STYLES).map(([id, name]) => `<label><svg viewBox="0 0 112 44" aria-hidden="true">${id === 'line' ? '<path d="M8 26H104" stroke="#59666e" stroke-width="4"/>'
+  : conveyorArt({ id: 'pick-' + id, style: id, points: [[8, 26], [104, 26]], width: 32 }).replace(/<g transform="[^"]*"><path d="M-4 -6L4 0L-4 6"[^>]*><\/g>/, '')}</svg><input type="radio" name="style" value="${id}"> ${name}</label>`).join('');
+$('object').innerHTML = '<option value="">None</option>' + Object.entries(NAMES).map(([id, name]) => `<option value="${id}">${name}</option>`).join('');
+$('object').onchange = () => select($('object').value || null);
+$('styles').onchange = e => commit(() => L.style = e.target.value);
+
+// A wrong number changes nothing and says what to enter.
+function field(id, name, range, apply) {
+  $(id).onchange = () => {
+    const v = $(id).valueAsNumber, [a, b] = range();
+    if (!Number.isFinite(v) || v < a || v > b) { draw(); return say(`${name}: enter ${a} to ${b} px.`, true); }
+    commit(() => apply(Math.round(v)));
+  };
+}
+field('width', 'Conveyor width', () => [32, 96], v => L.width = v);
+field('size', 'Part size', () => [12, 64], v => L.part = v);
+field('cardW', 'Width', () => { const [a, b] = limits(); return [Math.ceil(a), Math.floor(b)]; }, v => sizeCard(v, L[sel][1]));
+field('cardH', 'Height', () => $('lock').checked ? [Math.ceil(limits()[0] * ratio - 1e-9), Math.floor(limits()[1] * ratio + 1e-9)] : [78, 234],
+  v => { if ($('lock').checked) L[sel] = [Math.round(clamp(v / ratio, ...limits())), v]; else sizeCard(L[sel][0], v); });
+$('length').onchange = () => {
+  const v = $('length').valueAsNumber, before = JSON.stringify(L);
+  if (!Number.isFinite(v) || !setLength(v)) { draw(); return say('Conveyor length: the last straight section must be at least 0.5 m and end inside the floor plan.', true); }
+  record(before); draw(); say(describe());
+};
+$('lock').onchange = syncRatio;
+
+function dragTo(e) {
+  const box = $('floor').getBoundingClientRect(), x = e.clientX - box.left - drag.dx, y = e.clientY - box.top - drag.dy, id = drag.id;
+  if (id.startsWith('width')) L.width = Math.round(clamp(widthAt([x, y]), 32, 96));
+  else if (id[0] === 'p') { const [k, ox, oy] = view(); movePoint(+id[1], [x / k + ox, y / k + oy]); }
+  else if (sel === 'part') L.part = Math.round(clamp(2 * (Math.max(Math.abs(x - drag.at[0]), Math.abs(y - drag.at[1])) - 5), 12, 64));
+  else {
+    const [cx, cy] = px(CARDS[sel][2]), h = id[0] === 's' ? (y - cy) / (1 - F) : (cy - y) / F, w = (id[1] === 'e' ? x - cx : cx - x) * 2;
+    sizeCard($('lock').checked ? Math.max(w, h / ratio) : w, h);
+  }
+  draw(); say(describe());
+}
+$('floor').addEventListener('pointerdown', e => {
+  if (playing || e.button) return;
+  if (document.activeElement?.matches('input')) document.activeElement.blur(); // applies a typed number first
+  const grip = e.target.closest('[data-h]'), obj = e.target.closest('[data-obj]');
+  if (!grip) { select(obj?.dataset.obj || null); return e.preventDefault(); }
+  const c = grip.getBoundingClientRect(); // the 24 px target is centered on the handle
+  drag = { id: grip.dataset.h, before: JSON.stringify(L), at: partAt().at, dx: e.clientX - c.left - c.width / 2, dy: e.clientY - c.top - c.height / 2 };
+  e.preventDefault();
+});
+addEventListener('pointermove', e => { if (drag) dragTo(e); });
+function endDrag(keep) {
+  if (!drag) return;
+  if (keep) record(drag.before); else L = JSON.parse(drag.before);
+  drag = null; if (!$('lock').checked) syncRatio(); draw(); say(keep ? describe() : 'Resize canceled.');
+}
+addEventListener('pointerup', () => endDrag(true));
+addEventListener('pointercancel', () => endDrag(false));
+$('floor').addEventListener('keydown', e => {
+  const obj = e.target.closest('[data-obj]'), id = e.target.closest('[data-h]')?.dataset.h;
+  if (playing) return;
+  if (obj && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); return select(obj.dataset.obj); }
+  const dx = { ArrowLeft: -1, ArrowRight: 1 }[e.key] || 0, dy = { ArrowUp: -1, ArrowDown: 1 }[e.key] || 0, n = e.shiftKey ? 10 : 1;
+  if (!id || !(dx || dy)) return;
+  e.preventDefault();
+  const before = JSON.stringify(L);
+  if (id === 'width') L.width = clamp(L.width + (dx - dy) * n, 32, 96);
+  else if (id[0] === 'p') { const i = +id[1], p = L.points[i]; movePoint(i, [p[0] + dx * n / 10, p[1] + dy * n / 10]); }
+  else if (sel === 'part') L.part = clamp(L.part + (dx + dy) * n, 12, 64);
+  else if (dy && $('lock').checked) sizeCard((L[sel][1] + dy * n) / ratio, 0);
+  else sizeCard(L[sel][0] + dx * n, L[sel][1] + dy * n);
+  if (!e.repeat) record(before);
+  draw(); say(describe());
+});
+function history(from, to, text) {
+  if (playing) return say('Pause playback to change the layout.');
+  if (!from.length) return say(`Nothing to ${text}.`);
+  to.push(JSON.stringify(L)); L = JSON.parse(from.pop()); syncRatio(); draw(); say(`Layout edit ${text === 'undo' ? 'undone' : 'redone'}. ${describe()}`);
+}
+$('undo').onclick = () => history(undo, redo, 'undo');
+$('redo').onclick = () => history(redo, undo, 'redo');
+addEventListener('keydown', e => {
+  const a = document.activeElement, typing = a?.type === 'number' && a.value !== a.dataset.shown, k = e.key.toLowerCase();
+  if (e.key === 'Escape') { if (drag) endDrag(false); else if (a?.type === 'number') { a.value = a.dataset.shown; } else if (sel && !playing && a?.tagName !== 'SELECT') select(null); }
+  if (!e.ctrlKey || typing || drag) return;
+  if (k === 'z' || k === 'y') { e.preventDefault(); $(k === 'z' ? 'undo' : 'redo').click(); }
+  if (k === 's') { e.preventDefault(); a?.blur?.(); $('save').click(); }
+});
+$('save').onclick = () => {
+  try { localStorage.setItem(KEY, JSON.stringify(L)); } catch { return say('This browser blocks storage, so the mockup could not save.', true); }
+  saved = copy(L); draw(); say('Saved.');
+};
+function load(next, text) { playing = false; t = 0; L = copy(next); saved = copy(next); undo = []; redo = []; sel = null; $('lock').checked = true; $('zoom').value = 'fit'; draw(); say(text); }
+$('reopen').onclick = () => {
+  if (changed()) return say('Your changes are not saved. Choose Save first, then reopen.', true);
+  load(readSaved() || FIRST, 'File reopened.');
+};
+$('reset').onclick = () => { try { localStorage.removeItem(KEY); } catch {} load(FIRST, 'Back to the starting layout.'); };
+
+function tick(now) {
+  if (!playing) return;
+  t = Math.min(END, t + Math.max(0, now - last) / 1000); last = now;
+  if (t >= END) return seek(END);
+  draw(); if (playing) requestAnimationFrame(tick);
+}
+function seek(v) { playing = false; t = v; draw(); say(describe()); }
+$('play').onclick = () => {
+  if (playing) return seek(t);
+  if (t >= END) t = 0;
+  playing = true; last = performance.now(); draw(); say('Pause playback to change the layout.'); requestAnimationFrame(tick);
+};
+$('step').onclick = () => seek(Math.min(END, t + 1));
+$('rewind').onclick = () => seek(0);
+$('time').oninput = () => seek($('time').valueAsNumber);
+$('mode').onchange = $('zoom').onchange = draw;
+document.addEventListener('visibilitychange', () => { if (document.hidden && playing) seek(t); });
+console.assert(lengthOf(FIRST.points) === 13 && setLength(14) && L.points[2][1] === 8 && !setLength(9), 'Length must move only the end point');
+load(readSaved() || FIRST, 'Choose an object on the floor plan.');
+</script>
+</html>

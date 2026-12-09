@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Batch and Separate animation mockup</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #e9edef; color: #1b252c; font: 14px "Segoe UI", sans-serif; }
+  main { max-width: 944px; margin: 28px auto; padding: 0 12px; }
+  main.narrow { max-width: 504px; }
+  header, section, footer { padding: 14px; }
+  header { background: #26343c; color: white; }
+  h1, h2, p { margin: 0 0 8px; }
+  h1 { font: 600 24px Bahnschrift, "Segoe UI", sans-serif; }
+  h2 { font-size: 16px; }
+  section, footer { background: #f7f9f9; border: 1px solid #b9c3c9; }
+  .rows { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr); align-items: stretch; gap: 8px; }
+  .rows > span { align-self: center; font-size: 20px; font-weight: bold; }
+  article { min-height: 90px; border: 1px solid #75838c; border-radius: 5px; padding: 9px; background: white; }
+  article.major { border: 2px solid #0b5a86; }
+  article strong { display: block; margin: 4px 0; }
+  .icon { height: 24px; display: flex; gap: 3px; align-items: center; }
+  .icon i { display: inline-block; width: 13px; height: 13px; border-radius: 2px; border: 1px solid #59666e; }
+  i.full { background: #4b3f8f; border-color: #4b3f8f; }
+  .rack { border-bottom: 3px solid #59666e; max-width: 48px; }
+  .status { background: #f3f1fb; color: #4b3f8f; padding: 8px; margin-top: 10px; }
+  button { min-height: 30px; font: inherit; cursor: pointer; padding: 3px 8px; background: white; color: #1b252c; border: 1px solid #75838c; border-radius: 4px; }
+  button.primary { background: #0b5a86; color: white; border-color: #0b5a86; }
+  button:disabled { cursor: default; opacity: .62; }
+  :focus-visible { outline: 3px solid #0b5a86; outline-offset: 2px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 6px; }
+  label { display: inline-flex; align-items: center; }
+  @media (max-width: 390px) { section { padding: 8px; } .rows { gap: 4px; } article { padding: 5px; } }
+</style>
+<main id="scene">
+  <header>
+    <h1>Batch and Separate</h1>
+    <p>Animation mockup · Sample data · Simulated repeat 1</p>
+  </header>
+  <section aria-labelledby="grouping">
+    <h2 id="grouping">Group and treat</h2>
+    <div class="rows">
+      <article><strong>In</strong>Part inlet</article>
+      <span aria-hidden="true">→</span>
+      <article class="major"><div class="icon" id="tray" aria-hidden="true"><i></i><i></i><i></i></div><strong>Batch 3</strong><span id="waiting"></span></article>
+      <span aria-hidden="true">→</span>
+      <article class="major"><div class="icon rack" id="payload" aria-hidden="true"><i></i><i></i><i></i></div><strong>Hold</strong><span id="treatment"></span></article>
+    </div>
+  </section>
+  <section aria-labelledby="shipping">
+    <h2 id="shipping">Split and ship <span aria-hidden="true">↶</span></h2>
+    <div class="rows">
+      <article class="major"><strong>Out</strong><span id="output"></span></article>
+      <span aria-hidden="true">←</span>
+      <article><strong>Log</strong>Record departures</article>
+      <span aria-hidden="true">←</span>
+      <article><div class="icon rack" aria-hidden="true"><i></i><i></i><i></i></div><strong>Split</strong>Restore original parts</article>
+    </div>
+    <p class="status" id="event" aria-live="polite"></p>
+  </section>
+  <footer class="controls">
+    <button id="previous">Previous checkpoint</button>
+    <button id="next" class="primary">Next checkpoint</button>
+    <label><input id="narrow" type="checkbox"> Narrow view</label>
+  </footer>
+</main>
+<script>
+  const frames = [
+    { time: "59.5", waiting: 1, treatment: "Waiting for a batch", working: false, out: 0, event: "The first part waits for two more." },
+    { time: "120", waiting: 0, treatment: "1 batch · 120 s left", working: true, out: 0, event: "Three parts start treatment as one batch." },
+    { time: "239.75", waiting: 1, treatment: "1 batch · 0.25 s left", working: true, out: 0, event: "The next group has started filling while Hold finishes the first batch." },
+    { time: "240", waiting: 2, treatment: "Waiting for a batch", working: false, out: 3, event: "Split restores the first three parts. All three ship together." },
+    { time: "420", waiting: 0, treatment: "No batch inside", working: false, out: 6, event: "The second group of three has shipped. Six parts shipped by 7 min." }
+  ];
+  let frame = 0;
+  const get = id => document.getElementById(id);
+  function show() {
+    const item = frames[frame];
+    get("waiting").textContent = `${item.waiting} of 3 parts waiting`;
+    get("treatment").textContent = item.treatment;
+    get("output").textContent = `${item.out} of 6 parts shipped`;
+    get("event").textContent = `${item.time} s · ${item.event}`;
+    get("tray").querySelectorAll("i").forEach((slot, index) => slot.classList.toggle("full", index < item.waiting));
+    get("payload").querySelectorAll("i").forEach(slot => slot.classList.toggle("full", item.working));
+    get("previous").disabled = frame === 0;
+    get("next").disabled = frame === frames.length - 1;
+  }
+  get("previous").onclick = () => { frame--; show(); };
+  get("next").onclick = () => { frame++; show(); };
+  get("narrow").onchange = event => get("scene").classList.toggle("narrow", event.target.checked);
+  show();
+</script>
+</html>

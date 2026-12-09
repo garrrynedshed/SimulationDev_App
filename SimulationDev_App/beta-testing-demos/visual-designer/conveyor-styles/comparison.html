@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Conveyor styles, design review</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#e9edef;color:#1b252c;font:14px/1.5 "Segoe UI",Arial,sans-serif}
+main{max-width:1180px;margin:auto;padding:20px}h1,h2,h3{font-family:Bahnschrift,"Segoe UI",sans-serif;font-weight:600;line-height:1.25}
+h1{font-size:24px;margin:0}h2{font-size:16px;margin:28px 0 8px}h3{font-size:16px;margin:0 0 6px}p{margin:6px 0;max-width:80ch}
+.row{display:flex;flex-wrap:wrap;gap:16px}.card{background:#f7f9f9;border:1px solid #b9c3c9;padding:12px;max-width:100%;overflow-x:auto}
+.card img,.card svg{display:block;max-width:none}.tools{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin:10px 0}
+.light{background:#fff;color:#275b4b}.dark{background:#26343c;color:#e9edef}.box{display:flex;gap:20px;align-items:center;padding:16px}
+button,select{font:inherit;padding:5px 14px;border:1px solid #75838c;background:#fff;color:#1b252c}#play{background:#0b5a86;border-color:#0b5a86;color:#fff;min-width:80px}
+:focus-visible{outline:3px solid #0b5a86;outline-offset:2px}.tag{background:#f3f1fb;color:#4b3f8f;padding:2px 8px;font-weight:600}
+table{border-collapse:collapse;background:#fff;width:100%}th,td{border:1px solid #b9c3c9;padding:6px 8px;text-align:left;vertical-align:top}
+.wrap{overflow-x:auto}.hide-names .name,.hide-names .spec{display:none}.gray{filter:grayscale(1)}
+</style>
+<main id="page">
+<h1>Conveyor styles: proposal for design review</h1>
+<p>All three styles share the same colors, so only shape and texture tell them apart. Artwork is at 100% size, seen from above.</p>
+<div class="tools"><label><input type="checkbox" id="names" checked> Show style names</label><label><input type="checkbox" id="gray"> Grayscale</label></div>
+
+<h2>Today: the Conveyor symbol</h2>
+<div class="row"><div class="card"><div class="row">
+<div class="box light"><svg width="32" height="32" viewBox="0 0 32 32" role="img" aria-label="Current Conveyor symbol, 32 pixels"><path id="base" d="M7 13 H25 A5 5 0 0 1 25 23 H7 A5 5 0 0 1 7 13 Z M8 23 L6 28 M24 23 L26 28 M7 17 V19 M13 17 V19 M19 17 V19 M25 17 V19" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><svg width="96" height="96" viewBox="0 0 32 32" aria-hidden="true"><use href="#base"/></svg></div>
+<div class="box dark"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><use href="#base"/></svg><svg width="96" height="96" viewBox="0 0 32 32" aria-hidden="true"><use href="#base"/></svg></div>
+</div><p>One side view with legs. It has one size and no direction, running or stopped mark. The dark version is recolored here for comparison.</p></div></div>
+
+<h2>Proposed: short and long, running and stopped, light and dark</h2>
+<div class="row">
+<div class="card"><h3>A<span class="name">: slat/chain</span></h3><img src="slat-chain.svg" width="544" height="296" alt="Conveyor A: short and long, running and stopped, on light and dark floors"></div>
+<div class="card"><h3>B<span class="name">: belt</span></h3><img src="belt.svg" width="544" height="296" alt="Conveyor B: short and long, running and stopped, on light and dark floors"></div>
+<div class="card"><h3>C<span class="name">: roller</span></h3><img src="roller.svg" width="544" height="296" alt="Conveyor C: short and long, running and stopped, on light and dark floors"></div>
+</div>
+
+<h2>Motion, bend and width</h2>
+<p><span class="tag">Sample playback, not a simulation result</span> One part rides 300 px in 12 s. The conveyor stops from 4 to 6 s.</p>
+<div class="tools"><button id="play" type="button">Play</button><button id="step" type="button">Step 1 s</button>
+<label>Sample time <input id="time" type="range" min="0" max="12" step="0.1" value="0"></label><output id="clock" for="time"></output>
+<label>Speed <select id="speed"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
+<label>Width <select id="width"><option value="32">32 px</option><option value="64">64 px</option></select></label>
+<label>Floor <select id="theme"><option value="light">Light</option><option value="dark">Dark</option></select></label>
+<label><input type="checkbox" id="still"> Reduced motion</label></div>
+<div class="row" id="demo"></div>
+<p>The blue dashed line is the centerline. It stays the same for every style and width. Pausing playback keeps the Running mark, because the conveyor itself has not stopped.</p>
+
+<section class="spec">
+<h2>Drawing specification</h2>
+<p>Units are canvas pixels at 100%. "Along" is the direction of travel and "across" is at right angles to it.</p>
+<div class="wrap"><table>
+<tr><th>Item</th><th>Belt</th><th>Roller</th><th>Slat/chain</th></tr>
+<tr><th>Recognize it by</th><td>Smooth unbroken band, thin edge lines, round-ended drum at each end</td><td>Separate round-ended rollers with floor visible between them, straight side rails, square ends</td><td>Plates with stepped hinge joints, a row of chain links along each side, sprockets at the ends</td></tr>
+<tr><th>Repeat along</th><td>48: one chevron, 8 × 14</td><td>16: one roller 10 wide. Adjusted slightly to fit whole rollers</td><td>24: one plate joint and two links per side</td></tr>
+<tr><th>When width changes</th><td>Band widens, chevron stays 14 across</td><td>Rollers lengthen, rails stay the same</td><td>Plates widen, step is a quarter of the width, links stay the same</td></tr>
+<tr><th>What moves when running</th><td>Chevrons travel along the belt</td><td>Rollers stay in place. A highlight crosses each one</td><td>Plates and links travel together</td></tr>
+<tr><th>Texture held still above</th><td>144 px/s</td><td>48 px/s</td><td>72 px/s</td></tr>
+</table></div>
+<div class="wrap"><table style="margin-top:12px">
+<tr><th>Rule</th><th>All styles</th></tr>
+<tr><th>Anchors</th><td>Start (0, 0) and end (length, 0), both on the centerline at the outer faces of the end pieces. Each end piece is 8 along. Bends are the points between.</td></tr>
+<tr><th>Centerline</th><td>The existing path points. Parts are centered on it. Style and width never change the points, direction or model link.</td></tr>
+<tr><th>Width</th><td>Default 32, split evenly about the centerline. Proposed range 32 to 96. The part picture is 22. Belt drums and slat shafts stick out 2 more on each side.</td></tr>
+<tr><th>Length</th><td>Comes from the path. Shortest drawn 32. Samples: 96 and 384. Texture repeats and never stretches.</td></tr>
+<tr><th>Bends</th><td>Plain corner plate. It starts half the width × tan(turn ÷ 2) before the bend, so 16 at a right angle and width 32.</td></tr>
+<tr><th>Direction and state mark</th><td>Left of travel, 12 outside the edge, one for each full 192 of a straight length and at least one. Running: filled triangle and "Running". Stopped: hollow triangle against a bar and "Stopped". While editing, or when the state was not recorded: open chevron, no word. Words stay upright at 12 px.</td></tr>
+<tr><th>Running or stopped</th><td>Stopped when a Stop block has stopped it, or it starts stopped, or it is the type where the whole belt stops and a part on it stands at a location. Otherwise Running, also when empty and when parts bunch up on an accumulating conveyor.</td></tr>
+<tr><th>Playback</th><td>Texture position comes from simulation time, so pause, step, seek and speed all agree. Texture speed equals part speed on the drawn path. Reduced motion holds the texture, and a part stays at mid-path until it arrives.</td></tr>
+<tr><th>Draw order</th><td>Floor, conveyor, corner plates, marks, selection line, parts.</td></tr>
+<tr><th>Colors, light</th><td>Line #26343c, surface #dfe5e8, frame #8d9aa2, floor #ffffff</td></tr>
+<tr><th>Colors, dark</th><td>Line #e9edef, surface #4f5d66, frame #8d9aa2, floor #26343c</td></tr>
+<tr><th>Source</th><td>Original drawings made for this project. The Conveyor and Part symbols are the project's own. No outside artwork.</td></tr>
+</table></div>
+</section>
+</main>
+<script src="conveyor-art.js"></script>
+<script>
+const $ = id => document.getElementById(id), END = 12, PX = 30, POINTS = [[30, 70], [210, 70], [210, 190]];
+const travelled = t => PX * (t < 4 ? t : t < 6 ? 4 : t - 2);
+console.assert(travelled(4) === 120 && travelled(5) === 120 && travelled(END) === 300 && conveyorPoint(POINTS, 300).join() === '210,190', 'Sample must end at the path end');
+let t = 0, playing = false, last = 0;
+$('still').checked = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function draw() {
+  const still = $('still').checked, theme = $('theme').value, W = +$('width').value, d = travelled(t);
+  const [x, y] = conveyorPoint(POINTS, still && t < END ? 150 : d), state = t >= 4 && t < 6 ? 'stopped' : 'running';
+  $('demo').innerHTML = [['A', 'slat', 'slat/chain'], ['B', 'belt', 'belt'], ['C', 'roller', 'roller']].map(([letter, style, name]) =>
+    `<div class="card"><h3>${letter}<span class="name">: ${name}</span></h3><svg width="320" height="230" viewBox="0 0 320 230" role="img" aria-label="Conveyor ${letter}, ${state}"><rect width="320" height="230" fill="${CONVEYOR_THEMES[theme].floor}"/>`
+    + conveyorArt({ id: 'demo-' + style, style, points: POINTS, width: W, theme, state, travelled: conveyorTexture(style, d, PX * $('speed').value, still) })
+    + `<polyline points="${POINTS.join(' ')}" fill="none" stroke="${theme === 'dark' ? '#e2eff6' : '#0b5a86'}" stroke-width="2" stroke-dasharray="6 4"/>${conveyorPart(x, y)}</svg></div>`).join('');
+  $('time').value = t;
+  $('clock').textContent = t.toFixed(1) + ' s, ' + (playing ? 'playing' : 'playback paused');
+  $('play').textContent = playing ? 'Pause' : t >= END ? 'Replay' : 'Play';
+}
+function tick(now) {
+  if (!playing) return;
+  t = Math.min(END, t + Math.max(0, now - last) / 1000 * $('speed').value);
+  last = now;
+  if (t >= END) playing = false;
+  draw();
+  if (playing) requestAnimationFrame(tick);
+}
+function pause() { playing = false; draw(); }
+$('play').onclick = () => {
+  if (playing) return pause();
+  if (t >= END) t = 0;
+  playing = true; last = performance.now(); draw(); requestAnimationFrame(tick);
+};
+$('step').onclick = () => { t = Math.min(END, t + 1); pause(); };
+$('time').oninput = () => { t = +$('time').value; pause(); };
+for (const id of ['speed', 'width', 'theme', 'still']) $(id).onchange = draw;
+$('names').onchange = () => $('page').classList.toggle('hide-names', !$('names').checked);
+$('gray').onchange = () => $('page').classList.toggle('gray', $('gray').checked);
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+draw();
+</script>
+</html>

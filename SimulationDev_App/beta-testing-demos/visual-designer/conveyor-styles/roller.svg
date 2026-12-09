@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="544" height="296" viewBox="0 0 544 296">
+  <!-- Original artwork. Top half light, bottom half dark. Rows: running, stopped. Short 96, long 384, width 32.
+       Each conveyor group has its start anchor at 0,0 and its centerline on y=0. Repeat 16: separate round-ended rollers in an open frame. -->
+  <defs>
+    <pattern id="tileL" patternUnits="userSpaceOnUse" x="8" y="-16" width="16" height="32"><path d="M8 1.5V5M8 27V30.5" stroke="#26343c" stroke-width="2"/><rect x="3" y="5" width="10" height="22" rx="4" fill="#dfe5e8" stroke="#26343c" stroke-width="1.2"/><path d="M6.5 9V23" stroke="#26343c"/></pattern>
+    <pattern id="tileD" patternUnits="userSpaceOnUse" x="8" y="-16" width="16" height="32"><path d="M8 1.5V5M8 27V30.5" stroke="#e9edef" stroke-width="2"/><rect x="3" y="5" width="10" height="22" rx="4" fill="#4f5d66" stroke="#e9edef" stroke-width="1.2"/><path d="M6.5 9V23" stroke="#e9edef"/></pattern>
+    <rect id="endL" x=".75" y="-15.25" width="6.5" height="30.5" fill="#8d9aa2" stroke="#26343c" stroke-width="1.5"/>
+    <rect id="endD" x=".75" y="-15.25" width="6.5" height="30.5" fill="#8d9aa2" stroke="#e9edef" stroke-width="1.5"/>
+    <path id="part" transform="translate(-11 -11) scale(.6875)" d="M4 10 L16 4 L28 10 V23 L16 29 L4 23 Z M4 10 L16 16 L28 10 M16 16 V29 M10 7 L22 13" fill="#f3f1fb" stroke="#4b3f8f" stroke-width="2.2" stroke-linejoin="round"/>
+    <g id="shortL"><rect x="8" y="-16" width="80" height="32" fill="#26343c"/><rect x="8" y="-14.5" width="80" height="29" fill="#8d9aa2"/><rect x="8" y="-12" width="80" height="24" fill="#ffffff"/><rect x="8" y="-16" width="80" height="32" fill="url(#tileL)"/><use href="#endL"/><use href="#endL" x="88"/><use href="#part" x="48"/></g>
+    <g id="longL"><rect x="8" y="-16" width="368" height="32" fill="#26343c"/><rect x="8" y="-14.5" width="368" height="29" fill="#8d9aa2"/><rect x="8" y="-12" width="368" height="24" fill="#ffffff"/><rect x="8" y="-16" width="368" height="32" fill="url(#tileL)"/><use href="#endL"/><use href="#endL" x="376"/><use href="#part" x="150"/><use href="#part" x="246"/></g>
+    <g id="shortD"><rect x="8" y="-16" width="80" height="32" fill="#e9edef"/><rect x="8" y="-14.5" width="80" height="29" fill="#8d9aa2"/><rect x="8" y="-12" width="80" height="24" fill="#26343c"/><rect x="8" y="-16" width="80" height="32" fill="url(#tileD)"/><use href="#endD"/><use href="#endD" x="88"/><use href="#part" x="48"/></g>
+    <g id="longD"><rect x="8" y="-16" width="368" height="32" fill="#e9edef"/><rect x="8" y="-14.5" width="368" height="29" fill="#8d9aa2"/><rect x="8" y="-12" width="368" height="24" fill="#26343c"/><rect x="8" y="-16" width="368" height="32" fill="url(#tileD)"/><use href="#endD"/><use href="#endD" x="376"/><use href="#part" x="150"/><use href="#part" x="246"/></g>
+    <path id="runL" d="M-6 -6L6 0L-6 6Z" fill="#26343c"/>
+    <path id="runD" d="M-6 -6L6 0L-6 6Z" fill="#e9edef"/>
+    <g id="stopL"><path d="M-6 -5L3 0L-6 5Z" fill="#ffffff" stroke="#26343c" stroke-width="2"/><path d="M7 -6V6" stroke="#26343c" stroke-width="3"/></g>
+    <g id="stopD"><path d="M-6 -5L3 0L-6 5Z" fill="#26343c" stroke="#e9edef" stroke-width="2"/><path d="M7 -6V6" stroke="#e9edef" stroke-width="3"/></g>
+  </defs>
+  <rect width="544" height="148" fill="#ffffff"/>
+  <rect y="148" width="544" height="148" fill="#26343c"/>
+  <use href="#shortL" transform="translate(20 48)"/><use href="#longL" transform="translate(140 48)"/>
+  <use href="#shortL" transform="translate(20 118)"/><use href="#longL" transform="translate(140 118)"/>
+  <use href="#shortD" transform="translate(20 196)"/><use href="#longD" transform="translate(140 196)"/>
+  <use href="#shortD" transform="translate(20 266)"/><use href="#longD" transform="translate(140 266)"/>
+  <use href="#runL" x="68" y="20"/><use href="#runL" x="236" y="20"/><use href="#runL" x="428" y="20"/>
+  <use href="#stopL" x="68" y="90"/><use href="#stopL" x="236" y="90"/><use href="#stopL" x="428" y="90"/>
+  <use href="#runD" x="68" y="168"/><use href="#runD" x="236" y="168"/><use href="#runD" x="428" y="168"/>
+  <use href="#stopD" x="68" y="238"/><use href="#stopD" x="236" y="238"/><use href="#stopD" x="428" y="238"/>
+  <g font-family="Segoe UI, Arial, sans-serif" font-size="12">
+    <g fill="#26343c"><text x="81" y="24">Running</text><text x="249" y="24">Running</text><text x="81" y="94">Stopped</text><text x="249" y="94">Stopped</text></g>
+    <g fill="#e9edef"><text x="81" y="172">Running</text><text x="249" y="172">Running</text><text x="81" y="242">Stopped</text><text x="249" y="242">Stopped</text></g>
+  </g>
+</svg>
