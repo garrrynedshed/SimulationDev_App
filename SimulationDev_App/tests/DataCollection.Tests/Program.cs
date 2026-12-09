@@ -8,7 +8,7 @@ try
     var root = folder.FullName;
     string PathIn(string name) => Path.Combine(root,name);
     string sample = PathIn("sample.model");
-    string package = args.FirstOrDefault(a => a != "--excel") is string path ? Path.GetFullPath(path) : AppContext.BaseDirectory;
+    string package = args.TakeWhile(a => a != "--picture").FirstOrDefault(a => a != "--excel") is string path ? Path.GetFullPath(path) : AppContext.BaseDirectory;
     File.Copy(Path.Combine(package,"Samples","data-collection.model"),sample);
     var workspace = new Workspace(Path.Combine(package,"LineSimulator.Worker.exe"));
     workspace.Open(sample);
@@ -130,6 +130,7 @@ try
     Require(workspace.State == RunState.Stopped && File.ReadAllText(lastCsv)=="previous","Cancelled run replaced CSV");
     Console.WriteLine("Locked/missing destinations kept results; duplicate paths and unknown columns refused; failed and stopped runs preserved prior CSV.");
     await QueueAcceptance.Run(root);
-    CollectionWindow.Check(sample);
+    await EntriesCheck.Model(root);
+    CollectionWindow.Check(sample, args.SkipWhile(a => a != "--picture").ElementAtOrDefault(1));
 }
 finally { folder.Delete(true); }

@@ -491,6 +491,7 @@ public sealed class Process : Element
         if (!ReferenceEquals(job.Ticket, ticket)) return;
         job.Ticket = null;
         Sim.MovementTrace?.Record(job.Part, Sim.Now, AnimationMovementKind.WorkEnded, Key);
+        Sim.InspectionCompleted(Key, job.Part);
         Sim.ResourceRequests.WorkFinished(job.Request);
         Offer(job.Part);
     }
@@ -540,7 +541,12 @@ public sealed class Delay : Element
         Sim.Schedule(delay, this, part);
     }
 
-    protected internal override void Timer(object? subject) => Offer((Part)subject!);
+    protected internal override void Timer(object? subject)
+    {
+        var part = (Part)subject!;
+        Sim.InspectionCompleted(Key, part);
+        Offer(part);
+    }
 
     protected override void Departed(Part part)
     {

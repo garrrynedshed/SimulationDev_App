@@ -56,6 +56,7 @@ var reloaded = JsonSerializer.Deserialize<AnimationTrace>(JsonSerializer.Seriali
 Require(limited.Frames.Zip(reloaded.Frames).All(pair => pair.First.Nodes.SequenceEqual(pair.Second.Nodes)),
     "Wide-model worker roundtrip reconstructs every settled node, including unchanged resources");
 var blockedProcess = new Simulation(7,0);
+blockedProcess.AnimationInspection = ("draw", part => part.Working / 1e6);
 var drawNurse = new Resource(blockedProcess,"nurse",1);
 new Create(blockedProcess,"patients",Duration.Fixed(2),firstAtZero:true)
     .To(new Process(blockedProcess,"draw",drawNurse,Duration.Fixed(1)))
@@ -64,8 +65,15 @@ new Create(blockedProcess,"patients",Duration.Fixed(2),firstAtZero:true)
 var clinical = blockedProcess.RunWithAnimationTrace(0,8)!;
 var atThree = clinical.Frames.Single(f => f.Microseconds == 3_000_000);
 Require(atThree.Movements.Any(m => m.Key == "draw" && m.Kind == AnimationMovementKind.WorkEnded && m.EntityId == 2) &&
-    atThree.Nodes.Any(n => n.Key == "draw" && n.Inside == 1),
+    atThree.Nodes.Any(n => n.Key == "draw" && n.Inside == 1) && atThree.InspectionValues is [1],
     "Process service completion is recorded while the patient is still blocked at the destination");
+
+var stationInspection = Line();
+stationInspection.AnimationInspection = ("press", part => part.Working / 1e6);
+var stationTrace = stationInspection.RunWithAnimationTrace(0, 6)!;
+Require(stationTrace.Frames.Where(f => f.InspectionValues != null)
+    .Select(f => (f.Microseconds, f.InspectionValues!.Single())).SequenceEqual([(5_000_000L, 5d)]),
+    "Station observation is emitted after its working time is accounted for");
 
 var doc = ModelFile.OpenSample();
 doc = doc with { Settings = doc.Settings.SetItem("hours", new(1)).SetItem("warmup", new(0)).SetItem("repeats", new(3)) };

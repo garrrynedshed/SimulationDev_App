@@ -11,8 +11,26 @@ internal sealed class AnimationTiming(AnimationTrace trace)
         .Where(move => move.RelatedKey != null && move.Kind is AnimationMovementKind.Entered or AnimationMovementKind.Disposed)
         .GroupBy(move => move.RelatedKey!)
         .ToDictionary(group => group.Key, group => group.Select(move => move.Microseconds).Distinct().Order().ToArray());
+    private readonly Dictionary<string, long[]> exits = trace.Frames.SelectMany(frame => frame.Movements)
+        .Where(move => move.Kind == AnimationMovementKind.Disposed)
+        .GroupBy(move => move.Key)
+        .ToDictionary(group => group.Key, group => group.Select(move => move.Microseconds).ToArray());
+
     internal static bool Supports(Element element) => element.Type is ElementTypes.Create or ElementTypes.Process or
-        ElementTypes.Station or ElementTypes.Batch or ElementTypes.Separate;
+        ElementTypes.Station or ElementTypes.Batch or ElementTypes.Separate or ElementTypes.Dispose;
+
+    internal (int Count, long? Interval) Departures(string key, long clock)
+    {
+        if (!exits.TryGetValue(key, out var clocks)) return (0, null);
+        int first = 0, end = clocks.Length;
+        while (first < end)
+        {
+            int middle = first + (end - first) / 2;
+            if (clocks[middle] <= clock) first = middle + 1;
+            else end = middle;
+        }
+        return (first, first < 2 ? null : clocks[first - 1] - clocks[first - 2]);
+    }
 
     internal long? NextTransfer(string key, long clock)
     {

@@ -9,6 +9,22 @@ Extract the ZIP, open the `LineSimulator` folder, and double-click `LineSimulato
 
 [View releases](https://github.com/garrrynedshed/SimulationDev_App/releases)
 
+## Version labels
+
+App updates and document updates are labeled `v#_#-P#`, such as `v4_4-P1`. The numbers after `v` are the version, and `P#` is the programmer who did the programming. Each update raises the second number, so `v4_5` follows `v4_4`. A document update does not change the version shown in the app.
+
+## What's new in v4_4-P1
+
+- **Data collection entries.** One Data collection block now shows its CSV columns as a list. Add, edit, reorder and remove entries, and pick values from a searchable list filtered to **My names** (your variables, attributes and formulas) or **Built-in names**. Existing models open with their columns shown as entries.
+- **Exits in Animation.** Each linked Dispose shows how many parts have left and the time between the last two exits.
+- **Inspection chart.** In Animation, chart a saved formula each time an inspection finishes. The chart follows playback, including rewind.
+
+Data collection now refuses a formula that draws random numbers, because recording it would change the simulation results. Save the value in an attribute with Assign and record the attribute instead.
+
+Dispose counts and the chart cover the recorded preview of the first repeat, so they stop where the preview does.
+
+The application passed 1,225 main checks. Eleven sample models gave the same results as v4-P2.
+
 ## What's new in v4-P2
 
 The three-station logo identifies Line Simulator in Windows and in the application. The header draws the mark as a vector so it stays sharp. All eight simulation toolbar controls, including Undo, Redo and Run, now sit beside it. Drag the Toolbox and Properties dividers to give the model more room. The animation toolbox can also be resized in full and split views.

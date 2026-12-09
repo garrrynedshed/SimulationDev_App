@@ -5,7 +5,7 @@ using Expr = LineSimulator.Model.Formula<LineSimulator.Engine.Part>.Expr;
 
 namespace LineSimulator.Model;
 
-public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure structure)
+public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure structure, string streamPrefix = "")
 {
     private enum NameKind { Attribute, Variable, Expression }
     /// A declared name: Arena's Attribute, Variable and Expression data modules. Rows is 0 for a single value, and Columns
@@ -42,7 +42,7 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
     private readonly Dictionary<int, RandomStream> numbered = [];
     private Func<double> Numbered(int stream)
     {
-        if (!numbered.TryGetValue(stream, out var random)) numbered[stream] = random = sim.Stream($"random stream {stream}");
+        if (!numbered.TryGetValue(stream, out var random)) numbered[stream] = random = sim.Stream($"{streamPrefix}random stream {stream}");
         return random.NextUnit;
     }
 
@@ -137,7 +137,32 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
             return ResourceUtilization.Percent(hours.BusyUnitHours, hours.StaffedUnitHours);
         });
     }
-    internal Func<Part, object?> NumericReader(string name)
+    private bool collecting;
+    private readonly HashSet<string> collectable = new(StringComparer.OrdinalIgnoreCase);
+    /// A value that a Data collection block records. Recording must not change the results, so it cannot draw random numbers.
+    internal Func<Part, object?> Collected(string expression, bool numeric = false)
+    {
+        collecting = true;
+        try { return numeric ? NumericReader(expression) : Reader(expression); }
+        finally { collecting = false; }
+    }
+    internal bool CanCollect(string expression)
+    {
+        try { Collected(expression); return true; }
+        catch (FormatException) { return false; }
+    }
+    /// A named formula draws from its own stream, so here its text is also read without one, which refuses random functions.
+    private void CheckCollected(Definition d, Func<double>? draw)
+    {
+        if (!collecting || draw != null || collectable.Contains(d.Name)) return;
+        try { foreach (string formula in d.Formulas) Parse(formula, null); }
+        catch (FormatException)
+        {
+            throw new FormatException($"'{d.Name}' draws random numbers, so recording it would change the results. Save its value in an attribute with Assign, and record the attribute.");
+        }
+        collectable.Add(d.Name);
+    }
+    private Func<Part, object?> NumericReader(string name)
     {
         var value = Resolve(name, null);
         return value.Text ? throw new FormatException($"'{name}' must be a numeric time in seconds.") : value.Read;
@@ -156,14 +181,18 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
     private static readonly string[] EntityNames = ["Entity.SerialNumber","Entity.CreateTime","Entity.WaitTime","Entity.Type"];
     /// Arena's entity attributes for routing by sequence. Entity.Sequence and Entity.Jobstep can be assigned.
     private static readonly string[] TransferNames = ["Entity.Sequence","Entity.Jobstep","Entity.Station"];
-    public static IEnumerable<string> Names(ModelDoc doc) => Declarations(doc).Values
-        .Select(d => d.Indexes switch { 0 => d.Name, 1 => d.Name + "(1)", _ => d.Name + "(1, 1)" }).Concat(Builtins).Concat(EntityNames)
+    internal static IEnumerable<string> DeclaredNames(ModelDoc doc) => Declarations(doc).Values
+        .Select(d => d.Indexes switch { 0 => d.Name, 1 => d.Name + "(1)", _ => d.Name + "(1, 1)" });
+    /// A name inside brackets, such as the Done in NC(Done). Formulas need quotes around one with a space or a sign.
+    private static string InBrackets(string name) => DefinitionName.IsMatch(name) ? name : $"\"{name.Replace("\"", "\"\"")}\"";
+    /// The declared names come first.
+    public static IEnumerable<string> Names(ModelDoc doc) => DeclaredNames(doc).Concat(Builtins).Concat(EntityNames)
         .Concat(doc.Elements.Any(TransferBlocks.Uses) ? TransferNames : Array.Empty<string>())
         .Concat(doc.Elements.Any(e => e.Type == ElementTypes.Search) && !Declarations(doc).ContainsKey("J") ? ["J"] : Array.Empty<string>())
-        .Concat(RecordBlock.Statistics(doc).Select(s => (s.IsCounter ? "NC(" : "TAVG(") + s.Name + ")").Distinct())
+        .Concat(RecordBlock.Statistics(doc).Select(s => (s.IsCounter ? "NC(" : "TAVG(") + InBrackets(s.Name) + ")").Distinct())
         .Concat(doc.Elements.Where(e => e.Type == ElementTypes.Statistic && e.Choice(StatisticBlock.Kind) == StatisticBlock.OverTime)
-            .Select(e => $"DAVG({StatisticBlock.NameOf(e)})"))
-        .Concat(VariableBlocks.Storages(doc).Select(storage => $"NSTO({storage})"))
+            .Select(e => $"DAVG({InBrackets(StatisticBlock.NameOf(e))})"))
+        .Concat(VariableBlocks.Storages(doc).Select(storage => $"NSTO({InBrackets(storage)})"))
         .Concat(ShiftSet.Active(doc) != null ? ["Clock.Hour", "Clock.Shift"] : Array.Empty<string>())
         .Concat(doc.Elements.SelectMany(e =>
         {
@@ -393,6 +422,7 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
         {
             var member = FormulaSetIndex(d, index);
             var formulas = ResolveNamed(d);
+            CheckCollected(d, draw);
             return new(formulas[0].Text, part => formulas[member(part)].Read(part));
         }
         var cell = CellOf(d, index);
@@ -454,6 +484,19 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
             if (definition.Kind == NameKind.Expression && definition.BlockId != null) ResolveNamed(definition);
     }
 
+    internal Func<Part, double> InspectionValue(string name)
+    {
+        if (!names.TryGetValue(name, out var definition) || definition is not { Kind: NameKind.Expression, Indexes: 0, BlockId: not null })
+            throw new FormatException($"Choose a saved model formula. '{name}' is unavailable.");
+        var expression = ResolveNamed(definition)[0];
+        if (expression.Text) throw new FormatException($"Inspection formula '{name}' must return a number.");
+        return part =>
+        {
+            try { return expression.Number(part); }
+            catch (FormatException ex) { throw new FormatException($"Inspection formula '{name}': {ex.Message}", ex); }
+        };
+    }
+
     private Expr[] ResolveNamed(Definition definition)
     {
         string name = definition.Name;
@@ -464,7 +507,7 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
         {
             return compiled[name] = isSet
                 ? CompileFormulaSet(definition)
-                : [Parse(definition.Formulas[0], sim.Stream("named formula/" + name.ToUpperInvariant()).NextUnit)];
+                : [Parse(definition.Formulas[0], sim.Stream(streamPrefix + "named formula/" + name.ToUpperInvariant()).NextUnit)];
         }
         catch (FormatException ex) when (ex is not DefinitionProblemException)
         {
@@ -497,7 +540,12 @@ public sealed class ModelFormulas(ModelDoc doc, Simulation sim, Structure struct
         if (names.TryGetValue(name, out var d))
         {
             if (d.Indexes > 0) throw new FormatException(WithoutIndex(d));
-            if (d.Kind == NameKind.Expression && d.BlockId != null) return ResolveNamed(d)[0];
+            if (d.Kind == NameKind.Expression && d.BlockId != null)
+            {
+                var formula = ResolveNamed(d)[0];
+                CheckCollected(d, draw);
+                return formula;
+            }
             if (d.Kind == NameKind.Expression) return Cells(d, draw)[0];
             string key = d.Keys[0];
             return new(d.Text, p => d.Variable ? sim.Variables.GetValueOrDefault(key, d.Initial[0]!) : p.Attribute(key));

@@ -27,32 +27,20 @@ internal static class CollectionBlock
     };
 
     internal sealed record Column(string Name, string Heading, int? Decimals);
-    internal static IEnumerable<Column> Columns(Element e)
+    internal static IEnumerable<Column> Columns(Element e) => CollectionEntry.Lines(e.Choice("columns")).Select(Parse);
+    private static Column Parse(string line)
     {
-        foreach (var line in e.Choice("columns").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        var entry = CollectionEntry.Read(line);
+        if (entry.Value == "") throw new FormatException($"Invalid column '{line}'. Use value | heading | unit | decimals.");
+        string heading = entry.Heading.Length > 0 ? entry.Heading : entry.Value;
+        if (entry.Unit.Length > 0) heading += $" ({entry.Unit})";
+        int? decimals = null;
+        if (entry.Decimals.Length > 0)
         {
-            // A quoted resource name in the expression may itself contain the column delimiter.
-            int split = 0;
-            bool quoted = false;
-            while (split < line.Length)
-            {
-                if (line[split] == '"') quoted = !quoted;
-                if (!quoted && line[split] == '|') break;
-                split++;
-            }
-            string[] fields = split == line.Length ? [line.Trim()] :
-                [line[..split].Trim(), .. line[(split+1)..].Split('|', StringSplitOptions.TrimEntries)];
-            if (fields.Length > 4 || fields[0] == "") throw new FormatException($"Invalid column '{line}'. Use value | heading | unit | decimals.");
-            string heading = fields.ElementAtOrDefault(1) is { Length: > 0 } label ? label : fields[0];
-            if (fields.ElementAtOrDefault(2) is { Length: > 0 } unit) heading += $" ({unit})";
-            int? decimals = null;
-            if (fields.ElementAtOrDefault(3) is { Length: > 0 } places)
-            {
-                if (!int.TryParse(places, out int n) || n is < 0 or > 15) throw new FormatException($"Use 0 to 15 decimals in '{line}'.");
-                decimals = n;
-            }
-            yield return new(fields[0], heading, decimals);
+            if (!int.TryParse(entry.Decimals, out int n) || n is < 0 or > 15) throw new FormatException($"Use 0 to 15 decimals in '{line}'.");
+            decimals = n;
         }
+        return new(entry.Value, heading, decimals);
     }
 
     internal static string Destination(Element e, string directory)
@@ -73,8 +61,20 @@ internal static class CollectionBlock
         }
         catch (Exception ex) when (ex is FormatException or ArgumentException or IOException or NotSupportedException)
         { faults.Add(new("csvFile", ex.Message, false)); }
-        try { foreach (var c in Columns(e)) formulas?.Reader(c.Name); }
-        catch (FormatException ex) { faults.Add(new("columns", ex.Message, false)); }
+        int number = 0;
+        foreach (string line in CollectionEntry.Lines(e.Choice("columns")))
+        {
+            number++;
+            if (CollectionEntry.Read(line).Value == "")
+                faults.Add(new("columns", $"Entry {number}: choose a name or type a formula.", true) { Entry = number });
+            else
+                try
+                {
+                    var column = Parse(line);
+                    formulas?.Collected(column.Name);
+                }
+                catch (FormatException ex) { faults.Add(new("columns", $"Entry {number}: {ex.Message}", false) { Entry = number }); }
+        }
         string arrival = e.Choice("hourlyArrival").Trim(), wait = e.Choice("hourlyWait").Trim();
         if (e.Choice("completedVisit") == "yes")
         {
@@ -83,7 +83,7 @@ internal static class CollectionBlock
             string firstContact = e.Choice("visitFirstContact").Trim();
             if (firstContact.Length > 0)
             {
-                try { formulas?.NumericReader(firstContact); }
+                try { formulas?.Collected(firstContact, numeric: true); }
                 catch (FormatException ex) { faults.Add(new("visitFirstContact", ex.Message, false)); }
             }
         }
@@ -93,7 +93,7 @@ internal static class CollectionBlock
             try
             {
                 if (name.Length == 0) throw new FormatException("Set both the arrival timestamp and wait duration for an hourly chart.");
-                formulas?.NumericReader(name);
+                formulas?.Collected(name, numeric: true);
             }
             catch (FormatException ex) { faults.Add(new(field, ex.Message, false)); }
         }
@@ -125,7 +125,7 @@ internal sealed class CollectionRepeat(string directory, ConcurrentDictionary<st
     {
         if (sim.Repeat != 1 && e.Choice("csvRepeats") != "all") return _ => { };
         var format = new CsvFormat(e);
-        var columns = CollectionBlock.Columns(e).Select(c => (Read: formulas.Reader(c.Name), Pattern: c.Decimals is int n ? $"F{n}" : "R")).ToArray();
+        var columns = CollectionBlock.Columns(e).Select(c => (Read: formulas.Collected(c.Name), Pattern: c.Decimals is int n ? $"F{n}" : "R")).ToArray();
         StreamWriter writer;
         try
         {

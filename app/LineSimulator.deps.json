@@ -6,64 +6,64 @@
   "compilationOptions": {},
   "targets": {
     ".NETCoreApp,Version=v11.0": {
-      "LineSimulator/4.0.0": {
+      "LineSimulator/4.4.0": {
         "dependencies": {
-          "LineSimulator.Model": "4.0.0",
-          "LineSimulator.Worker": "4.0.0"
+          "LineSimulator.Model": "4.4.0",
+          "LineSimulator.Worker": "4.4.0"
         },
         "runtime": {
           "LineSimulator.dll": {}
         }
       },
-      "LineSimulator.Engine/4.0.0": {
+      "LineSimulator.Engine/4.4.0": {
         "runtime": {
           "LineSimulator.Engine.dll": {
-            "assemblyVersion": "4.0.0.0",
-            "fileVersion": "4.0.0.0"
+            "assemblyVersion": "4.4.0.0",
+            "fileVersion": "4.4.0.0"
           }
         }
       },
-      "LineSimulator.Model/4.0.0": {
+      "LineSimulator.Model/4.4.0": {
         "dependencies": {
-          "LineSimulator.Engine": "4.0.0"
+          "LineSimulator.Engine": "4.4.0"
         },
         "runtime": {
           "LineSimulator.Model.dll": {
-            "assemblyVersion": "4.0.0.0",
-            "fileVersion": "4.0.0.0"
+            "assemblyVersion": "4.4.0.0",
+            "fileVersion": "4.4.0.0"
           }
         }
       },
-      "LineSimulator.Worker/4.0.0": {
+      "LineSimulator.Worker/4.4.0": {
         "dependencies": {
-          "LineSimulator.Model": "4.0.0"
+          "LineSimulator.Model": "4.4.0"
         },
         "runtime": {
           "LineSimulator.Worker.dll": {
-            "assemblyVersion": "4.0.0.0",
-            "fileVersion": "4.0.0.0"
+            "assemblyVersion": "4.4.0.0",
+            "fileVersion": "4.4.0.0"
           }
         }
       }
     }
   },
   "libraries": {
-    "LineSimulator/4.0.0": {
+    "LineSimulator/4.4.0": {
       "type": "project",
       "serviceable": false,
       "sha512": ""
     },
-    "LineSimulator.Engine/4.0.0": {
+    "LineSimulator.Engine/4.4.0": {
       "type": "project",
       "serviceable": false,
       "sha512": ""
     },
-    "LineSimulator.Model/4.0.0": {
+    "LineSimulator.Model/4.4.0": {
       "type": "project",
       "serviceable": false,
       "sha512": ""
     },
-    "LineSimulator.Worker/4.0.0": {
+    "LineSimulator.Worker/4.4.0": {
       "type": "project",
       "serviceable": false,
       "sha512": ""

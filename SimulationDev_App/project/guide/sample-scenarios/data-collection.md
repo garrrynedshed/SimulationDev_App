@@ -6,6 +6,8 @@ Run settings: 0.12 h, 0 h warm-up, 2 repeats, seed 1.
 
 Open **File → Samples → Data Collection**, run the full simulation, then choose **Analysis → Recording analysis…**. Select **S1 departures** (`s1-departures.csv`) and **Finished parts** (`finished-parts.csv`) from **Recording file or current-model output**. To join the CSVs on **Serial**, save a practice copy to a writable folder before running and open both files in a spreadsheet. In the separate repeat 1 animation, follow S1 → S1 departures → Rack → S2, then watch Finished parts and Out. Watch for S1 blocking when the one-position Rack is full. Assign and Data collection blocks record values without adding travel time.
 
+To record more values, save a practice copy and select a Data collection block. Each entry is one CSV column. Under **Add an entry**, set **Show** to **My names** for your variables, attributes and formulas, or to **Built-in names** for values the simulation calculates, then search and choose **Add entry**. To record a formula that draws random numbers, save its value in an attribute with Assign and record the attribute.
+
 | Block | Type | Inputs as shipped | Read what it does | Next block(s) |
 | --- | --- | --- | --- | --- |
 | In | Create | Parts arrive: Always available | Supplies the first downstream block. | Number part |

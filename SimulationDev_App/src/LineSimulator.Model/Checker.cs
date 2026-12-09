@@ -4,7 +4,11 @@ namespace LineSimulator.Model;
 
 /// <param name="Field">Field key, "name", "to0", "to1", "in", or "" for none.</param>
 /// <param name="Missing">Not filled in yet, as opposed to wrong.</param>
-public sealed record Fault(string Field, string Fix, bool Missing);
+public sealed record Fault(string Field, string Fix, bool Missing)
+{
+    /// Which entry of a Data collection block is wrong, from 1. 0 for other faults.
+    public int Entry { get; init; }
+}
 /// <param name="Id">Element, Editor.SettingsId, or null for the model as a whole.</param>
 public sealed record Problem(string? Id, string Name, IReadOnlyList<Fault> Faults);
 

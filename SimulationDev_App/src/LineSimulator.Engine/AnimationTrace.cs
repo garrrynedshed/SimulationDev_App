@@ -42,6 +42,9 @@ public sealed record AnimationFrame(long Microseconds, long Created, long Dispos
     [JsonIgnore] public AnimationNode[] Nodes => Snapshot?.ToArray() ?? RecordedNodes;
     /// Apply in array order, once per frame, starting at frame zero. Seeking never advances the simulation.
     public AnimationMovement[] Movements { get; init; } = [];
+    /// The inspection chart's formula values for parts that completed at this clock, in completion order.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double[]? InspectionValues { get; init; }
 }
 
 public enum AnimationMovementKind { Created, Entered, Queued, Blocked, WorkStarted, Disposed, WorkEnded }
@@ -63,10 +66,17 @@ internal sealed class AnimationTraceRecorder
     internal const int MaxMovements = 8192;
     private readonly List<AnimationFrame> frames = [];
     private readonly List<AnimationMovement> pending = [];
+    private readonly List<double> inspectionValues = [];
     private int movementCount;
     private int samples;
     private AnimationNode[]? previous;
     internal bool Truncated { get; private set; }
+
+    /// Every completion follows a recorded entry, so these need no limit of their own and never shorten the preview.
+    internal void CompleteInspection(Part part, Func<Part, double> value)
+    {
+        if (!Truncated) inspectionValues.Add(value(part));
+    }
 
     internal void Record(Part part, long clock, AnimationMovementKind kind, string key,
         string? related = null, long? transitEnd = null)
@@ -135,9 +145,14 @@ internal sealed class AnimationTraceRecorder
             Truncated = true;
             return;
         }
-        frames.Add(new(microseconds, sim.Created, sim.Disposed, recorded) { ChangedIndices = changed, Movements = pending.ToArray() });
+        frames.Add(new(microseconds, sim.Created, sim.Disposed, recorded)
+        {
+            ChangedIndices = changed, Movements = pending.ToArray(),
+            InspectionValues = inspectionValues.Count == 0 ? null : inspectionValues.ToArray()
+        });
         previous = nodes;
         pending.Clear();
+        inspectionValues.Clear();
         samples += recorded.Length;
         if (anotherClockPending && (frames.Count == MaxFrames || !wide && width > MaxNodeSamples - samples))
             Truncated = true;

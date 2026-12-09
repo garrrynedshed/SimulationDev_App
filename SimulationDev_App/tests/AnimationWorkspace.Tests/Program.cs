@@ -54,6 +54,11 @@ internal static partial class Program
         try
         {
             window.Show(); Pump();
+            if (args is ["--inspection-chart"])
+            {
+                CheckInspectionChart(window, ws, temp.FullName);
+                return;
+            }
             if (args is ["--student-area-zoom", var current, var relief])
             {
                 CheckAreaZoom(window, ws, current);

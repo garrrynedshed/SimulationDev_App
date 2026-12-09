@@ -227,6 +227,7 @@ public sealed class Station(Simulation sim, string key, StationData data, Func<P
                     return;
                 }
                 completed++;
+                Sim.InspectionCompleted(Key, held!);
                 Offer(held!);
                 break;
             case StationState.Down:

@@ -19,11 +19,11 @@ internal sealed class HourlyObservations
                 new[] { "Arrived", "Acuity", "Ambulance", "UrgentReady", "DoctorFirst", "DoctorWait" })) return null;
             (arrival, wait) = ("Arrived", "DoctorWait");
         }
-        var readArrival = formulas.NumericReader(arrival);
-        var readWait = formulas.NumericReader(wait);
+        var readArrival = formulas.Collected(arrival, numeric: true);
+        var readWait = formulas.Collected(wait, numeric: true);
         bool completedVisit = element.Choice("completedVisit") == "yes";
         string contact = element.Choice("visitFirstContact").Trim();
-        var readContact = completedVisit && contact.Length > 0 ? formulas.NumericReader(contact) : null;
+        var readContact = completedVisit && contact.Length > 0 ? formulas.Collected(contact, numeric: true) : null;
         if (completedVisit) Visits.Add(key, new(key, 0, 0, 0, 0, 0));
         var buckets = new (long Count,double Seconds)[24];
         Waits.Add(key,buckets);

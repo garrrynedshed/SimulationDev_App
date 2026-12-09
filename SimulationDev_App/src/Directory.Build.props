@@ -4,9 +4,9 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-    <!-- The release label: v2, then v2_1, v2_2, until the customer calls a change big (v3). Give every release to app/ a new one. File versions follow it: v2_1 is 2.1. -->
-    <InformationalVersion>v4-P2</InformationalVersion>
-    <Version>4.0.0</Version>
+    <!-- The release label is v#_#-P#: the version, then the programmer who did the programming (P1 or P2). Every app update and every GitHub push, documents included, takes the next one: v4_4-P1, then v4_5-P1 or v4_5-P2. Change it here when the app is rebuilt. File versions follow it: v4_4 is 4.4.0. -->
+    <InformationalVersion>v4_4-P1</InformationalVersion>
+    <Version>4.4.0</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>

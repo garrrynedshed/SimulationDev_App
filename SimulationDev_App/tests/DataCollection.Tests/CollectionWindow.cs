@@ -1,3 +1,4 @@
+using System.IO;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -7,7 +8,7 @@ using LineSimulator.Model;
 
 internal static class CollectionWindow
 {
-    public static void Check(string sample)
+    public static void Check(string sample, string? picture)
     {
         Exception? failure = null;
         var thread = new Thread(() =>
@@ -27,13 +28,16 @@ internal static class CollectionWindow
                 var block = workspace.Doc.Find(view.Selected);
                 if (block?.Type != "collection") throw new Exception("Toolbox failed to add a collection block");
                 ((TextBox)view.Properties.Input("csvFile")!).Text = "edited.csv";
-                ((TextBox)view.Properties.Input("columns")!).Text = "Serial | Serial number";
+                ((TextBox)view.Properties.Input("columns search")!).Text = "Serial";
+                ((Button)view.Properties.Input("columns add")!).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                ((TextBox)view.Properties.Input("columns heading")!).Text = "Serial number";
                 ((ComboBox)view.Properties.Input("csvRepeats")!).SelectedIndex = 1;
                 ((ComboBox)view.Properties.Input("csvStyle")!).SelectedIndex = 1;
                 block = workspace.Doc.Find(block.Id)!;
                 if (block.Choice("csvFile") != "edited.csv" || block.Choice("columns") != "Serial | Serial number" ||
                     block.Choice("csvRepeats") != "all" || block.Choice("csvStyle") != "standard")
                     throw new Exception("Collection properties did not update the model");
+                EntriesCheck.Window(window, workspace, Path.GetDirectoryName(sample)!, picture);
                 workspace.New();
                 window.Close();
                 Console.WriteLine("Windows toolbox and properties: added a block and edited file, columns, repeats and style.");

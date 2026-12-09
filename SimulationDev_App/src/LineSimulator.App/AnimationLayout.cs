@@ -2,6 +2,7 @@ using System.IO;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Windows.Media.Imaging;
+using LineSimulator.Model;
 
 namespace LineSimulator.App;
 
@@ -18,6 +19,7 @@ internal sealed record EdObjectBindings(string BedResourceId, string BedAnchorId
 internal sealed record AnimationLayout
 {
     public EdObjectBindings? EdObjects { get; init; }
+    public InspectionChartBinding? InspectionChart { get; init; }
     public int Version { get; init; } = 1;
     public AnimationItem[] Items { get; init; } = [];
     public AnimationPath[] Paths { get; init; } = [];
@@ -40,6 +42,9 @@ internal sealed record AnimationLayout
         if (root["workspace2d"] is not { } data) return new();
         var layout = data.Deserialize<AnimationLayout>() ?? throw new InvalidDataException("Missing animation layout.");
         if (layout.Version != 1) throw new InvalidDataException("This animation was saved by a different version.");
+        if (layout.InspectionChart is { } chart &&
+            (string.IsNullOrWhiteSpace(chart.ElementId) || string.IsNullOrWhiteSpace(chart.Formula)))
+            throw new InvalidDataException("The animation contains an incomplete inspection chart binding.");
         static bool Valid(AnimationPoint? p) => p is { X: >= 0 and <= 100, Y: >= 0 and <= 100 };
         if (layout.Items == null || layout.Paths == null || layout.SourceImages == null ||
             layout.Items.Any(i => i == null || string.IsNullOrEmpty(i.Id) || !Valid(i.Position)) ||

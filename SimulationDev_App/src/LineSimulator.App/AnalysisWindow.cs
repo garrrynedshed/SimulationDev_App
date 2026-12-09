@@ -109,8 +109,7 @@ internal sealed class AnalysisWindow : Window
                 string path = Path.GetFullPath(file, dir);
                 if (!File.Exists(path) || !Path.GetExtension(path).Equals(".csv", StringComparison.OrdinalIgnoreCase)) continue;
                 var inputs = workspace.Doc.Elements.Where(e => e.To.Contains(block.Id)).ToList();
-                var columns = block.Choice("columns").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-                string[] names = ["Repeat", "TimeNow", "Part", .. columns.Select(c => c.Split('|')[0].Trim())];
+                string[] names = ["Repeat", "TimeNow", "Part", .. CollectionEntry.Lines(block.Choice("columns")).Select(line => CollectionEntry.Read(line).Value)];
                 files.Add(new(block.DisplayName, path, inputs.Count > 0 && inputs.All(e => e.Type == "create"), names));
             }
             catch (Exception ex) when (ex is IOException or ArgumentException or NotSupportedException) { }

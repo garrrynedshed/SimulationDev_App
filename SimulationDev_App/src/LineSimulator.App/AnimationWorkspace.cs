@@ -106,6 +106,7 @@ internal sealed partial class AnimationWorkspace : UserControl, IDisposable
         bottom.Children.Add(BuildMotionTools());
         bottom.Children.Add(BuildLayoutStudyTools());
         bottom.Children.Add(BuildAlternativesTools());
+        bottom.Children.Add(BuildInspectionChart());
         bottom.Children.Add(new Expander { Header = "Layout tools", IsExpanded = true, Content = new ScrollViewer
             { Content = editing, MaxHeight = 155, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled } });
         bottom.Children.Add(transport);
@@ -185,9 +186,11 @@ internal sealed partial class AnimationWorkspace : UserControl, IDisposable
         }
         if (sceneChanged)
         {
+            var previousChart = scene.InspectionChart;
             try { scene = AnimationLayout.Read(doc.Animation); readonlyLayout = false; }
             catch (Exception ex) when (ex is JsonException or InvalidDataException or NotSupportedException)
             { scene = new(); readonlyLayout = true; status.Text = ex.Message; }
+            if (!modelChanged && previousChart != scene.InspectionChart) ResetTrace();
         }
         RefreshStudyContext();
         if (modelChanged || sceneChanged)
@@ -203,6 +206,7 @@ internal sealed partial class AnimationWorkspace : UserControl, IDisposable
             rebuild = false;
             RefreshMotionTools();
             RefreshFloorControls();
+            RefreshInspectionChart();
             Render();
             RefreshAreaZoom();
         }
@@ -358,8 +362,9 @@ internal sealed partial class AnimationWorkspace : UserControl, IDisposable
             string directory = workspace.CsvDirectory;
             try
             {
-                var recording = workspace.ResultIsCurrent ? workspace.Finished?.Result.AnimationTrace : null;
-                recording ??= await Task.Run(() => AnimationPreview.Capture(doc,request.Token,directory));
+                var inspection = AvailableInspectionChart();
+                var recording = inspection == null && workspace.ResultIsCurrent ? workspace.Finished?.Result.AnimationTrace : null;
+                recording ??= await Task.Run(() => AnimationPreview.Capture(doc,request.Token,directory,inspection));
                 if (request.IsCancellationRequested || disposed) return;
                 trace = recording;
                 structure = new Structure(doc);
@@ -402,6 +407,7 @@ internal sealed partial class AnimationWorkspace : UserControl, IDisposable
         while (index+1 < trace.Frames.Length && trace.Frames[index+1].Microseconds <= playhead) index++;
         var frame = trace.Frames[index];
         canvas.ShowFrame(frame,structure,playhead);
+        DrawInspectionChart();
         rebuild = true; seek.Value = playhead / 1e6; rebuild = false;
         clock.Text = $"Repeat 1 · {playhead/1e6:0.######} s";
         status.Text = $"{frame.Created} created · {frame.Disposed} departed · frame {index+1} of {trace.Frames.Length}" +
@@ -420,6 +426,7 @@ internal sealed partial class AnimationWorkspace : UserControl, IDisposable
         bool enabled = !workspace.Editor.Locked && !readonlyLayout && !timer.IsEnabled && capture == null;
         if (!enabled && floorTool != null) CancelFloorTool();
         editing.IsEnabled = motionTools.IsEnabled = floorTools.IsEnabled = floorInspector.IsEnabled = toolbox.IsEnabled = enabled;
+        inspectionControls.IsEnabled = enabled;
         canvas.CanMove = enabled;
         canvas.CanSelectGroup = enabled && !drawing && floorTool == null && toolbox.Active == null;
         if (!enabled) canvas.CancelObjectGesture();
@@ -428,6 +435,7 @@ internal sealed partial class AnimationWorkspace : UserControl, IDisposable
     {
         Pause(); trace = null; structure = null; clock.Text = ""; seek.Value = 0; seek.Maximum = 0;
         playhead = 0; index = 0; canvas.SetPlayback(null,null); canvas.ShowFrame(null,null);
+        DrawInspectionChart();
     }
     public void Dispose()
     {

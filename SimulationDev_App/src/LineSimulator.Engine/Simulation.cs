@@ -363,6 +363,14 @@ public sealed class Simulation(int seed, int replication, ISimulationListener? l
 
     internal readonly ISimulationListener? Listener = listener;
     internal AnimationTraceRecorder? MovementTrace { get; private set; }
+    /// The element whose completions the animation charts, and the value to chart for each part.
+    public (string Source, Func<Part, double> Value)? AnimationInspection { private get; set; }
+
+    internal void InspectionCompleted(string source, Part part)
+    {
+        if (MovementTrace != null && AnimationInspection is { } inspection && inspection.Source == source)
+            MovementTrace.CompleteInspection(part, inspection.Value);
+    }
     public long Now { get; private set; }
     public long Warmup { get; private set; }
     public double Seconds => Now / 1e6;

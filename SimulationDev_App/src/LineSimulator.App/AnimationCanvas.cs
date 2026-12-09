@@ -188,7 +188,8 @@ internal sealed partial class AnimationCanvas : Canvas
         label.TextWrapping = TextWrapping.NoWrap;
         label.TextTrimming = TextTrimming.CharacterEllipsis;
         AutomationProperties.SetAutomationId(label, "AnimationTiming." + element.Id);
-        label.ToolTip = "Time to the next recorded downstream transfer. No later event means none was captured in this preview.";
+        label.ToolTip = element.Type == ElementTypes.Dispose ? "Simulation time between the last two exits."
+            : "Time to the next recorded downstream transfer. No later event means none was captured in this preview.";
         parent.Children.Add(label);
         timingBadges[element.Id] = label;
     }
@@ -268,7 +269,14 @@ internal sealed partial class AnimationCanvas : Canvas
         foreach (var (id, badge) in timingBadges)
         {
             string label = "";
-            if (frame != null && timing != null && structure?.KeyOf(id) is { } key && doc.Find(id) is { } element)
+            if (doc.Find(id) is { Type: ElementTypes.Dispose })
+            {
+                var (count, interval) = frame != null && timing != null && structure?.KeyOf(id) is { } exit
+                    ? timing.Departures(exit, playbackClock) : (0, (long?)null);
+                badges[id].Text = $"{count} exited";
+                label = interval is { } gap ? $"Gap {gap / 1e6:0.######} s" : "Gap —";
+            }
+            else if (frame != null && timing != null && structure?.KeyOf(id) is { } key && doc.Find(id) is { } element)
                 label = timing.Label(element, key, playbackClock);
             if (badge.Text != label) badge.Text = label;
         }

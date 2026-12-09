@@ -18,6 +18,7 @@ public sealed class PropertiesPanel : ScrollViewer
     private readonly SimulationView view;
     private readonly Dictionary<string, Control> inputs = [];
     private readonly Dictionary<string, TextBlock> messages = [];
+    private CollectionEntriesPanel? entries;
     private TextBlock? trip; // the calculated time of a Route that moves by distance
     private bool typing, building;
     private (ModelDoc?, string?, int?, bool, int, string?) shown;
@@ -33,6 +34,7 @@ public sealed class PropertiesPanel : ScrollViewer
     public void FocusField(string key) => Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
     {
         if (Input(key) is not { } c) return;
+        if (key == "columns") entries?.SelectFirstWrong();
         c.Focus();
         if (c is TextBox t) t.SelectAll();
     });
@@ -65,6 +67,7 @@ public sealed class PropertiesPanel : ScrollViewer
             trip.Text = workspace.Doc.Find(view.Selected) is { } route && RouteBlock.Seconds(route) is { } seconds
                 ? $"Takes {Value.ShowNumber(Math.Round(seconds, 6), CultureInfo.CurrentCulture)} s per trip" : "";
         var faults = workspace.Problems.FirstOrDefault(p => p.Id != null && p.Id == view.Selected)?.Faults ?? [];
+        entries?.ShowFaults(faults.Where(f => f.Field == "columns"));
         foreach (var (key, message) in messages)
         {
             var fault = faults.FirstOrDefault(f => f.Field == key);
@@ -83,6 +86,8 @@ public sealed class PropertiesPanel : ScrollViewer
         inputs.Clear();
         messages.Clear();
         trip = null;
+        var before = entries;
+        entries = null;
         var doc = workspace.Doc;
         var panel = new StackPanel();
         Content = panel;
@@ -133,7 +138,9 @@ public sealed class PropertiesPanel : ScrollViewer
             AddMessage(panel, DefinitionBlocks.Field);
             return;
         }
-        foreach (var f in e.ShownFields.Where(f => !IsBreakdown(f) && !IsChangeover(f))) AddField(panel, e.Id, f, e[f.Key]);
+        foreach (var f in e.ShownFields.Where(f => !IsBreakdown(f) && !IsChangeover(f)))
+            if (e.Type == "collection" && f.Key == "columns") AddEntries(panel, e.Id, before);
+            else AddField(panel, e.Id, f, e[f.Key]);
 
         AddLayout(panel, e);
         if (e.To.Length > 0) Section(panel, Ui.Say("Connections", bold: true));
@@ -157,6 +164,13 @@ public sealed class PropertiesPanel : ScrollViewer
             Section(panel, check);
             foreach (var f in e.ShownFields.Where(belongs)) AddField(panel, e.Id, f, e[f.Key]);
         }
+    }
+    private void AddEntries(Panel panel, string id, CollectionEntriesPanel? before)
+    {
+        entries = before?.IsFor(id) == true ? before : new(workspace, id, Keep);
+        (entries.Parent as Panel)?.Children.Remove(entries);
+        panel.Children.Add(entries);
+        foreach (var (key, input) in entries.Inputs) inputs[key] = input;
     }
     private void AddLayout(Panel panel, Element e)
     {
@@ -338,7 +352,7 @@ public sealed class PropertiesPanel : ScrollViewer
                 string[] names;
                 try { names = ModelFormulas.Names(workspace.Doc).ToArray(); }
                 catch (FormatException) { names = []; }
-                if (formula || f.Key is "columns" or "lines" or "condition" or "priority")
+                if (formula || f.Key is "lines" or "condition" or "priority")
                 {
                     var expressions = workspace.Doc.Elements.Where(e => e.Type == ElementTypes.Resource)
                         .Select(e => $"ResourceUtilization(\"{e.Name.Replace("\"", "\"\"")}\")");
@@ -465,13 +479,17 @@ public sealed class PropertiesPanel : ScrollViewer
         var box = new TextBox { Text = text, Width = width, MaxLength = Math.Max(length, text.Length), Padding = new(5, 3, 5, 3), HorizontalAlignment = HorizontalAlignment.Left, IsUndoEnabled = false, VerticalAlignment = VerticalAlignment.Top };
         box.TextChanged += (_, _) =>
         {
-            if (building) return;
-            typing = true;
-            try { changed(box.Text); }
-            finally { typing = false; }
+            if (!building) Keep(() => changed(box.Text));
         };
         box.LostKeyboardFocus += (_, _) => workspace.Editor.EndMerge();
         return box;
+    }
+    /// Makes a change without rebuilding the panel.
+    private void Keep(Action change)
+    {
+        typing = true;
+        try { change(); }
+        finally { typing = false; }
     }
     private ComboBox Combo(Choice[] choices, string current, Action<string> chosen)
     {

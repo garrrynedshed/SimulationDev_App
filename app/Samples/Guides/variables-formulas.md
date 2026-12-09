@@ -57,7 +57,7 @@ In each repeat, the four arrival times are 0, 60, 120 and 180 s. Baseline depart
    MeetsTarget = IF(ElapsedSeconds <= TargetSeconds, 1, 0)
    ~~~
 
-6. Choose a writable CSV destination for Data collection, set **Record after warm-up** to **All repeats** and **File style** to **Standard**. Paste these columns, then set Dispose to count the order as output.
+6. Choose a writable CSV destination for Data collection, set **Record after warm-up** to **All repeats** and **File style** to **Standard**. Add these five entries, then set Dispose to count the order as output. Each line below is one entry: value, heading and unit. Under **Add an entry**, set **Show** to **My names** to find the values. You can also paste all the lines into the **Columns** cell in the **Spreadsheet** tab.
 
    ~~~text
    JobNumber | Job
