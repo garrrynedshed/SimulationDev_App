@@ -12,7 +12,7 @@ This folder keeps the team's demos for the Line Simulator, filed by the agent (A
 
 Use a window at least 1280 pixels wide. The programmers' three demos are not web pages, so see their entries.
 
-**To get app version v4_4-P1,** open `LineSimulator.exe` in the `app` folder at the top of the same download. It needs the .NET 11 Desktop Runtime. On 2026-12-08 the app download linked on the main page was still v4-P2.
+**To get app version v4_4-P1,** use the [Windows download](https://github.com/garrrynedshed/SimulationDev_App/releases/download/v4_4-P1/LineSimulator-win-x64.zip). Unzip it and open `LineSimulator.exe`. Nothing else needs installing.
 
 ## All demos
 
